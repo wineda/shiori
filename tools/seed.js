@@ -3,7 +3,14 @@
    呟き（時刻つき／あとから／手書き由来／こころみ／追伸・結果）・振り返り・
    伝言（未読／既読／返事つき／こころみ／リレー／これから届く）・文箱・
    読み解きキャッシュ（きほん／角度つき／任意期間）・絵日記・下絵・設定。
-   ブラウザでは window.buildSeed(todayKey)、Node では require して使う。 */
+   ブラウザでは window.buildSeed(todayKey)、Node では require して使う。
+   時刻はローカルタイムゾーンで計算するので、Node では tools/lib.js を先に読み込み、
+   ブラウザと同じタイムゾーン（Asia/Tokyo）にそろえてから使うこと。
+
+   buildSeed(today)       … いまの版が書く形（画面の確認・操作シナリオの土台）
+   buildLegacySeed(today) … 古い版が残した形（起動時の移行・掃除・補完の確認用）：
+     旧 day.toTomorrow／サンプル id（s数字_数字）と定型文の振り返り／角度一覧の無い古い設定／
+     source:'import'／画像の無い下絵／ts の無い追伸／空の日／日直下の未知フィールド など。 */
 (function(root){
   function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function shift(base, n){ const [y,m,d]=base.split('-').map(Number); return fmtKey(new Date(y,m-1,d+n)); }
@@ -53,7 +60,9 @@
       // これから届く（あした・リレー）
       {from:D(-6), to:D(1), text:'週に一度、だれかに「ありがとう」を言葉にして伝えてみる。', ts:ts(D(-6),21,1), kokoromi:true},
       // これから届く（10日後）
-      {from:D(-3), to:D(10), text:'この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？', ts:ts(D(-3),22,0)}
+      {from:D(-3), to:D(10), text:'この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？', ts:ts(D(-3),22,0)},
+      // おととい届いたまま未読のこころみ（きょうの文をたたむと、続けて届く。結果→つづきを結ぶ の確認用）
+      {from:D(-5), to:D(-2), text:'朝、5分だけ机の上を片づけてみる。気分は変わるかな?', ts:ts(D(-5),22,35), kokoromi:true}
     ];
 
     data['journal:fubako']=[
@@ -78,6 +87,71 @@
       anglePrompts:[{id:'d1',name:'感情の波',text:'気持ちが動いた瞬間を拾って。'},{id:'d8',name:'問いだけ返す',text:'問いを3つだけ返して。'},{id:'u1',name:'自作の角度',text:'自作のお願い。'}]};
     return data;
   }
+
+  function buildLegacySeed(today){
+    const D=n=>shift(today,n);
+    const data={};
+    const key=n=>'journal:day:'+D(n);
+    const hm=(hh,mm)=>String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    const m=(n,i,hh,mm,text,extra)=>Object.assign({id:'m'+ts(D(n),hh,mm)+i, text, ts:ts(D(n),hh,mm), time:hm(hh,mm)}, extra||{});
+
+    // 旧形式の伝言（day.toTomorrow）。起動時に journal:letters へ吸収され、日からは消える。
+    data[key(-3)]={murmurs:[m(-3,0,9,0,'旧形式の伝言を持つ日。')], reflection:{text:'あしたへの伝言が日に入っていた頃。',savedAt:ts(D(-3),22,0)},
+      toTomorrow:{text:'旧・あしたへの伝言（ts と readAt つき）', ts:1234, readAt:5678}};
+    // text が空の toTomorrow は吸収されず、そのまま残る。
+    data[key(-5)]={murmurs:[m(-5,0,10,0,'空の旧伝言を持つ日。')], reflection:null, toTomorrow:{text:'', ts:99}};
+    // 宛先日（D-6）にすでに文がある → 旧伝言は捨てられ、日からは消える。
+    data[key(-7)]={murmurs:[m(-7,0,11,0,'宛先がかぶる旧伝言を持つ日。')], reflection:null, toTomorrow:{text:'捨てられる旧伝言', ts:5}};
+    // ts の無い toTomorrow → ts:0 で吸収。呟きも振り返りも無い日。
+    data[key(-8)]={murmurs:[], reflection:null, toTomorrow:{text:'ts の無い旧伝言'}};
+    // サンプル（id が s数字_数字・定型文の振り返り）と本物が混じる日 → 本物だけ残る。
+    data[key(-10)]={murmurs:[{id:'s3_1',text:'サンプルの呟き',ts:ts(D(-10),9,0),time:'09:00'}, m(-10,0,12,0,'本物の呟き。サンプルと同じ日にある。'), {id:'s3_2',text:'サンプルの呟き2',ts:ts(D(-10),13,0),time:'13:00'}],
+      reflection:{text:'急がなくていい日だった。',savedAt:ts(D(-10),21,0)}};
+    // サンプルだけの日 → キーごと消える。
+    data[key(-11)]={murmurs:[{id:'s4_1',text:'サンプルだけの日',ts:ts(D(-11),9,0),time:'09:00'},{id:'s4_12',text:'サンプルだけの日2',ts:ts(D(-11),10,0),time:'10:00'}],
+      reflection:{text:'静かに過ごせた。悪くない一日。',savedAt:ts(D(-11),21,0)}};
+    // 定型文と同じ本文でも source つきの振り返りは残る。
+    data[key(-12)]={murmurs:[], reflection:{text:'なんでもない日を、大切にしたい。',savedAt:ts(D(-12),21,0),source:'hand',img:null}};
+    // 旧アプリのバックアップ変換由来（source:'import'。id は元の値、または leg{ts}-{連番}。savedAt は 0 のこともある）。
+    data[key(-14)]={murmurs:[{id:'101',text:'旧アプリの呟き',ts:ts(D(-14),8,7),time:'08:07',source:'import'},{id:'leg'+ts(D(-14),23,59)+'-1',text:'id の無かった呟き',ts:ts(D(-14),23,59),time:'23:59',source:'import'}],
+      reflection:{text:'よかったこと\nできた\n\n気づき\n気づいた',savedAt:0,source:'import'}};
+    // ts の無い追伸（古いデータ）と、結果つきのこころみ。
+    data[key(-15)]={murmurs:[
+      m(-15,0,9,0,'追伸に時刻が無かった頃の呟き。',{echoes:[{id:'e1',text:'時刻の無い追伸。',day:D(-14)}]}),
+      m(-15,1,10,0,'階段を使ってみる。',{kokoromi:true,echoes:[{id:'e2',text:'三日つづいた。',day:D(-12),result:true}]})
+    ], reflection:null};
+    // 空の日（呟きを全部消したあとに残る形）。
+    data[key(-16)]={murmurs:[], reflection:null};
+    // 日直下の未知フィールド・呟きの未知フィールド（起動では落とさない）。
+    data[key(-17)]={murmurs:[m(-17,0,9,0,'未知の項目を持つ呟き。',{img:null,futureField:{a:1}})], reflection:null, extraTop:'x'};
+    // 「あとから」の呟きと振り返り。
+    data[key(-18)]={murmurs:[{id:'m'+ts(D(-18),12,0)+'L',text:'あとから書いた。',ts:ts(D(-18),12,0),time:'✎',late:true}], reflection:{text:'あとから挟んだ振り返り。',savedAt:ts(D(-10),20,0),late:true}};
+
+    // 伝言：追加項目（readAt・reply・relayTo・kokoromi）を持たない古い形。
+    data['journal:letters']=[
+      {from:D(-20), to:D(-6), text:'すでに結ばれている文（D-6 宛）。', ts:10},
+      {from:D(-2), to:D(3), text:'これから届く、古い形の文。', ts:20}
+    ];
+    // 文箱は無し（キーが無い状態から始まる）。
+
+    // 読み解きキャッシュ：過去の日付のキー（誰も消さないので残り続ける）。
+    data['journal:insight:week:'+D(-30)]={text:'ひと月前に読み解いた今週。', at:ts(D(-30),8,0)};
+    data['journal:insight:custom:'+D(-40)+':'+D(-33)+':a:d2']={text:'角度つきの任意期間。', at:ts(D(-30),8,5)};
+
+    // 絵日記・下絵：画像の無い下絵（願いだけ控えた状態）。
+    const ym=ds=>ds.slice(0,7);
+    data['journal:enikki:'+ym(D(-34))]={img:PX, ts:ts(D(-3),20,0)};
+    data['journal:shitae:'+ym(D(25))]={wish:'願いだけ控えた下絵。', ts:ts(D(-1),20,0)};
+    data['journal:shitae:'+ym(D(0))]={wish:'', ts:ts(D(-20),20,0)};
+
+    // 古い設定：角度一覧（anglePrompts）も台帳（angleSeeded）も無く、プロンプトが空、未知の項目つき。
+    data['journal:settings']={rem:false, remTime:'20:15', promptDraft:'', unknownSetting:'x'};
+
+    // journal: 以外のキー（アプリは触らない）。
+    data['other:key']={a:1};
+    return data;
+  }
   root.buildSeed=buildSeed;
-  if(typeof module!=='undefined') module.exports={buildSeed};
+  root.buildLegacySeed=buildLegacySeed;
+  if(typeof module!=='undefined') module.exports={buildSeed, buildLegacySeed};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,92 +1,94 @@
-/* 検証用ハーネス（開発時のみ）。
-   使い方: node tools/harness.js <shots|dump> <appDir> <outDir>
-   - appDir を静的配信し、IndexedDB に種データを直接書き込んでからアプリを起動する。
-   - shots: スマホ／PCの各画面のスクリーンショットを outDir に保存。
-   - dump : 起動後（アプリ自身の移行・正規化が走った後）の IndexedDB 全内容を
-            outDir/dump.json に保存。旧版と新版で突き合わせれば互換性を確かめられる。 */
-const http=require('http'), fs=require('fs'), path=require('path');
-const {chromium}=require('playwright');
-const {buildSeed}=require('./seed.js');
+/* 検証用ハーネス（開発時のみ）。時刻は固定（tools/lib.js）。実日付には依存しない。
+   使い方:
+     node tools/harness.js dump  <appDir> <outDir> [--seed=<dump.json>] [--driver=old|new]
+     node tools/harness.js shots <appDir> <outDir> [--views=phone,tablet,pc] [--schemes=light,dark] [--motion=reduce] [--driver=old|new]
 
-const [,, mode='shots', appDir='.', outDir='shots']=process.argv;
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml'};
+   dump : IndexedDB に種データを直接書いてからアプリを起動し、アプリ自身の移行・掃除・補完が
+          走った後の IndexedDB 全内容を書き出す。
+            <outDir>/dump.json        … いまの形の種（seed.js の buildSeed）
+            <outDir>/dump-legacy.json … 古い形の種（buildLegacySeed）
+          --seed を付けると、そのファイル（キー→値の JSON）だけを種にして <outDir>/dump.json を書く
+          （新版で操作した後の dump を旧版に読ませる「前方互換」の確認に使う）。
+   shots: スマホ 390x844(dsf2)・タブレット 768x1024・PC 1280x800 × 明/暗 で、全タブ＋主要シートを撮る。
+          画面の操作はドライバ（tools/drivers/）経由。
 
-function serve(dir){
-  return new Promise(res=>{
-    const s=http.createServer((req,rsp)=>{
-      let p=decodeURIComponent(req.url.split('?')[0]); if(p.endsWith('/')) p+='index.html';
-      const f=path.join(dir,p);
-      if(!f.startsWith(path.resolve(dir))||!fs.existsSync(f)||fs.statSync(f).isDirectory()){ rsp.writeHead(404); rsp.end('nf'); return; }
-      rsp.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});
-      fs.createReadStream(f).pipe(rsp);
-    }).listen(0,'127.0.0.1',()=>res(s));
-  });
-}
-function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+   どちらも pageerror と console.error（gstatic 由来は除く）を集め、1件でもあれば終了コード 1。 */
+const fs=require('fs'), path=require('path');
+const L=require('./lib.js');
+const {buildSeed, buildLegacySeed}=require('./seed.js');
 
-async function seedPage(page, base, seed){
-  // アプリを起動させずに同一オリジンへ入り、IndexedDB に直接書く（アプリのコードを経由しない）
-  await page.goto(base+'/manifest.webmanifest');
-  await page.evaluate(async(seed)=>{
-    await new Promise((res,rej)=>{ const r=indexedDB.deleteDatabase('shiori'); r.onsuccess=res; r.onerror=rej; r.onblocked=res; });
-    const db=await new Promise((res,rej)=>{ const r=indexedDB.open('shiori',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
-    await new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); const os=tx.objectStore('kv'); for(const k in seed) os.put(seed[k],k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
-    db.close();
-    try{ localStorage.setItem('shiori:installHintSeen','1'); }catch(e){}
-  }, seed);
+const {pos,opt}=L.parseArgs(process.argv.slice(2));
+const [mode='shots', appDir='.', outDir='shots']=pos;
+
+async function runDump(browser, base, driver, errors){
+  const jobs=opt.seed
+    ? [{file:'dump.json', seed:JSON.parse(fs.readFileSync(opt.seed,'utf8')), label:'seed-file'}]
+    : [{file:'dump.json', seed:buildSeed(L.TODAY), label:'standard'}, {file:'dump-legacy.json', seed:buildLegacySeed(L.TODAY), label:'legacy'}];
+  for(const j of jobs){
+    const ctx=await L.newContext(browser,{view:'phone',dsf:1});
+    const page=await ctx.newPage();
+    L.collectErrors(page, j.label, errors);
+    await L.seedPage(page, base, j.seed);
+    await page.goto(base+'/index.html');
+    await driver.create(page).waitReady();
+    const dump=await L.waitIdle(page);
+    fs.writeFileSync(path.join(outDir,j.file), JSON.stringify(dump,null,1)+'\n');
+    console.log(j.label+': '+Object.keys(dump).length+' keys -> '+path.join(outDir,j.file));
+    await ctx.close();
+  }
 }
-async function dumpIDB(page){
-  return page.evaluate(async()=>{
-    const db=await new Promise((res,rej)=>{ const r=indexedDB.open('shiori'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
-    const out={};
-    await new Promise((res,rej)=>{ const tx=db.transaction('kv','readonly'); const os=tx.objectStore('kv'); const rq=os.openCursor(); rq.onsuccess=()=>{ const c=rq.result; if(c){ out[c.key]=c.value; c.continue(); } }; tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
-    db.close(); return out;
-  });
-}
-async function boot(page, base){
-  await page.goto(base+'/index.html');
-  await page.waitForFunction(()=>document.querySelector('#todayDate') && document.querySelector('#todayDate').textContent.trim()!=='—', null, {timeout:15000}).catch(()=>{});
-  await page.evaluate(()=>document.fonts && document.fonts.ready);
-  await page.waitForTimeout(600);
+
+async function runShots(browser, base, driver, errors){
+  const views=(opt.views||'phone,tablet,pc').split(',');
+  const schemes=(opt.schemes||'light,dark').split(',');
+  const seed=buildSeed(L.TODAY);
+  const D=n=>L.shiftDay(L.TODAY,n);
+  // 今日のいちばん新しい呟き（種データから求める。UI には依らない）
+  const todayMurmurs=[...seed['journal:day:'+L.TODAY].murmurs].sort((a,b)=>b.ts-a.ts);
+  for(const view of views) for(const scheme of schemes){
+    const tag=view+'-'+scheme;
+    const ctx=await L.newContext(browser,{view, colorScheme:scheme, reducedMotion:opt.motion==='reduce'?'reduce':'no-preference'});
+    const page=await ctx.newPage();
+    L.collectErrors(page, tag, errors);
+    await L.seedPage(page, base, seed);
+    await page.goto(base+'/index.html');
+    const d=driver.create(page);
+    await d.waitReady();
+    const shot=async(n)=>{ await d.settle(); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); };
+    const step=async(n,fn)=>{ try{ await fn(); await shot(n); }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
+
+    await step('01-murmur', async()=>{});
+    await step('02-letter-open', async()=>{ await d.openLetter(); });
+    await step('03-murmur-selected', async()=>{ await d.selectMurmur(todayMurmurs[0].id); });
+    await step('04-reflect', async()=>{ await d.gotoScreen('reflect'); });
+    await step('05-reflect-bottom', async()=>{ await d.scrollToBottom(); });
+    await step('06-history', async()=>{ await d.gotoScreen('history'); });
+    await step('07-history-detail', async()=>{ await d.openDayDetail(D(-1)); });
+    await step('08-enikki', async()=>{ await d.closeSheets(); await d.openEnikki(); });
+    await step('09-utsuroi', async()=>{ await d.closeSheets(); await d.gotoScreen('utsuroi'); });
+    await step('10-ai-share', async()=>{ await d.openInsightBridge(); });
+    await step('11-fubako', async()=>{ await d.closeSheets(); await d.gotoScreen('fubako'); });
+    await step('12-fubako-note', async()=>{ await d.openFubako('f1'); });
+    await step('13-settings', async()=>{ await d.closeSheets(); await d.openSettings(); });
+    console.log(tag+': done');
+    await ctx.close();
+  }
 }
 
 (async()=>{
   fs.mkdirSync(outDir,{recursive:true});
-  const server=await serve(path.resolve(appDir));
+  const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
-  const browser=await chromium.launch();
-  const seed=buildSeed(fmtKey(new Date()));
+  const browser=await L.launch();
+  const driver=L.pickDriver(appDir, opt.driver);
   const errors=[];
-  const VIEWS=mode==='dump' ? [{name:'m',viewport:{width:390,height:844},dsf:1,mobile:true}]
-    : [{name:'m',viewport:{width:390,height:844},dsf:2,mobile:true},{name:'pc',viewport:{width:1280,height:800},dsf:1,mobile:false}];
-  for(const v of VIEWS){
-    const ctx=await browser.newContext({viewport:v.viewport, deviceScaleFactor:v.dsf, isMobile:v.mobile, hasTouch:v.mobile, serviceWorkers:'block', locale:'ja-JP'});
-    const page=await ctx.newPage();
-    page.on('pageerror',e=>errors.push(v.name+': '+e.message));
-    page.on('console',msg=>{ if(msg.type()==='error' && !/gstatic|ERR_|Failed to load resource/.test(msg.text())) errors.push(v.name+' console: '+msg.text()); });
-    await seedPage(page, base, seed);
-    await boot(page, base);
-    if(mode==='dump'){
-      fs.writeFileSync(path.join(outDir,'dump.json'), JSON.stringify(await dumpIDB(page),null,1));
-    } else {
-      const shot=async(n)=>{ await page.waitForTimeout(450); await page.screenshot({path:path.join(outDir,`${v.name}-${n}.png`)}); };
-      const nav=async(s)=>{ await page.click(`.nav button[data-screen="${s}"]`); };
-      await shot('01-murmur');
-      const closed=page.locator('#dgClosed'); if(await closed.isVisible().catch(()=>false)){ await closed.click(); await shot('02-murmur-letter-open'); }
-      const item=page.locator('#murmurFeed .m-item, #murmurFeed [data-id]').first();
-      if(await item.count()){ await item.click().catch(()=>{}); await shot('03-murmur-selected'); await page.keyboard.press('Escape').catch(()=>{}); }
-      await nav('reflect'); await shot('04-reflect');
-      await page.evaluate(()=>{ const s=document.querySelector('#screen-reflect'); if(s) s.scrollTop=s.scrollHeight; window.scrollTo(0,document.body.scrollHeight); }); await shot('05-reflect-bottom');
-      await nav('history'); await shot('06-history');
-      if(v.mobile){ const cell=page.locator('#calGrid .has, #calGrid [data-ds]').first(); if(await cell.count()){ await cell.click().catch(()=>{}); await shot('07-history-detail'); await page.locator('#overlay').click({position:{x:10,y:10}}).catch(()=>{}); await page.waitForTimeout(300); } }
-      await nav('utsuroi'); await shot('08-utsuroi');
-      await nav('fubako'); await shot('09-fubako');
-      const card=page.locator('#fbList .fb-card').first(); if(await card.count()){ await card.click(); await shot('10-fubako-note'); await page.locator('#overlay').click({position:{x:10,y:10}}).catch(()=>{}); await page.waitForTimeout(300); }
-      await page.click('#openSettings').catch(()=>{}); await shot('11-settings');
-    }
-    await ctx.close();
-  }
-  await browser.close(); server.close();
-  if(errors.length){ console.log('ERRORS:\n'+errors.join('\n')); } else console.log('no page errors');
+  console.log('mode='+mode+' app='+path.resolve(appDir)+' driver='+driver.name+' now='+L.FIXED_ISO+' tz='+L.TIMEZONE);
+  try{
+    if(mode==='dump') await runDump(browser, base, driver, errors);
+    else if(mode==='shots') await runShots(browser, base, driver, errors);
+    else throw new Error('unknown mode: '+mode);
+  } finally { await browser.close(); server.close(); }
+  if(errors.length){ console.log('ERRORS ('+errors.length+'):\n'+errors.join('\n')); process.exitCode=1; }
+  else console.log('no page errors');
   console.log('done:', mode, '->', outDir);
 })().catch(e=>{ console.error(e); process.exit(1); });

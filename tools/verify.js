@@ -1,0 +1,57 @@
+/* 検証をまとめて回す（開発時のみ）。
+   使い方: node tools/verify.js [appDir] [outDir] [--baseline=<改修前の版のディレクトリ>] [--driver=old|new] [--skip=shell,dump,ops,sync,forward]
+
+   1. check-shell          … SW の SHELL と配信ファイルの突き合わせ
+   2. harness dump + compat … 起動時の移行・掃除・補完が golden（改修前の版）と同じ
+   3. ops + compat          … 操作シナリオ後の IndexedDB と手順ごとの差分が golden と同じ
+   4. sync-check + compat   … 偽の Firebase での同期の流れが golden と同じ
+   5. validate-dump         … 形の検査（ERROR 0）
+   6. forward（--baseline を付けたとき）… この版で操作した後の dump を改修前の版に読ませて起動し、値が変わらない
+   どれかが失敗したら終了コード 1（最後まで回してから知らせる）。 */
+const {spawnSync}=require('child_process'), path=require('path'), fs=require('fs');
+const L=require('./lib.js');
+const {pos,opt}=L.parseArgs(process.argv.slice(2));
+const appDir=path.resolve(pos[0]||path.join(__dirname,'..'));
+const outDir=path.resolve(pos[1]||'out-verify');
+const skip=new Set(String(opt.skip||'').split(',').filter(Boolean));
+const T=f=>path.join(__dirname,f), G=f=>path.join(__dirname,'golden',f), O=(...f)=>path.join(outDir,...f);
+const drv=opt.driver?['--driver='+opt.driver]:[];
+const results=[];
+function run(label, args){
+  const r=spawnSync(process.execPath, args, {encoding:'utf8', maxBuffer:64*1024*1024});
+  const out=((r.stdout||'')+(r.stderr||'')).trim().split('\n');
+  const ok=r.status===0;
+  console.log((ok?'[ OK ] ':'[FAIL] ')+label);
+  for(const l of (ok?out.slice(-2):out.slice(-40))) console.log('       '+l);
+  results.push([label,ok]);
+  return ok;
+}
+fs.mkdirSync(outDir,{recursive:true});
+if(!skip.has('shell')) run('check-shell', [T('check-shell.js'), appDir]);
+if(!skip.has('dump')){
+  if(run('harness dump', [T('harness.js'),'dump',appDir,O('dump'),...drv])){
+    run('compat dump.json（いまの形の種）', [T('compat.js'), G('dump.json'), O('dump','dump.json')]);
+    run('compat dump-legacy.json（古い形の種）', [T('compat.js'), G('dump-legacy.json'), O('dump','dump-legacy.json')]);
+    run('validate dump.json', [T('validate-dump.js'), O('dump','dump.json')]);
+    run('validate dump-legacy.json', [T('validate-dump.js'), O('dump','dump-legacy.json')]);
+  }
+}
+if(!skip.has('ops')){
+  if(run('ops（操作シナリオ）', [T('ops.js'),appDir,O('ops'),...drv])){
+    run('compat ops-dump.json', [T('compat.js'), G('ops-dump.json'), O('ops','ops-dump.json')]);
+    run('compat ops-trace.json（手順ごとの差分・書き出し・復元・まっさらに）', [T('compat.js'), G('ops-trace.json'), O('ops','ops-trace.json')]);
+    run('validate ops-dump.json', [T('validate-dump.js'), O('ops','ops-dump.json')]);
+    run('validate ops-backup.json', [T('validate-dump.js'), O('ops','ops-backup.json')]);
+    if(opt.baseline && !skip.has('forward')){
+      if(run('forward: 改修前の版にこの版の dump を読ませて起動', [T('harness.js'),'dump',path.resolve(opt.baseline),O('forward'),'--seed='+O('ops','ops-dump.json'),'--driver=old']))
+        run('forward: 改修前の版が値を変えない', [T('compat.js'), O('ops','ops-dump.json'), O('forward','dump.json')]);
+    }
+  }
+}
+if(!skip.has('sync')){
+  if(run('sync-check（偽の Firebase）', [T('sync-check.js'),appDir,O('sync'),...drv]))
+    run('compat sync-trace.json', [T('compat.js'), G('sync-trace.json'), O('sync','sync-trace.json')]);
+}
+const bad=results.filter(r=>!r[1]);
+console.log('\n'+(bad.length?'NG: '+bad.length+' / '+results.length+' 件が失敗（'+bad.map(r=>r[0]).join('、')+'）':'ALL OK: '+results.length+' 件'));
+process.exit(bad.length?1:0);

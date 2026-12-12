@@ -1,0 +1,214 @@
+{
+ "journal:day:2026-11-24": {
+  "murmurs": [
+   {
+    "id": "m1795489200000L",
+    "late": true,
+    "text": "あとから書いた。",
+    "time": "✎",
+    "ts": 1795489200000
+   }
+  ],
+  "reflection": {
+   "late": true,
+   "savedAt": 1796209200000,
+   "text": "あとから挟んだ振り返り。"
+  }
+ },
+ "journal:day:2026-11-25": {
+  "extraTop": "x",
+  "murmurs": [
+   {
+    "futureField": {
+     "a": 1
+    },
+    "id": "m17955648000000",
+    "img": null,
+    "text": "未知の項目を持つ呟き。",
+    "time": "09:00",
+    "ts": 1795564800000
+   }
+  ],
+  "reflection": null
+ },
+ "journal:day:2026-11-26": {
+  "murmurs": [],
+  "reflection": null
+ },
+ "journal:day:2026-11-27": {
+  "murmurs": [
+   {
+    "echoes": [
+     {
+      "day": "2026-11-28",
+      "id": "e1",
+      "text": "時刻の無い追伸。"
+     }
+    ],
+    "id": "m17957376000000",
+    "text": "追伸に時刻が無かった頃の呟き。",
+    "time": "09:00",
+    "ts": 1795737600000
+   },
+   {
+    "echoes": [
+     {
+      "day": "2026-11-30",
+      "id": "e2",
+      "result": true,
+      "text": "三日つづいた。"
+     }
+    ],
+    "id": "m17957412000001",
+    "kokoromi": true,
+    "text": "階段を使ってみる。",
+    "time": "10:00",
+    "ts": 1795741200000
+   }
+  ],
+  "reflection": null
+ },
+ "journal:day:2026-11-28": {
+  "murmurs": [
+   {
+    "id": "101",
+    "source": "import",
+    "text": "旧アプリの呟き",
+    "time": "08:07",
+    "ts": 1795820820000
+   },
+   {
+    "id": "leg1795877940000-1",
+    "source": "import",
+    "text": "id の無かった呟き",
+    "time": "23:59",
+    "ts": 1795877940000
+   }
+  ],
+  "reflection": {
+   "savedAt": 0,
+   "source": "import",
+   "text": "よかったこと\nできた\n\n気づき\n気づいた"
+  }
+ },
+ "journal:day:2026-11-30": {
+  "murmurs": [],
+  "reflection": {
+   "img": null,
+   "savedAt": 1796040000000,
+   "source": "hand",
+   "text": "なんでもない日を、大切にしたい。"
+  }
+ },
+ "journal:day:2026-12-02": {
+  "murmurs": [
+   {
+    "id": "m17961804000000",
+    "text": "本物の呟き。サンプルと同じ日にある。",
+    "time": "12:00",
+    "ts": 1796180400000
+   }
+  ],
+  "reflection": null
+ },
+ "journal:day:2026-12-04": {
+  "murmurs": [],
+  "reflection": null
+ },
+ "journal:day:2026-12-05": {
+  "murmurs": [
+   {
+    "id": "m17964360000000",
+    "text": "宛先がかぶる旧伝言を持つ日。",
+    "time": "11:00",
+    "ts": 1796436000000
+   }
+  ],
+  "reflection": null
+ },
+ "journal:day:2026-12-07": {
+  "murmurs": [
+   {
+    "id": "m17966052000000",
+    "text": "空の旧伝言を持つ日。",
+    "time": "10:00",
+    "ts": 1796605200000
+   }
+  ],
+  "reflection": null,
+  "toTomorrow": {
+   "text": "",
+   "ts": 99
+  }
+ },
+ "journal:day:2026-12-09": {
+  "murmurs": [
+   {
+    "id": "m17967744000000",
+    "text": "旧形式の伝言を持つ日。",
+    "time": "09:00",
+    "ts": 1796774400000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1796821200000,
+   "text": "あしたへの伝言が日に入っていた頃。"
+  }
+ },
+ "journal:enikki:2026-11": {
+  "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==",
+  "ts": 1796814000000
+ },
+ "journal:insight:custom:2026-11-02:2026-11-09:a:d2": {
+  "at": 1794438300000,
+  "text": "角度つきの任意期間。"
+ },
+ "journal:insight:week:2026-11-12": {
+  "at": 1794438000000,
+  "text": "ひと月前に読み解いた今週。"
+ },
+ "journal:letters": [
+  {
+   "from": "2026-11-22",
+   "text": "すでに結ばれている文（D-6 宛）。",
+   "to": "2026-12-06",
+   "ts": 10
+  },
+  {
+   "from": "2026-12-10",
+   "text": "これから届く、古い形の文。",
+   "to": "2026-12-15",
+   "ts": 20
+  },
+  {
+   "from": "2026-12-04",
+   "text": "ts の無い旧伝言",
+   "to": "2026-12-05",
+   "ts": 0
+  },
+  {
+   "from": "2026-12-09",
+   "readAt": 5678,
+   "text": "旧・あしたへの伝言（ts と readAt つき）",
+   "to": "2026-12-10",
+   "ts": 1234
+  }
+ ],
+ "journal:settings": {
+  "promptDraft": "",
+  "rem": false,
+  "remTime": "20:15",
+  "unknownSetting": "x"
+ },
+ "journal:shitae:2026-12": {
+  "ts": 1795345200000,
+  "wish": ""
+ },
+ "journal:shitae:2027-01": {
+  "ts": 1796986800000,
+  "wish": "願いだけ控えた下絵。"
+ },
+ "other:key": {
+  "a": 1
+ }
+}
