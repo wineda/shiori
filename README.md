@@ -20,11 +20,14 @@
 |---|---|
 | `index.html` | マークアップ |
 | `styles.css` | スタイル（`@font-face` 含む） |
-| `app.js` | ロジック（保存・描画・AIブリッジ・PWA） |
+| `js/main.js` | 入口（起動の順番。ES Modules・ビルドなし） |
+| `js/core/` | データの核：`store.js` 保存庫（IndexedDB）／`dates.js` 日付／`model.js` 呟き・振り返り・文・文箱・設定の読み書き／`merge.js` 非破壊マージとサンプル掃除／`backup.js` 書き出し・バックアップ・復元／`ai.js` AI に渡す文面／`markdown.js` かんたん Markdown／`sync.js` 端末間の同期 |
+| `js/legacy-ui.js` | 画面（描画・配線・AIブリッジ・PWA 登録） |
 | `manifest.webmanifest` | PWA マニフェスト |
 | `service-worker.js` | アプリ本体をキャッシュしてオフライン起動 |
 | `fonts/` | 自己ホストの日本語フォント（woff2）＋ ライセンス |
 | `icons/` | アプリアイコン（ロゴC・192/512・maskable） |
+| `tools/` | 開発時の検証ツール（アプリには不要。使い方は `tools/README.md`） |
 
 保存キー：`journal:day:YYYY-MM-DD` ／ `journal:settings` ／ `journal:insight:*`
 

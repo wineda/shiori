@@ -1,0 +1,41 @@
+/* 起動の順番を決める入口。
+   1. core/sync.js の読み込み（Store.set / Store.del に同期の送信を掛ける。最初の書き込みより前）
+   2. 同期の表示とボタンの配線（起動の成否に関わらず）
+   3. 保存庫を開く → サンプルの掃除 → 伝言の読込 → 旧形式の伝言の吸収 → 画面の取り付け
+   4. 同期の初期化（3 のどこかで転けても、同期だけは生かす） */
+import * as sync from './core/sync.js';
+import * as store from './core/store.js';
+import * as dates from './core/dates.js';
+import * as model from './core/model.js';
+import * as merge from './core/merge.js';
+import * as backup from './core/backup.js';
+import * as ai from './core/ai.js';
+import * as markdown from './core/markdown.js';
+import * as ui from './legacy-ui.js';
+
+const {Store}=store;
+
+async function boot(){
+  await Store.init();
+  await merge.cleanSampleData();
+  await model.loadLetters();
+  await merge.absorbToTomorrow();   // 旧形式（day.toTomorrow）を journal:letters へ
+  await ui.mount();
+}
+
+// 検証・デバッグ用の公開口。画面からは使わない。
+window.__fumi={
+  Store, dates, model, merge, backup, ai, markdown, sync, ui,
+  get state(){ return ui.getState(); },
+  get settings(){ return model.settings; },
+  get LETTERS(){ return model.LETTERS; },
+  get todayKey(){ return dates.todayKey; },
+  get fb(){ return sync.fb; }
+};
+
+sync.setSyncUI(ui.syncHandlers);
+// ログインボタンの配線と同期の初期化は、アプリ初期化の成否に関わらず必ず走らせる
+ui.wireSyncUI();
+boot()
+  .catch(e=>console.warn('[fumi] init error:',e))
+  .finally(()=>{ sync.initSync(); });

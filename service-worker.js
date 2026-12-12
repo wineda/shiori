@@ -4,14 +4,23 @@
    重要：ユーザーデータ（IndexedDB）は SW の管轄外。ここでは一切触れない。
         キャッシュの更新・削除をしても IndexedDB は消えない（別枠）。 */
 
-const CACHE = 'fumi-shell-v56';
+const CACHE = 'fumi-shell-v57';
 
 // プリキャッシュするアプリ本体。バージョンを上げたら CACHE 名も上げる。
 const SHELL = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
+  './js/main.js',
+  './js/legacy-ui.js',
+  './js/core/store.js',
+  './js/core/dates.js',
+  './js/core/model.js',
+  './js/core/merge.js',
+  './js/core/backup.js',
+  './js/core/ai.js',
+  './js/core/markdown.js',
+  './js/core/sync.js',
   './manifest.webmanifest',
   './fonts/KleeOne-400.woff2',
   './fonts/KleeOne-600.woff2',
@@ -29,7 +38,7 @@ self.addEventListener('install', (e) => {
     caches.open(CACHE)
       // cache:'reload' でブラウザのHTTPキャッシュを飛ばし、必ずネットワークから
       // 最新を取る。これが無いと、新バージョンのSWが「HTTPキャッシュに残った
-      // 古い app.js 等」をプリキャッシュしてしまい、更新が反映されない。
+      // 古い JS 等」をプリキャッシュしてしまい、更新が反映されない。
       .then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })))))
       .then(() => self.skipWaiting())
   );

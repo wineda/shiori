@@ -1,85 +1,21 @@
-const WD = ['日','月','火','水','木','金','土'];
-
-/* ============ storage (IndexedDB) ============
-   保存の正はここ一つ。キー体系は不変（journal:day:* / journal:settings /
-   journal:insight:*）。値はオブジェクトのまま structured clone で保存する
-   ので、画像(base64)を含む記録もそのまま入る。呼び出し側は get/set/del/
-   listDays の4メソッドだけを使い、Step 1 以前から変更していない。 */
-const DB_NAME = 'shiori';
-const DB_VERSION = 1;
-const STORE = 'kv';
-let _db = null;
-
-function openDB(){
-  return new Promise((resolve, reject)=>{
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = ()=>{
-      const db = req.result;
-      if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
-    };
-    req.onsuccess = ()=>resolve(req.result);
-    req.onerror = ()=>reject(req.error);
-  });
-}
-function idbReq(mode, fn){
-  return new Promise((resolve, reject)=>{
-    const tx = _db.transaction(STORE, mode);
-    const os = tx.objectStore(STORE);
-    let out;
-    const r = fn(os);
-    if(r) r.onsuccess = ()=>{ out = r.result; };
-    tx.oncomplete = ()=>resolve(out);
-    tx.onerror = ()=>reject(tx.error);
-    tx.onabort = ()=>reject(tx.error);
-  });
-}
-
-const Store = {
-  async init(){
-    _db = await openDB();
-    // 永続化を要求（自動削除の対象外にしてもらう）。結果はログに残す。
-    try{
-      if(navigator.storage && navigator.storage.persist){
-        const already = await navigator.storage.persisted();
-        const granted = already ? true : await navigator.storage.persist();
-        console.log('[shiori] storage.persisted():', already, '-> persist granted:', granted);
-        if(navigator.storage.estimate){
-          const est = await navigator.storage.estimate();
-          console.log('[shiori] storage.estimate():', est);
-        }
-      } else {
-        console.log('[shiori] StorageManager API 非対応（永続化は要求できません）');
-      }
-    }catch(e){ console.warn('[shiori] persist request failed:', e); }
-  },
-  async get(k){
-    const v = await idbReq('readonly', os=>os.get(k));
-    return v===undefined ? null : v;
-  },
-  async set(k,v){
-    await idbReq('readwrite', os=>os.put(v, k));
-  },
-  async del(k){
-    await idbReq('readwrite', os=>os.delete(k));
-  },
-  async listDays(){
-    const keys = await idbReq('readonly', os=>os.getAllKeys());
-    return (keys||[]).filter(k=>typeof k==='string' && k.startsWith('journal:day:'));
-  },
-  async listAll(){
-    const keys = await idbReq('readonly', os=>os.getAllKeys());
-    return (keys||[]).filter(k=>typeof k==='string');
-  }
-};
-const dayKey = ds => 'journal:day:'+ds;
-
-/* ============ date helpers ============ */
-function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function jpDate(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 ('+WD[d.getDay()]+')'; }
-function jpDateShort(ds){ const [y,m,day]=ds.split('-').map(Number); const dt=new Date(y,m-1,day); return m+'月'+day+'日 ('+WD[dt.getDay()]+')'; }
-const today = new Date();
-const todayKey = fmtKey(today);
-function dayOfYear(d){ const s=new Date(d.getFullYear(),0,0); return Math.floor((d-s)/86400000); }
+/* 画面（改修前の UI をそのまま 1 つのモジュールにまとめたもの）。
+   データの読み書きは js/core/ に切り出してあり、ここは描画・配線・画面の状態だけを持つ。
+   画面を作り直す段で js/ui/ 以下へ置き換えていく（置き換えが済んだらこのファイルは消える）。
+   起動の順番は js/main.js を参照。 */
+import {WD, fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, agoLabel, aheadLabel} from './core/dates.js';
+import {escapeHtml, mdToHtml, mdStrip, msHighlight} from './core/markdown.js';
+import {DEFAULT_PROMPTS, digestArr, draftContext, insightPrompt, enikkiRequest, shitaeRequest} from './core/ai.js';
+import {getDay, echoMeta, timeValue,
+  addMurmur, deleteMurmur, editMurmurTime, saveMurmurText, toggleKokoromi, saveResult, saveTsuishin, saveEchoText, deleteEcho,
+  saveReflectionData, calcStreak, gatherPeriod, gatherRange, searchMurmurs, resetDays,
+  LETTERS, loadLetters, arrivedLetter, markLetterRead, replyToLetter, relayLetter, untieLetter, pendingLetters,
+  settings, loadSettingsData, saveSettings, setPrompt, resetPromptsToDefault, addAngle, removeAngle,
+  getFubako, fubakoTitleOf, saveFubakoNote, newFubakoNote, deleteFubakoNote,
+  insightKey, getInsight, saveInsight,
+  getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish, compressEnikkiImage, saveEnikkiImage} from './core/model.js';
+import {absorbToTomorrow} from './core/merge.js';
+import {buildExportMd, exportFileName, buildBackup, backupFileName, readBackup, restoreData} from './core/backup.js';
+import {fb, syncBusy, syncToggleLogin} from './core/sync.js';
 
 /* ============ state ============ */
 let murmurDay = todayKey;   // 呟き画面で表示・入力する日付
@@ -87,46 +23,13 @@ let calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 let detailDay = null;       // 履歴の詳細シートで表示中の日付
 let utsuroiPeriod = 'week';
 let utsuroiAngle = 'base';   // うつろいで選んだ読み解きの角度（'base'=期間の既定プロンプト）
-const DEFAULT_PROMPTS = {
-  draft: 'あなたはわたし本人です。以下の「今日の呟き」だけを手がかりに、明日のわたしへ宛てた一人称の振り返りを、日本語で3〜5文、穏やかで正直なトーンで書いてください。呟きに無い出来事は創作しないでください。',
-  week: 'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今週の全体の流れ・前の週と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。',
-  month: 'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今月の全体の流れ・前の月と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。',
-  custom: 'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の期間の記録をもとに、全体の流れ・その間の変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。',
-  enikki: 'この1ヶ月の日記の記録から、1枚の縦長の「絵日記」画像を作ってください。手描きの水彩タッチで、あたたかく素朴に。構成：最上部に「◯年◯月 絵日記」の題字。期間をいくつかの段に分け、段ごとに「小見出し＋2〜4文の短い文＋その場面の絵」。最後に「この月に見えてきたこと」を2〜4個の小さな枠で。文字はすべて日本語で、記録に無い出来事は描かないでください。',
-  shitae: 'これはまだ来ていないひと月への願いです。以下の願いと、その月のわたしに宛てた文をもとに、その月の理想のひと月を1枚の縦長の絵にしてください。淡い色の下絵（鉛筆と薄い水彩のスケッチ）風で、やわらかく静かに。文字を入れる場合は日本語で少しだけ。願いに無いことは描き込みすぎないでください。'
-};
-// うつろいで選べる「読み解きの角度」の既定プロンプト集。設定で追加・編集・削除できる。
-const DEFAULT_ANGLES = [
-  {id:'d1', name:'感情の波', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、誇張や決めつけもしません。以下の記録から、わたしの気持ちが動いた瞬間（うれしさ・焦り・安らぎ・苛立ちなど）を拾い、「何がきっかけで、どう動いたか」をやさしい日本語で短くまとめてください。記録に無いことは書かないでください。'},
-  {id:'d2', name:'大切にしているもの', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に繰り返し現れる言葉・話題・場面から、わたしが大切にしていそうなもの（価値観）を2〜3つ、根拠となる記録の言葉を添えて、やさしく差し出してください。断定はせず「〜を大切にしているのかもしれません」の距離感で。記録に無いことは書かないでください。'},
-  {id:'d3', name:'エネルギーの出入り', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、わたしに力をくれたらしいもの（人・場所・行動）と、力をすり減らしたらしいものを、それぞれ記録の言葉を引きながら短く整理してください。助言はせず、並べて見せるだけにしてください。記録に無いことは書かないでください。'},
-  {id:'d4', name:'人との関わり', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に登場する人（名前や呼び名のある相手）ごとに、その人が現れる場面でわたしがどんな様子だったかを、やさしい日本語で短くまとめてください。関係への評価はしないでください。記録に無いことは書かないでください。'},
-  {id:'d5', name:'捉え直しの癖（追伸）', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録には、その場で書いた呟きと、時間を置いてから書き足した「追伸」が含まれます。その時の見え方と、後からの見え方がどう変わったか（あるいは変わらなかったか）に注目し、わたしの「捉え直しの癖」をやさしく描写してください。記録に無いことは書かないでください。'},
-  {id:'d6', name:'願いの粒', text:'あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、「〜したい」「〜すればよかった」「〜が楽しみ」といった、望みや願いのかけらをそのまま拾い集めて、一覧にしてください。実現の方法は提案しないでください。集めるだけで結構です。記録に無いことは書かないでください。'},
-  {id:'d7', name:'親友からの手紙', text:'あなたは、わたしの日記をこっそり読ませてもらった、古くからの親友です。以下の記録だけを手がかりに、わたしに宛てた短い手紙を書いてください。励ましの押しつけはせず、「読んでいてこう見えたよ」ということを、正直であたたかい言葉で。記録に無い出来事は書かないでください。'},
-  {id:'d8', name:'問いだけ返す', text:'あなたは、わたしの日記を読み解く、静かな聞き手です。以下の記録を読んで、要約も分析もせず、わたしが自分で考えたくなる問いを3つだけ、やさしい日本語で返してください。問いは記録の中の具体的な言葉を引いて作ってください。答えの誘導はしないでください。'},
-  {id:'d9', name:'カーネギーの視点', text:'あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。'}
-];
-let settings = {rem:true, remTime:'21:00', promptDraft:DEFAULT_PROMPTS.draft, promptWeek:DEFAULT_PROMPTS.week, promptMonth:DEFAULT_PROMPTS.month, promptCustom:DEFAULT_PROMPTS.custom};
-
-/* ============ murmur day accessors ============ */
-async function getDay(ds){ return (await Store.get(dayKey(ds))) || {murmurs:[], reflection:null}; }
-async function setDay(ds,data){ await Store.set(dayKey(ds), data); }
-
 function updatePostBtn(){
   const txt=document.getElementById('murmurInput').value.trim();
   document.getElementById('postBtn').disabled = !txt.length;
 }
 
 /* ============ murmur day bar ============ */
-function murmurDayLabel(){
-  if(murmurDay===todayKey) return 'きょう';
-  const y=new Date(today); y.setDate(y.getDate()-1);
-  if(murmurDay===fmtKey(y)) return 'きのう';
-  const [yy,mm,dd]=murmurDay.split('-').map(Number);
-  const dt=new Date(yy,mm-1,dd);
-  return mm+'月'+dd+'日 ('+WD[dt.getDay()]+')';
-}
+function murmurDayLabel(){ return dayLabel(murmurDay); }
 // 選択日を表す2つの日付バー（呟き画面・振り返り画面）を同じ日にそろえる。
 function syncDaybar(labelId, nextId, pickerId){
   const lbl=document.getElementById(labelId);
@@ -199,20 +102,6 @@ function clearFeedSelection(){
   document.querySelectorAll('#murmurFeed .murmur.selected').forEach(x=>x.classList.remove('selected'));
   document.querySelectorAll('#murmurFeed .echo.selected').forEach(x=>x.classList.remove('selected'));
 }
-// 追伸/結果の書いた時刻（HH:MM）。古いデータで ts が無ければ空。
-function echoTime(e){
-  if(!e.ts) return '';
-  const d=new Date(e.ts);
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-}
-// 追伸/結果のメタ表示。同日は「追伸・14:22」、後日は「追伸・3日後 14:22」。
-function echoMeta(e, baseDs){
-  const head=e.result?'結果':'追伸';
-  const el=elapsedLabel(baseDs, e.day);
-  const t=echoTime(e);
-  const parts=[el==='その日'?null:el, t].filter(Boolean);
-  return head+(parts.length?'・'+parts.join(' '):'');
-}
 async function renderFeed(){
   const day = await getDay(murmurDay);
   const feed = document.getElementById('murmurFeed');
@@ -256,10 +145,10 @@ async function renderFeed(){
         </div>
       </div>`;
     const tpick=el.querySelector('.time-picker');
-    tpick.onchange=()=>editMurmurTime(m.id, tpick.value);
+    tpick.onchange=()=>editMurmurTimeUI(m.id, tpick.value);
     el.querySelector('.act.kk').onclick=(e)=>{
       e.stopPropagation();
-      toggleKokoromi(m.id);
+      toggleKokoromiUI(m.id);
     };
     const askBtn=el.querySelector('.ask-btn');
     if(askBtn) askBtn.onclick=(e)=>{ e.stopPropagation(); startResult(m, el); };
@@ -287,7 +176,7 @@ async function renderFeed(){
         ev.stopPropagation();
         const echo=echoOf();
         if(!echo) return;
-        await deleteEcho(m.id, echo.id);
+        if(await deleteEcho(murmurDay, m.id, echo.id)) toast('追伸を消しました');
         renderFeed();
         if(murmurDay===todayKey) renderGathered();
       };
@@ -298,9 +187,7 @@ async function renderFeed(){
     };
     el.querySelector('.del').onclick=async(e)=>{
       e.stopPropagation();
-      const d=await getDay(murmurDay);
-      d.murmurs=d.murmurs.filter(x=>x.id!==m.id);
-      await setDay(murmurDay,d);
+      await deleteMurmur(murmurDay, m.id);
       renderFeed(); refreshMeta();
     };
     // タップで選択（ハイライト）→操作アイコンが現れる。時刻・ボタン・入力欄のタップは除外。
@@ -314,26 +201,9 @@ async function renderFeed(){
     feed.appendChild(el);
   });
 }
-function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-
-// 呟きの時刻ピッカー初期値（HH:MM）。既に HH:MM ならそれ、そうでなければ ts から。
-function timeValue(m){
-  if(typeof m.time==='string' && /^\d{2}:\d{2}$/.test(m.time)) return m.time;
-  const d=new Date(m.ts||Date.now());
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-}
 // 登録済みの呟きの時刻を変更（表示時刻と並び順の ts を更新）。
-async function editMurmurTime(id, value){
-  if(!/^\d{2}:\d{2}$/.test(value||'')) return;
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===id);
-  if(!it) return;
-  if(it.time===value) return;
-  const [hh,mm]=value.split(':').map(Number);
-  const base=new Date(murmurDay+'T00:00:00'); base.setHours(hh,mm,0,0);
-  it.time=value;
-  it.ts=base.getTime();          // 並び順も新しい時刻に合わせる
-  await setDay(murmurDay,d);
+async function editMurmurTimeUI(id, value){
+  if(!(await editMurmurTime(murmurDay, id, value))) return;
   renderFeed();
   if(murmurDay===todayKey) renderGathered();
   toast('時刻を変更しました');
@@ -362,7 +232,7 @@ function startEditMurmur(m, el){
   body.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }   // 空にはできない
-    await saveMurmurText(m.id, val);
+    await saveMurmurTextUI(m.id, val);
     finish();
   };
   grow();
@@ -370,13 +240,8 @@ function startEditMurmur(m, el){
   ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 // 呟きの本文を保存する（本文のみ更新。時刻・並び順は変えない）。
-async function saveMurmurText(id, text){
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===id);
-  if(!it) return;
-  if(it.text===text) return;
-  it.text=text;
-  await setDay(murmurDay,d);
+async function saveMurmurTextUI(id, text){
+  if(!(await saveMurmurText(murmurDay, id, text))) return;
   if(murmurDay===todayKey) renderGathered();
   refreshMeta();
   toast('呟きをなおしました');
@@ -384,15 +249,12 @@ async function saveMurmurText(id, text){
 
 /* ============ こころみ（1日内の行動とフィードバック） ============ */
 // 呟きのこころみ印をつけ外しする
-async function toggleKokoromi(id){
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===id);
-  if(!it) return;
-  if(it.kokoromi) delete it.kokoromi; else it.kokoromi=true;
-  await setDay(murmurDay,d);
+async function toggleKokoromiUI(id){
+  const on=await toggleKokoromi(murmurDay, id);
+  if(on===null) return;
   renderFeed();
   if(murmurDay===todayKey) renderGathered();
-  toast(it.kokoromi?'こころみの印をつけました':'こころみの印を外しました');
+  toast(on?'こころみの印をつけました':'こころみの印を外しました');
 }
 // 「どうだった?」→ その場で結果をのこす（追伸と同じ入力欄・見出しだけ変える）
 function startResult(m, el){
@@ -420,12 +282,7 @@ function startResult(m, el){
   box.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }
-    const d=await getDay(murmurDay);
-    const it=(d.murmurs||[]).find(x=>x.id===m.id);
-    if(it){
-      if(!Array.isArray(it.echoes)) it.echoes=[];
-      it.echoes.push({id:'e'+Date.now(), text:val, ts:Date.now(), day:todayKey, result:true});
-      await setDay(murmurDay,d);
+    if(await saveResult(murmurDay, m.id, val)){
       toast('こころみの結果をのこしました');
     }
     finish();
@@ -435,18 +292,6 @@ function startResult(m, el){
   ta.focus();
 }
 
-/* ============ 追伸（時間を置いてからの一言） ============ */
-// 呟きの日から書いた日までの経過ラベル（その日/翌日/◯日後/◯週間後/◯か月後/◯年後）。
-function elapsedLabel(fromDs, toDs){
-  const a=new Date(fromDs+'T00:00:00'), b=new Date(toDs+'T00:00:00');
-  const d=Math.round((b-a)/86400000);
-  if(d<=0) return 'その日';
-  if(d===1) return '翌日';
-  if(d<7) return d+'日後';
-  if(d<30) return Math.floor(d/7)+'週間後';
-  if(d<365) return Math.floor(d/30)+'か月後';
-  return Math.floor(d/365)+'年後';
-}
 // 呟きの下に追伸の入力欄（明朝）を開く。
 function startTsuishin(m, el){
   if(el.querySelector('.tsn-box')||el.classList.contains('editing')||feedEditingElsewhere(el)) return;
@@ -473,7 +318,7 @@ function startTsuishin(m, el){
   box.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }
-    await saveTsuishin(m.id, val);
+    if(await saveTsuishin(murmurDay, m.id, val)) toast('追伸をのこしました');
     finish();
   };
   grow();
@@ -502,53 +347,20 @@ function startEditEcho(m, echo, murmurEl, echoEl){
     e.stopPropagation();
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }   // 空にはできない（消したいときはゴミ箱から）
-    await saveEchoText(m.id, echo.id, val);
+    if(await saveEchoText(murmurDay, m.id, echo.id, val)) toast('追伸をなおしました');
     finish();
   };
   grow();
   ta.focus();
   ta.setSelectionRange(ta.value.length, ta.value.length);
 }
-async function saveEchoText(mid, eid, text){
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===mid); if(!it) return;
-  const ec=(it.echoes||[]).find(x=>x.id===eid); if(!ec) return;
-  if(ec.text===text) return;
-  ec.text=text;
-  await setDay(murmurDay,d);
-  toast('追伸をなおしました');
-}
-async function deleteEcho(mid, eid){
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===mid); if(!it) return;
-  it.echoes=(it.echoes||[]).filter(x=>x.id!==eid);
-  await setDay(murmurDay,d);
-  toast('追伸を消しました');
-}
-
-// 追伸を保存する（元の呟きが属する日の記録に紐づけ、書いた日を持つ）。
-async function saveTsuishin(id, text){
-  const d=await getDay(murmurDay);
-  const it=(d.murmurs||[]).find(x=>x.id===id);
-  if(!it) return;
-  if(!Array.isArray(it.echoes)) it.echoes=[];
-  it.echoes.push({id:'e'+Date.now(), text, ts:Date.now(), day:todayKey});
-  await setDay(murmurDay,d);
-  toast('追伸をのこしました');
-}
-
 /* ============ post murmur ============ */
 async function postMurmur(){
   const inp=document.getElementById('murmurInput');
   const txt=inp.value.trim();
   if(!txt) return;
-  const now=new Date();
-  const day=await getDay(murmurDay);
   const isToday=murmurDay===todayKey;
-  const entry={id:'m'+Date.now(), text:txt, ts:Date.now(), time:isToday?String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'):'✎'};
-  if(!isToday){ entry.late=true; entry.ts=new Date(murmurDay+'T12:00:00').getTime(); }
-  day.murmurs.push(entry);
-  await setDay(murmurDay,day);
+  await addMurmur(murmurDay, txt);
   inp.value=''; inp.style.height='auto';
   updatePostBtn();
   renderFeed(); refreshMeta(); renderGathered();
@@ -558,56 +370,10 @@ async function postMurmur(){
 /* ============ 伝言（未来のわたしへ／過去のわたしから） ============
    宛先の日付を選んで文を結べる。保存は journal:letters（宛先日ごとに1通）：
    [{from:'YYYY-MM-DD', to:'YYYY-MM-DD', text, ts, readAt?}] */
-let LETTERS=[];
 let dengonState=null;      // 表示中の伝言 { to }
 let dengonDest='tomorrow'; // 書く側のあて先（'tomorrow' | 'YYYY-MM-DD'）
 let dengonKokoromi=false;  // 書く側の「こころみ」印（やってみることを託す文）
-async function loadLetters(){ LETTERS=(await Store.get('journal:letters'))||[]; }
-async function saveLetters(){ await Store.set('journal:letters', LETTERS); }
-// 旧形式（day.toTomorrow）を journal:letters へ吸収する（初回・復元後）。
-async function absorbToTomorrow(){
-  const keys=await Store.listDays();
-  let changed=false;
-  for(const k of keys){
-    const day=await Store.get(k);
-    if(day && day.toTomorrow && day.toTomorrow.text){
-      const ds=k.slice('journal:day:'.length);
-      const [y,m,d]=ds.split('-').map(Number);
-      const to=fmtKey(new Date(y,m-1,d+1));
-      if(!LETTERS.some(l=>l.to===to)){
-        const e={from:ds, to, text:day.toTomorrow.text, ts:day.toTomorrow.ts||0};
-        if(day.toTomorrow.readAt) e.readAt=day.toTomorrow.readAt;
-        LETTERS.push(e);
-      }
-      delete day.toTomorrow;
-      await Store.set(k,day);
-      changed=true;
-    }
-  }
-  if(changed) await saveLetters();
-}
-function tomorrowKey(){ const d=new Date(today); d.setDate(d.getDate()+1); return fmtKey(d); }
 function destKey(){ return dengonDest==='tomorrow'?tomorrowKey():dengonDest; }
-function jpMD(ds){ const [y,m,d]=ds.split('-').map(Number); return m+'月'+d+'日'; }
-// 書いた日から見た「◯前のわたし」ラベル
-function agoLabel(fromDs){
-  const a=new Date(fromDs+'T00:00:00'), b=new Date(todayKey+'T00:00:00');
-  const d=Math.round((b-a)/86400000);
-  if(d<=1) return 'きのう';
-  if(d<7) return d+'日前';
-  if(d<30) return Math.floor(d/7)+'週間前';
-  if(d<365) return Math.floor(d/30)+'か月前';
-  return Math.floor(d/365)+'年前';
-}
-// 今日から見た「◯後」ラベル（あて先表示用）
-function aheadLabel(toDs){
-  const d=Math.round((new Date(toDs+'T00:00:00')-new Date(todayKey+'T00:00:00'))/86400000);
-  if(d<=1) return 'あした';
-  if(d<7) return d+'日後';
-  if(d<30) return Math.floor(d/7)+'週間後';
-  if(d<365) return Math.floor(d/30)+'か月後';
-  return Math.floor(d/365)+'年後';
-}
 // 呟き画面（今日）の伝言カードを描画。
 // 宛先日が来た未読の文（複数あれば宛先の新しい順に1通ずつ）→ 水引。今日読んだ文 → 畳んだ一行。
 function renderDengon(){
@@ -617,14 +383,9 @@ function renderDengon(){
   wrap.classList.remove('open','folded','opening');
   dengonState=null;
   if(murmurDay!==todayKey) return;
-  const arrived=LETTERS.filter(l=>l.to<=todayKey && l.text);
-  let t=arrived.filter(l=>!l.readAt).sort((a,b)=>a.to<b.to?1:-1)[0];
-  let folded=false;
-  if(!t){
-    t=arrived.find(l=>l.readAt && fmtKey(new Date(l.readAt))===todayKey);
-    folded=!!t;
-  }
-  if(!t) return;
+  const got=arrivedLetter();
+  if(!got) return;
+  const t=got.letter, folded=got.folded;
   dengonState={to:t.to};
   const ago=agoLabel(t.from);
   const who=(ago==='きのう'?'きのう':jpMD(t.from))+'のわたしから';
@@ -674,13 +435,10 @@ function refreshHenji(l){
 // つづきを結ぶ：同じこころみの文を、n日後のわたしへもう一度
 async function relayKokoromi(days){
   const l=currentDengonLetter();
-  if(!l||!l.kokoromi||!l.reply) return;
-  const dt=new Date(today); dt.setDate(dt.getDate()+days);
-  const to=fmtKey(dt);
-  if(LETTERS.some(x=>x.to===to)){ toast(jpMD(to)+'には、すでに文が結ばれています'); return; }
-  LETTERS.push({from:todayKey, to, text:l.text, ts:Date.now(), kokoromi:true});
-  l.relayTo=to;
-  await saveLetters();
+  const r=await relayLetter(l, days);
+  if(!r) return;
+  const to=r.to;
+  if(!r.ok){ toast(jpMD(to)+'には、すでに文が結ばれています'); return; }
   refreshHenji(l);
   renderPending();
   toast(jpMD(to)+'のわたしへ、つづきを結びました');
@@ -709,8 +467,7 @@ async function saveHenji(){
   if(!l) return;
   const val=document.getElementById('henjiInput').value.trim();
   if(!val){ document.getElementById('henjiInput').focus(); return; }
-  l.reply={text:val, ts:Date.now(), day:todayKey};
-  await saveLetters();
+  await replyToLetter(l, val);
   refreshHenji(l);
   const ago=agoLabel(l.from);
   const who=(ago==='きのう'?'きのう':jpMD(l.from))+'のわたし';
@@ -723,10 +480,7 @@ async function openDengon(){
   if(!wrap||wrap.classList.contains('opening')||wrap.classList.contains('open')) return;
   wrap.classList.add('opening');
   setTimeout(()=>{ wrap.classList.remove('opening'); wrap.classList.add('open'); }, 680);
-  if(dengonState){
-    const l=LETTERS.find(x=>x.to===dengonState.to);
-    if(l && !l.readAt){ l.readAt=Date.now(); await saveLetters(); }
-  }
+  if(dengonState) await markLetterRead(dengonState.to);
 }
 /* --- 書く側（振り返り画面）：あて先と結ばれている文 --- */
 function setDengonDest(v){
@@ -775,7 +529,7 @@ function setDengonKokoromi(on){
 function renderPending(){
   const wrap=document.getElementById('pendingWrap'), list=document.getElementById('pendingList');
   if(!wrap||!list) return;
-  const pend=LETTERS.filter(l=>l.to>todayKey && l.text).sort((a,b)=>a.to<b.to?-1:1);
+  const pend=pendingLetters();
   wrap.style.display=pend.length?'block':'none';
   list.innerHTML='';
   pend.forEach(l=>{
@@ -790,8 +544,7 @@ function renderPending(){
       <button class="p-undo" type="button">解く</button>`;
     el.querySelector('.p-text').textContent=l.text;
     el.querySelector('.p-undo').onclick=async()=>{
-      LETTERS=LETTERS.filter(x=>x.to!==l.to);
-      await saveLetters();
+      await untieLetter(l.to);
       renderPending(); setDengonDest(dengonDest);
       renderDengon();   // 呟き画面の便箋（つづきの表示など）も最新に
       toast('結びを解きました');
@@ -849,29 +602,16 @@ async function saveReflection(){
   const dgEl=document.getElementById('dengonInput');
   const dgTxt=(isToday && dgEl)?dgEl.value.trim():'';
   if(!txt && !dgTxt) return;
-  const day=await getDay(murmurDay);
-  if(txt){
-    const prev=day.reflection||{};
-    day.reflection={text:txt, savedAt:Date.now()};
-    if(!isToday) day.reflection.late=true;   // 過去日にあとから挟んだ振り返り
-    if(prev.source) day.reflection.source=prev.source;
-  }
-  await setDay(murmurDay,day);
   // 未来のわたしへの伝言（今日のみ・宛先日ごとに1通・上書き。空にして保存すると取り消し）
+  const to=destKey(), kk=dengonKokoromi;
+  await saveReflectionData(murmurDay, txt, (isToday && dgEl)?{to, text:dgTxt, kokoromi:kk}:null);
   let dgToast='';
   if(isToday && dgEl){
-    const to=destKey();
-    const had=LETTERS.some(l=>l.to===to);
-    LETTERS=LETTERS.filter(l=>l.to!==to);
     if(dgTxt){
-      const entry={from:todayKey, to, text:dgTxt, ts:Date.now()};
-      if(dengonKokoromi) entry.kokoromi=true;
-      LETTERS.push(entry);
-      dgToast = dengonKokoromi ? jpMD(to)+'のわたしへ、こころみを結びました'
+      dgToast = kk ? jpMD(to)+'のわたしへ、こころみを結びました'
               : to===tomorrowKey() ? 'あしたへ伝言を結びました'
               : jpMD(to)+'のわたしへ、文を結びました';
     }
-    if(dgTxt||had) await saveLetters();
     renderPending();
   }
   if(txt) document.getElementById('savedNote').textContent='保存済み — いつでも書き直せます';
@@ -883,13 +623,11 @@ async function saveReflection(){
 async function draftReflection(){
   const day=await getDay(murmurDay);
   if(!day.murmurs.length) return;
-  const lines=[...day.murmurs].sort((a,b)=>a.ts-b.ts)
-    .map(m=>`- ${m.time} ${m.kokoromi?'【こころみ】':''}${m.text}`+((m.echoes||[]).length?`（${m.echoes.map(e=>(e.result?'結果: ':'追伸: ')+e.text).join(' / ')}）`:'')).join('\n');
   openBridge({
     title:'呟きからAI下書き',
     sub:'呟きをAIに送って、下書きを貼り付け',
     prompt:(settings.promptDraft||DEFAULT_PROMPTS.draft),
-    contextText:`【${murmurDay===todayKey?'今日':murmurDayLabel()}の呟き】\n${lines}`,
+    contextText:draftContext(day, murmurDay===todayKey?'今日':murmurDayLabel()),
     confirmLabel:'下書きに反映',
     placeholder:'AIが書いた振り返りを貼り付け',
     onResult:(text)=>{
@@ -900,21 +638,6 @@ async function draftReflection(){
   });
 }
 
-/* ============ streak ============ */
-async function calcStreak(){
-  let n=0; let d=new Date(today);
-  for(let i=0;i<400;i++){
-    const day=await getDay(fmtKey(d));
-    const has=(day.murmurs&&day.murmurs.length)||day.reflection;
-    if(has){ n++; d.setDate(d.getDate()-1); }
-    else{
-      // allow today to be empty without breaking streak
-      if(i===0){ d.setDate(d.getDate()-1); continue; }
-      break;
-    }
-  }
-  return n;
-}
 async function refreshMeta(){
   document.getElementById('streakNum').textContent=await calcStreak();
 }
@@ -1055,8 +778,8 @@ function pickEnikkiFile(kind){ enikkiImportKind=kind; document.getElementById('e
 async function updateEnikkiEntry(){
   const es=document.getElementById('enikkiSub'); if(!es) return;
   const ym=calYMKey();
-  const e=await Store.get('journal:enikki:'+ym);
-  const s=await Store.get('journal:shitae:'+ym);
+  const e=await getEnikki(ym);
+  const s=await getShitae(ym);
   const hasE=!!(e&&e.img), hasS=!!(s&&s.img);
   const mLabel=(calMonth.getMonth()+1)+'月';
   if(ym>todayKey.slice(0,7)){
@@ -1078,7 +801,7 @@ function renderEnikkiView(el,ym,e){
     <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
   wireEkImg(el.querySelector('.ek-img'), e.img);
   el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('enikki');
-  el.querySelector('[data-a="del"]').onclick=async()=>{ await Store.del('journal:enikki:'+ym); toast('絵日記を消しました'); refreshEnikkiUI(); };
+  el.querySelector('[data-a="del"]').onclick=async()=>{ await deleteEnikki(ym); toast('絵日記を消しました'); refreshEnikkiUI(); };
 }
 function renderEnikkiEmpty(el,ym,m){
   el.innerHTML=`<div class="ek-empty">
@@ -1099,7 +822,7 @@ function renderShitaeView(el,ym,s){
     <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
   wireEkImg(el.querySelector('.ek-img'), s.img);
   el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('shitae');
-  el.querySelector('[data-a="del"]').onclick=async()=>{ await Store.del('journal:shitae:'+ym); toast('下絵を消しました'); refreshEnikkiUI(); };
+  el.querySelector('[data-a="del"]').onclick=async()=>{ await deleteShitae(ym); toast('下絵を消しました'); refreshEnikkiUI(); };
 }
 function renderShitaeEmpty(el,ym,s,m){
   const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
@@ -1133,8 +856,8 @@ async function renderEnikkiInto(dateId,subId,bodyId,ym){
   const [y,m]=ym.split('-').map(Number);
   const last=new Date(y,m,0).getDate();
   const curYM=todayKey.slice(0,7);
-  const e=await Store.get('journal:enikki:'+ym);
-  const s=await Store.get('journal:shitae:'+ym);
+  const e=await getEnikki(ym);
+  const s=await getShitae(ym);
   const hasE=!!(e&&e.img), hasS=!!(s&&s.img);
   const dateEl=document.getElementById(dateId);
   const body=document.getElementById(bodyId);
@@ -1186,21 +909,17 @@ async function openEnikki(){
 async function shareEnikki(ym){
   const [y,m]=ym.split('-').map(Number);
   const arr=await gatherRange(`${ym}-01`, fmtKey(new Date(y,m,0)));
-  const dn=digestArr(arr);
+  const dn=digestArr(arr, LETTERS);
   if(!dn.trim()){ toast('この月に記録がありません'); return; }
-  const text=(settings.promptEnikki||DEFAULT_PROMPTS.enikki)+`\n\n【${y}年${m}月の記録】\n`+dn;
+  const text=enikkiRequest(settings, ym, dn);
   await shareText(text);
 }
 // 下絵：願いのひとこと＋その月宛の文をAIへ。願いは控えておき、画像取り込み時に一緒に保存する
 async function shareShitae(ym,wish){
-  const [y,m]=ym.split('-').map(Number);
   const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
   if(!wish&&!letters.length){ toast('願いをひとこと書いてください'); return; }
-  const prev=await Store.get('journal:shitae:'+ym);
-  if(wish&&(!prev||prev.wish!==wish)) await Store.set('journal:shitae:'+ym, {...(prev||{}), wish, ts:(prev&&prev.ts)||Date.now()});
-  let ctx=`【${y}年${m}月への願い】\n${wish||'（ひとことは無し）'}`;
-  if(letters.length) ctx+=`\n\n【この月のわたしに宛てた文】\n`+letters.map(l=>`${jpMD(l.to)}へ${l.kokoromi?'（こころみ）':''}：${l.text}`).join('\n');
-  const text=(settings.promptShitae||DEFAULT_PROMPTS.shitae)+`\n\n`+ctx;
+  await keepShitaeWish(ym, wish);
+  const text=shitaeRequest(settings, ym, wish, letters);
   await shareText(text);
 }
 // 共有（保険でクリップボードにも）
@@ -1211,41 +930,17 @@ async function shareText(text){
     else toast('お願い文をコピーしました。AIアプリに貼り付けてください');
   }catch(e){}
 }
-// 取り込み画像の圧縮：長辺1600pxに縮小 → 品質→大きさの順で下げ、
-// Firestoreの1ドキュメント1MB上限に収まるサイズ（約700KB）まで落とす
-async function compressEnikkiImage(file){
-  const url=URL.createObjectURL(file);
-  try{
-    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
-    const draw=(sc)=>{
-      const c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(img.width*sc));
-      c.height=Math.max(1,Math.round(img.height*sc));
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      return c;
-    };
-    let scale=Math.min(1, 1600/Math.max(img.width,img.height));
-    let q=0.85;
-    let canvas=draw(scale);
-    let data=canvas.toDataURL('image/jpeg',q);
-    while(data.length>700000 && q>0.55){ q-=0.1; data=canvas.toDataURL('image/jpeg',q); }
-    while(data.length>700000 && canvas.width>500){ scale*=0.8; canvas=draw(scale); data=canvas.toDataURL('image/jpeg',Math.max(q,0.6)); }
-    return data;
-  } finally { URL.revokeObjectURL(url); }
-}
 async function importEnikkiFile(file){
   const ym=(enikkiTarget&&enikkiTarget.ym)||calYMKey();
   try{
     toast('取り込んでいます…');
     const img=await compressEnikkiImage(file);
     if(enikkiImportKind==='shitae'){
-      const prev=await Store.get('journal:shitae:'+ym);
       const wEl=document.getElementById('ekWish');
-      const wish=(wEl&&wEl.value.trim())||(prev&&prev.wish)||'';
-      await Store.set('journal:shitae:'+ym, {img, wish, ts:Date.now()});
+      await saveEnikkiImage(ym, 'shitae', img, wEl&&wEl.value.trim());
       toast('下絵を貼りました');
     } else {
-      await Store.set('journal:enikki:'+ym, {img, ts:Date.now()});
+      await saveEnikkiImage(ym, 'enikki', img);
       toast('絵日記を貼りました');
     }
     await refreshEnikkiUI();
@@ -1254,33 +949,7 @@ async function importEnikkiFile(file){
 
 /* ============ settings ============ */
 async function loadSettings(){
-  const s=await Store.get('journal:settings');
-  if(s) settings=Object.assign({}, settings, s);
-  // 旧データにプロンプトが無ければ既定を補う
-  if(!settings.promptDraft) settings.promptDraft=DEFAULT_PROMPTS.draft;
-  if(!settings.promptWeek) settings.promptWeek=DEFAULT_PROMPTS.week;
-  if(!settings.promptMonth) settings.promptMonth=DEFAULT_PROMPTS.month;
-  if(!settings.promptCustom) settings.promptCustom=DEFAULT_PROMPTS.custom;
-  if(!settings.promptEnikki) settings.promptEnikki=DEFAULT_PROMPTS.enikki;
-  if(!settings.promptShitae) settings.promptShitae=DEFAULT_PROMPTS.shitae;
-  // 角度プロンプト集が未導入の旧データには既定を種まき（全削除した場合は空のまま）
-  if(!Array.isArray(settings.anglePrompts)){
-    settings.anglePrompts=DEFAULT_ANGLES.map(a=>({...a}));
-    settings.angleSeeded=DEFAULT_ANGLES.map(a=>a.id);
-  }
-  // どの既定角度を追加済みかを記録し、あとから増えた既定は既存ユーザーにも一度だけ
-  // 追加する。追加済みリストにある id は（削除されていても）復活させない。
-  // このリスト導入前のデータは d1〜d8 が追加済み。
-  if(!Array.isArray(settings.angleSeeded)) settings.angleSeeded=['d1','d2','d3','d4','d5','d6','d7','d8'];
-  let angleSeedChanged=false;
-  for(const a of DEFAULT_ANGLES){
-    if(!settings.angleSeeded.includes(a.id)){
-      settings.anglePrompts.push({...a});
-      settings.angleSeeded.push(a.id);
-      angleSeedChanged=true;
-    }
-  }
-  if(angleSeedChanged) await saveSettings();
+  await loadSettingsData();
   renderAngleList();
   const remTog=document.getElementById('remToggle');
   remTog.classList.toggle('on',settings.rem);
@@ -1294,7 +963,6 @@ async function loadSettings(){
   document.getElementById('setPromptEnikki').value=settings.promptEnikki;
   document.getElementById('setPromptShitae').value=settings.promptShitae;
 }
-async function saveSettings(){ await Store.set('journal:settings',settings); }
 
 // 設定：読み解きの角度（プロンプト集）の一覧を組み立てる。名前・本文は変更確定時に保存。
 function renderAngleList(){
@@ -1321,9 +989,8 @@ function renderAngleList(){
     nameEl.addEventListener('change',async()=>{ a.name=nameEl.value.trim()||a.name; nameEl.value=a.name; title.textContent=a.name; await saveSettings(); toast('角度を保存しました'); });
     textEl.addEventListener('change',async()=>{ a.text=textEl.value.trim(); await saveSettings(); toast('角度を保存しました'); });
     div.querySelector('.angle-del').onclick=async()=>{
-      settings.anglePrompts=(settings.anglePrompts||[]).filter(x=>x.id!==a.id);
       if(utsuroiAngle===a.id) utsuroiAngle='base';
-      await saveSettings();
+      await removeAngle(a.id);
       renderAngleList();
       toast('角度を削除しました');
     };
@@ -1331,43 +998,6 @@ function renderAngleList(){
   });
 }
 
-/* ============ export ============ */
-async function buildExportMd(fromDs,toDs){
-  const [fy,fm,fd]=fromDs.split('-').map(Number);
-  const [ty,tm,td]=toDs.split('-').map(Number);
-  let d=new Date(fy,fm-1,fd); const end=new Date(ty,tm-1,td);
-  let out=`# 文（ふみ）エクスポート\n\n期間: ${fromDs} 〜 ${toDs}\n`;
-  let has=false;
-  while(d<=end){
-    const ds=fmtKey(d);
-    const day=await getDay(ds);
-    const sentL=LETTERS.filter(l=>l.from===ds && l.text).sort((a,b)=>a.to<b.to?-1:1);
-    if((day.murmurs&&day.murmurs.length)||day.reflection||sentL.length){
-      has=true;
-      out+=`\n## ${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 (${WD[d.getDay()]})\n`;
-      if(day.murmurs&&day.murmurs.length){
-        out+=`\n### 呟き\n`;
-        [...day.murmurs].sort((a,b)=>a.ts-b.ts).forEach(m=>{
-          out+=`- ${m.time} ${m.kokoromi?'【こころみ】':''}${m.text}${m.source==='hand'?'（手書き）':''}\n`;
-          (m.echoes||[]).forEach(e=>{
-            const el=elapsedLabel(ds,e.day), t=echoTime(e);
-            const inner=[el==='その日'?null:el, t].filter(Boolean).join(' ');
-            out+=`  - ${e.result?'結果':'追伸'}${inner?'（'+inner+'）':''}: ${e.text}\n`;
-          });
-        });
-      }
-      if(day.reflection){
-        out+=`\n### 振り返り${day.reflection.source==='hand'?'（手書き）':''}\n${day.reflection.text}\n`;
-      }
-      sentL.forEach(l=>{
-        out+=`\n### ${jpMD(l.to)}のわたしへの${l.kokoromi?'こころみ':'伝言'}\n${l.text}\n`;
-        if(l.reply&&l.reply.text) out+=`↩ ${l.kokoromi?'結果':'返事'}（${jpMD(l.reply.day)}）: ${l.reply.text}\n`;
-      });
-    }
-    d.setDate(d.getDate()+1);
-  }
-  return {text:out, hasContent:has};
-}
 async function exportRange(){
   let from=document.getElementById('exFrom').value, to=document.getElementById('exTo').value;
   if(!from||!to){ toast('期間を選んでください'); return; }
@@ -1378,7 +1008,7 @@ async function exportRange(){
     const blob=new Blob([res.text],{type:'text/markdown;charset=utf-8'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
-    a.href=url; a.download=`fumi_${from}_${to}.md`;
+    a.href=url; a.download=exportFileName(from,to);
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     toast('書き出しました');
@@ -1388,22 +1018,12 @@ async function exportRange(){
   }
 }
 
-/* ============ JSON backup / restore（§8.5・最後の砦） ============
-   Markdown（§6）＝読む・共有する用。JSON＝画像も含めて丸ごと戻す用。
-   schemaVersion で将来の移行に備える。 */
-const SCHEMA_VERSION = 1;
-
-async function buildBackup(){
-  const keys = (await Store.listAll()).filter(k=>k.startsWith('journal:'));
-  const data = {};
-  for(const k of keys){ data[k] = await Store.get(k); }
-  return { app:'shiori', schemaVersion:SCHEMA_VERSION, exportedAt:Date.now(), data };
-}
+/* ============ JSON backup / restore（§8.5・最後の砦） ============ */
 async function saveBackup(){
   const backup = await buildBackup();
   if(!Object.keys(backup.data).length){ toast('バックアップする記録がありません'); return; }
   const json = JSON.stringify(backup);
-  const fname = `fumi_backup_${fmtKey(new Date())}.json`;
+  const fname = backupFileName();
   try{
     const blob=new Blob([json],{type:'application/json'});
     const url=URL.createObjectURL(blob);
@@ -1416,98 +1036,13 @@ async function saveBackup(){
     catch(e2){ toast('バックアップに失敗しました'); }
   }
 }
-
-// 日ごとの記録を非破壊にマージ：呟きは id で重複を除いて合算、振り返りは新しい方を採用。
-function mergeDay(a, b){
-  const ids=new Set((a.murmurs||[]).map(m=>m.id));
-  const murmurs=[...(a.murmurs||[])];
-  for(const m of (b.murmurs||[])){ if(!ids.has(m.id)){ murmurs.push(m); ids.add(m.id); } }
-  murmurs.sort((x,y)=>x.ts-y.ts);
-  let reflection=a.reflection||null;
-  if(b.reflection){
-    if(!reflection || (b.reflection.savedAt||0)>(reflection.savedAt||0)) reflection=b.reflection;
-  }
-  // あしたへの伝言も新しい方を採用
-  let toTomorrow=a.toTomorrow||null;
-  if(b.toTomorrow){
-    if(!toTomorrow || (b.toTomorrow.ts||0)>(toTomorrow.ts||0)) toTomorrow=b.toTomorrow;
-  }
-  const out={murmurs, reflection};
-  if(toTomorrow) out.toTomorrow=toTomorrow;
-  return out;
-}
-
-/* ============ 旧アプリ（感情記録版）バックアップの取り込み ============
-   version/messages 形式（app:'shiori' ではない別アプリの書き出し）を、現行の
-   栞バックアップ形状へ変換する。messages→呟き、dailyReflections→振り返り。
-   感情・フラグ・睡眠・歩数（emotions/flags/dailyRecords）は現行アプリに置き場所が
-   ないため取り込まない（睡眠・歩数の件数は確認画面で通知する）。変換後は通常の
-   復元（マージ／上書き）フローにそのまま載る。id は元の値を残すので、同じファイルを
-   再度取り込んでも mergeDay が重複を除く。 */
-function isLegacyBackup(obj){
-  return !!obj && obj.app!=='shiori' && Array.isArray(obj.messages);
-}
-const LEGACY_REFLECT_FIELDS=[
-  ['wins','よかったこと'],
-  ['difficulties','難しかったこと'],
-  ['insights','気づき'],
-  ['tomorrowFirstAction','明日の最初の一歩'],
-  ['summary','まとめ'],
-];
-function composeLegacyReflection(r){
-  const parts=[];
-  for(const [key,label] of LEGACY_REFLECT_FIELDS){
-    const v=((r&&r[key])||'').trim();
-    if(v) parts.push(label+'\n'+v);
-  }
-  return parts.join('\n\n');
-}
-function convertLegacyBackup(obj){
-  const data={};
-  const dayOf=ds=>{ const k=dayKey(ds); if(!data[k]) data[k]={murmurs:[], reflection:null}; return data[k]; };
-  // messages → 呟き（日付はタイムスタンプのローカル日で振り分ける）
-  let mCount=0;
-  (obj.messages||[]).forEach((m,i)=>{
-    const text=((m&&m.text)||'').trim();
-    if(!text) return;
-    const ts=Number(m&&m.timestamp)||Date.now();
-    const dt=new Date(ts);
-    const time=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
-    const id=(m&&m.id!=null)?String(m.id):('leg'+ts+'-'+i);
-    dayOf(fmtKey(dt)).murmurs.push({id, text, ts, time, source:'import'});
-    mCount++;
-  });
-  for(const k of Object.keys(data)) data[k].murmurs.sort((a,b)=>a.ts-b.ts);
-  // dailyReflections → 振り返り
-  let rCount=0;
-  (obj.dailyReflections||[]).forEach(r=>{
-    const ds=r&&r.date;
-    if(!ds || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
-    const text=composeLegacyReflection(r);
-    if(!text) return;
-    dayOf(ds).reflection={text, savedAt:Number(r.updatedAt)||0, source:'import'};
-    rCount++;
-  });
-  return {
-    app:'shiori', schemaVersion:SCHEMA_VERSION, exportedAt:obj.exportedAt||Date.now(),
-    data,
-    _legacy:{messages:mCount, reflections:rCount, skippedRecords:Array.isArray(obj.dailyRecords)?obj.dailyRecords.length:0}
-  };
-}
-
 let pendingRestore=null;
 async function onRestoreFile(file){
-  let obj;
-  try{ obj=JSON.parse(await file.text()); }
-  catch(e){ toast('JSON を読み取れませんでした'); return; }
-  let legacy=null;
-  if(isLegacyBackup(obj)){ obj=convertLegacyBackup(obj); legacy=obj._legacy; }
-  if(!obj || obj.app!=='shiori' || !obj.data || typeof obj.data!=='object'){
-    toast('文のバックアップではないようです'); return;
-  }
-  if(typeof obj.schemaVersion==='number' && obj.schemaVersion>SCHEMA_VERSION){
-    toast('新しいバージョンのバックアップです。アプリを更新してください'); return;
-  }
+  const r=readBackup(await file.text());
+  if(r.error==='json'){ toast('JSON を読み取れませんでした'); return; }
+  if(r.error==='notfumi'){ toast('文のバックアップではないようです'); return; }
+  if(r.error==='newer'){ toast('新しいバージョンのバックアップです。アプリを更新してください'); return; }
+  const obj=r.obj, legacy=r.legacy;
   pendingRestore=obj;
   const keys=Object.keys(obj.data);
   const days=keys.filter(k=>k.startsWith('journal:day:')).length;
@@ -1526,37 +1061,7 @@ function hideRestoreConfirm(){ document.getElementById('confirmOverlay').hidden=
 async function applyRestore(mode){
   const obj=pendingRestore;
   if(!obj){ hideRestoreConfirm(); return; }
-  const data=obj.data;
-  if(mode==='overwrite'){
-    const existing=(await Store.listAll()).filter(k=>k.startsWith('journal:'));
-    for(const k of existing) await Store.del(k);
-    for(const k of Object.keys(data)){
-      const v=k.startsWith('journal:day:')?stripSampleDay(data[k]).day:data[k];
-      await Store.set(k, v);
-    }
-  } else { // merge（非破壊）
-    for(const k of Object.keys(data)){
-      if(k.startsWith('journal:day:')){
-        const cur=await Store.get(k);
-        await Store.set(k, stripSampleDay(cur?mergeDay(cur,data[k]):data[k]).day);
-      } else if(k==='journal:letters'){
-        // 伝言は宛先日ごとに新しい方を採用
-        const cur=(await Store.get(k))||[];
-        const map=new Map(cur.map(l=>[l.to,l]));
-        for(const l of (data[k]||[])){
-          const e=map.get(l.to);
-          if(!e || (l.ts||0)>(e.ts||0)) map.set(l.to,l);
-        }
-        await Store.set(k,[...map.values()]);
-      } else if(k==='journal:fubako'){
-        // 文箱は id ごとに新しい方を採用（非破壊）
-        await Store.set(k, mergeFubakoArr((await Store.get(k))||[], data[k]||[]));
-      } else {
-        const cur=await Store.get(k);           // 設定・読み解きキャッシュは既存を尊重
-        if(cur==null) await Store.set(k, data[k]);
-      }
-    }
-  }
+  await restoreData(obj, mode);
   hideRestoreConfirm();
   closeSheets();
   // 画面を作り直す（伝言は旧形式の吸収も含めて読み直す）
@@ -1634,86 +1139,10 @@ function insightHTML(text){
     </div></div>`;
 }
 
-/* ============ かんたんMarkdown表示 ============
-   AIの回答はMarkdownで返ることが多いため、文箱・うつろいの表示で整える。
-   外部ライブラリは使わない（オフライン方針）。escapeHtml 済みの文字列にだけ
-   印を展開するので、貼り付けた内容がHTMLとして実行されることはない。
-   対応：見出し(#〜####)・**強調**・*斜体*・`コード`・コードブロック・
-   箇条書き(-,*,・)・番号(1.)・引用(>)・表(|)・罫線(---)・リンク */
-function mdInline(s){
-  return s
-    .replace(/`([^`]+)`/g,'<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<i>$2</i>')
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
-}
-function mdToHtml(src){
-  const lines=escapeHtml(src||'').split('\n');
-  let html='', list=null, inCode=false, code=[];
-  const closeList=()=>{ if(list){ html+='</'+list+'>'; list=null; } };
-  let i=0;
-  while(i<lines.length){
-    const raw=lines[i], t=raw.trim();
-    if(/^```/.test(t)){
-      closeList();
-      if(inCode){ html+='<pre class="md-pre">'+code.join('\n')+'</pre>'; code=[]; inCode=false; }
-      else inCode=true;
-      i++; continue;
-    }
-    if(inCode){ code.push(raw); i++; continue; }
-    if(/^\|.*\|$/.test(t)){
-      closeList();
-      const tbl=[];
-      while(i<lines.length && /^\|.*\|$/.test(lines[i].trim())){ tbl.push(lines[i].trim()); i++; }
-      const rows=tbl.map(r=>r.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim()));
-      const hasSep=rows.length>1 && rows[1].every(c=>/^:?-{2,}:?$/.test(c));
-      let out='<div class="md-tw"><table class="md-table">';
-      rows.forEach((r,ri)=>{
-        if(hasSep&&ri===1) return;
-        const tag=(hasSep&&ri===0)?'th':'td';
-        out+='<tr>'+r.map(c=>'<'+tag+'>'+mdInline(c)+'</'+tag+'>').join('')+'</tr>';
-      });
-      html+=out+'</table></div>';
-      continue;
-    }
-    let m;
-    if(!t){ closeList(); }
-    else if(/^(-{3,}|_{3,}|\*{3,})$/.test(t)){ closeList(); html+='<hr class="md-hr">'; }
-    else if((m=t.match(/^(#{1,4})\s+(.*)/))){ closeList(); html+='<div class="md-h md-h'+m[1].length+'">'+mdInline(m[2])+'</div>'; }
-    else if((m=t.match(/^&gt;\s?(.*)/))){ closeList(); html+='<blockquote class="md-q">'+mdInline(m[1])+'</blockquote>'; }
-    else if((m=t.match(/^[-*・]\s+(.*)/))){ if(list!=='ul'){ closeList(); html+='<ul>'; list='ul'; } html+='<li>'+mdInline(m[1])+'</li>'; }
-    else if((m=t.match(/^\d+[.)]\s+(.*)/))){ if(list!=='ol'){ closeList(); html+='<ol>'; list='ol'; } html+='<li>'+mdInline(m[1])+'</li>'; }
-    else { closeList(); html+='<p class="md-p">'+mdInline(t)+'</p>'; }
-    i++;
-  }
-  if(inCode) html+='<pre class="md-pre">'+code.join('\n')+'</pre>';
-  closeList();
-  return html;
-}
-// カードの冒頭プレビュー用：Markdownの印を落として素の文にする
-function mdStrip(text){
-  return (text||'')
-    .replace(/```[^`]*```/gs,' ')
-    .replace(/^#{1,6}\s+/gm,'')
-    .replace(/^\s*[-*・]\s+/gm,'・')
-    .replace(/^\s*\d+[.)]\s+/gm,'')
-    .replace(/^>\s?/gm,'')
-    .replace(/^(-{3,}|_{3,}|\*{3,})$/gm,'')
-    .replace(/\*\*([^*]+)\*\*/g,'$1')
-    .replace(/`([^`]+)`/g,'$1')
-    .replace(/\[([^\]]+)\]\(https?:[^)\s]+\)/g,'$1')
-    .replace(/\|/g,' ')
-    .replace(/\n{2,}/g,'\n').trim();
-}
-
 /* ============ 呟きの横断検索 ============
    呟き画面の日付バーの虫めがねから。すべての日の呟き（追伸・結果も含む）を
    ことばで探し、結果をタップするとその日へ移動して該当の呟きを一瞬光らせる。 */
 let msearchOpen=false;
-function msHighlight(text,q){
-  const esc=escapeHtml(text||''), eq=escapeHtml(q);
-  return esc.split(eq).join('<mark>'+eq+'</mark>');
-}
 function toggleMurmurSearch(open){
   msearchOpen=open;
   document.getElementById('msearchRow').style.display=open?'flex':'none';
@@ -1727,20 +1156,7 @@ async function renderMurmurSearch(){
   const q=document.getElementById('msearchInput').value.trim();
   if(!q){ box.innerHTML='<div class="fb-empty">ことばを入れると、すべての日の呟きから探します。</div>'; return; }
   const LIMIT=100;
-  const keys=(await Store.listDays()).sort().reverse();   // 新しい日から
-  const hits=[];
-  for(const k of keys){
-    const day=await Store.get(k);
-    if(!day||!day.murmurs||!day.murmurs.length) continue;
-    const ds=k.slice('journal:day:'.length);
-    for(const m of [...day.murmurs].sort((a,b)=>b.ts-a.ts)){
-      const inText=(m.text||'').includes(q);
-      const echoHits=(m.echoes||[]).filter(e=>(e.text||'').includes(q));
-      if(inText||echoHits.length) hits.push({ds,m,echoHits});
-      if(hits.length>=LIMIT) break;
-    }
-    if(hits.length>=LIMIT) break;
-  }
+  const hits=await searchMurmurs(q, LIMIT);
   if(!hits.length){ box.innerHTML='<div class="fb-empty">見つかりませんでした。</div>'; return; }
   box.innerHTML=`<div class="ms-count">${hits.length}件${hits.length>=LIMIT?'（新しい方から'+LIMIT+'件まで）':''}</div>`+
     hits.map(h=>`
@@ -1786,11 +1202,6 @@ function jumpToMurmur(ds,id){
    うつろいの読み解きは期間キャッシュで流れて消えるため、残したいものをここへ。
    保存は journal:fubako（配列・同期とバックアップの対象）。 */
 let fubakoQuery='';
-async function getFubako(){ return (await Store.get('journal:fubako'))||[]; }
-function fubakoTitleOf(text){
-  const t=mdStrip((text||'').trim().split('\n')[0]).trim();
-  return t ? (t.length>40? t.slice(0,40)+'…' : t) : '便り';
-}
 async function renderFubako(){
   const list=document.getElementById('fbList'); if(!list) return;
   let arr=[...await getFubako()].sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -1811,12 +1222,6 @@ async function renderFubako(){
     c.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openFubakoNote(c.dataset.id); } });
   });
 }
-async function saveFubakoNote(note){
-  const arr=await getFubako();
-  const i=arr.findIndex(n=>n.id===note.id);
-  if(i>=0) arr[i]=note; else arr.push(note);
-  await Store.set('journal:fubako',arr);
-}
 function openFubakoSheet(){
   document.getElementById('overlay').classList.add('show');
   document.getElementById('fubakoSheet').classList.add('show');
@@ -1834,7 +1239,7 @@ async function openFubakoNote(id){
     </div>`;
   body.querySelector('#fbEdit').onclick=()=>openFubakoEditor(n);
   body.querySelector('#fbDel').onclick=async()=>{
-    await Store.set('journal:fubako',(await getFubako()).filter(x=>x.id!==id));
+    await deleteFubakoNote(id);
     toast('便りを消しました'); closeSheets(); renderFubako();
   };
   openFubakoSheet();
@@ -1857,7 +1262,7 @@ function openFubakoEditor(n){
     const text=tx.value.trim();
     if(!text){ toast('本文が空です'); return; }
     const title=ti.value.trim()||fubakoTitleOf(text);
-    const note=n?{...n, title, text}:{id:'fb'+Date.now(), title, text, from:'', ts:Date.now()};
+    const note=n?{...n, title, text}:newFubakoNote(title, text, '');
     await saveFubakoNote(note);
     toast('文箱に仕舞いました'); closeSheets(); renderFubako();
   };
@@ -1868,7 +1273,7 @@ function openFubakoEditor(n){
 async function keepInsightToFubako(text){
   const angle=currentAngle();
   const from='うつろい・'+periodLabel()+(angle?'（'+angle.name+'）':'');
-  await saveFubakoNote({id:'fb'+Date.now(), title:fubakoTitleOf(text), text, from, ts:Date.now()});
+  await saveFubakoNote(newFubakoNote(fubakoTitleOf(text), text, from));
   toast('文箱に仕舞いました');
 }
 /* ============ image viewer ============ */
@@ -1879,47 +1284,11 @@ function openImg(src){
 function closeImg(){ document.getElementById('imgViewer').classList.remove('show'); }
 
 /* ============ utsuroi (insights) ============ */
-async function gatherPeriod(days, offset){
-  offset=offset||0;
-  const arr=[];
-  for(let i=days-1;i>=0;i--){
-    const d=new Date(today); d.setDate(d.getDate()-i-offset);
-    arr.push({ds:fmtKey(d), date:new Date(d), day:await getDay(fmtKey(d))});
-  }
-  return arr;
-}
-async function gatherRange(fromDs,toDs){
-  const [fy,fm,fd]=fromDs.split('-').map(Number);
-  const [ty,tm,td]=toDs.split('-').map(Number);
-  let d=new Date(fy,fm-1,fd); const end=new Date(ty,tm-1,td);
-  const arr=[];
-  while(d<=end){
-    arr.push({ds:fmtKey(d), date:new Date(d), day:await getDay(fmtKey(d))});
-    d.setDate(d.getDate()+1);
-  }
-  return arr;
-}
 function customRange(){
   let from=document.getElementById('uFrom').value, to=document.getElementById('uTo').value;
   if(!from||!to) return null;
   if(from>to){ const t=from; from=to; to=t; }
   return {from,to};
-}
-function digestArr(arr){
-  return arr.map(o=>{
-    const sentL=LETTERS.filter(l=>l.from===o.ds && l.text);
-    const day=o.day; if(!day.murmurs.length && !day.reflection && !sentL.length) return null;
-    const mur=day.murmurs.map(m=>{
-      const ech=(m.echoes||[]).map(e=>(e.result?'結果: ':'追伸: ')+e.text).join(' / ');
-      return (m.kokoromi?'【こころみ】':'')+m.text+(ech?`（${ech}）`:'');
-    }).join(' / ');
-    const ref=day.reflection?day.reflection.text:'';
-    let s=`${o.date.getMonth()+1}/${o.date.getDate()}(${WD[o.date.getDay()]})`;
-    if(mur) s+=` 呟き:${mur}`;
-    if(ref) s+=` 振り返り:${ref}`;
-    if(sentL.length) s+=' 伝言:'+sentL.map(l=>`（${jpMD(l.to)}へ${l.kokoromi?'・こころみ':''}）${l.text}`+(l.reply&&l.reply.text?`（${l.kokoromi?'結果':'返事'}:${l.reply.text}）`:'')).join(' / ');
-    return s;
-  }).filter(Boolean).join('\n');
 }
 // 選択中の角度（'base' のときは null）。削除済みの角度が残っていたら base に戻す。
 function currentAngle(){
@@ -1929,13 +1298,7 @@ function currentAngle(){
   return a||null;
 }
 function cacheKey(){
-  // 角度ごとに読み解きを別キャッシュにする（きほんは従来キーのまま＝後方互換）
-  const a=utsuroiAngle==='base'?'':`:a:${utsuroiAngle}`;
-  if(utsuroiPeriod==='custom'){
-    const r=customRange();
-    return r?`journal:insight:custom:${r.from}:${r.to}${a}`:null;
-  }
-  return `journal:insight:${utsuroiPeriod}:${todayKey}${a}`;
+  return insightKey(utsuroiPeriod, utsuroiAngle, utsuroiPeriod==='custom'?customRange():null);
 }
 function periodLabel(){
   if(utsuroiPeriod==='week') return '今週';
@@ -1960,19 +1323,16 @@ async function generateUtsuroi(){
     const days=utsuroiPeriod==='week'?7:30;
     arrNow=await gatherPeriod(days,0);
     const prev=await gatherPeriod(days,days);
-    const dp=digestArr(prev);
+    const dp=digestArr(prev, LETTERS);
     const plabel=utsuroiPeriod==='week'?'1週間':'1か月';
     ctxPrev=`\n\n【その前の${plabel}】\n${dp||'（記録なし）'}`;
   }
-  const dn=digestArr(arrNow);
+  const dn=digestArr(arrNow, LETTERS);
   if(!dn.trim()){ toast('この期間に記録がありません'); return; }
   // 角度が選ばれていればそのプロンプト、きほんは期間ごとの既定プロンプト
   const angle=currentAngle();
   if(angle && !angle.text.trim()){ toast('この角度のプロンプトが空です。設定で書いてください'); return; }
-  const promptText = angle ? angle.text
-                   : utsuroiPeriod==='week' ? (settings.promptWeek||DEFAULT_PROMPTS.week)
-                   : utsuroiPeriod==='month' ? (settings.promptMonth||DEFAULT_PROMPTS.month)
-                   : (settings.promptCustom||DEFAULT_PROMPTS.custom);
+  const promptText = insightPrompt(settings, utsuroiPeriod, angle);
   openBridge({
     title:label+'の読み解き'+(angle?'（'+angle.name+'）':''),
     sub:'記録をAIに送って、読み解きを貼り付け',
@@ -1982,7 +1342,7 @@ async function generateUtsuroi(){
     placeholder:'AIの読み解きを貼り付け',
     onResult:async(text)=>{
       const k=cacheKey();
-      if(k) await Store.set(k, {text, at:Date.now()});
+      await saveInsight(k, text);
       renderUtsuroi();
     }
   });
@@ -2019,7 +1379,7 @@ async function renderUtsuroi(){
     return;
   }
   const k=cacheKey();
-  const cached=k?await Store.get(k):null;
+  const cached=await getInsight(k);
   if(cached && cached.text!==undefined){
     area.innerHTML=insightHTML(cached.text);
     const rg=document.getElementById('uRegen'); if(rg) rg.onclick=generateUtsuroi;
@@ -2063,42 +1423,9 @@ document.addEventListener('keydown',(e)=>{
   else if(e.key==='n'||e.key==='N'){ e.preventDefault(); if(!onMurmur) switchScreen('murmur'); document.getElementById('murmurInput').focus(); }
 });
 
-/* ============ sample seed ============ */
-/* ============ サンプルデータの掃除（種まきは v36 で廃止） ============
-   かつての初回種まき（呟き id が s◯_◯、振り返りが下記の定型文）が、
-   同期のマージでクラウドに混入し得たため、あらゆる入口で恒久的に取り除く：
-   起動時の全日掃除／同期マージ／リモート受信／バックアップ復元。 */
-const SAMPLE_R_TEXTS=[
-  '急がなくていい日だった。','うまくいかないこともあったけど、まあいい。','小さな幸せに、いくつか気づけた。',
-  '静かに過ごせた。悪くない一日。','疲れたけれど、前に進んだ気がする。','人のやさしさに助けられた日。',
-  'なんでもない日を、大切にしたい。'
-];
-function isSampleMurmur(m){ return !!m && typeof m.id==='string' && /^s\d+_\d+$/.test(m.id); }
-function stripSampleDay(day){
-  if(!day) return {changed:false, day};
-  let changed=false;
-  const murmurs=(day.murmurs||[]).filter(m=>{ if(isSampleMurmur(m)){ changed=true; return false; } return true; });
-  let reflection=day.reflection||null;
-  if(reflection && !reflection.source && SAMPLE_R_TEXTS.includes(reflection.text)){ reflection=null; changed=true; }
-  return {changed, day:{...day, murmurs, reflection}};
-}
-// 起動のたびにローカル全日を掃除（同期ログイン中なら Store フック経由でクラウドにも反映）
-async function cleanSampleData(){
-  const keys=await Store.listDays();
-  for(const k of keys){
-    const {changed, day}=stripSampleDay(await Store.get(k));
-    if(!changed) continue;
-    if(!day.murmurs.length && !day.reflection) await Store.del(k);
-    else await Store.set(k, day);
-  }
-}
-
-/* ============ init ============ */
-async function init(){
-  await Store.init();
-  await cleanSampleData();
-  await loadLetters();
-  await absorbToTomorrow();   // 旧形式（day.toTomorrow）を journal:letters へ
+/* ============ mount（画面の取り付け） ============
+   main.js が Store.init → サンプル掃除 → 伝言の読込 → 旧形式の吸収 を済ませてから呼ぶ。 */
+export async function mount(){
   // 年は狭い画面ではCSSで省略する（8月14日 (金) だけで収まるように）
   document.getElementById('todayDate').innerHTML=
     '<span class="dy">'+today.getFullYear()+'年</span>'+(today.getMonth()+1)+'月'+today.getDate()+'日 ('+WD[today.getDay()]+')';
@@ -2255,7 +1582,7 @@ async function init(){
   // プロンプト編集（変更確定時に保存）
   const bindPrompt=(id,key)=>{
     const el=document.getElementById(id);
-    el.addEventListener('change', async()=>{ settings[key]=el.value.trim()||DEFAULT_PROMPTS[key.replace('prompt','').toLowerCase()]; el.value=settings[key]; await saveSettings(); toast('プロンプトを保存しました'); });
+    el.addEventListener('change', async()=>{ el.value=setPrompt(key, el.value); await saveSettings(); toast('プロンプトを保存しました'); });
   };
   bindPrompt('setPromptDraft','promptDraft');
   bindPrompt('setPromptWeek','promptWeek');
@@ -2264,29 +1591,20 @@ async function init(){
   bindPrompt('setPromptEnikki','promptEnikki');
   bindPrompt('setPromptShitae','promptShitae');
   document.getElementById('resetPrompts').onclick=async()=>{
-    settings.promptDraft=DEFAULT_PROMPTS.draft;
-    settings.promptWeek=DEFAULT_PROMPTS.week;
-    settings.promptMonth=DEFAULT_PROMPTS.month;
-    settings.promptCustom=DEFAULT_PROMPTS.custom;
-    settings.promptEnikki=DEFAULT_PROMPTS.enikki;
-    settings.promptShitae=DEFAULT_PROMPTS.shitae;
+    resetPromptsToDefault();
     document.getElementById('setPromptDraft').value=settings.promptDraft;
     document.getElementById('setPromptWeek').value=settings.promptWeek;
     document.getElementById('setPromptMonth').value=settings.promptMonth;
     document.getElementById('setPromptCustom').value=settings.promptCustom;
     document.getElementById('setPromptEnikki').value=settings.promptEnikki;
     document.getElementById('setPromptShitae').value=settings.promptShitae;
-    settings.anglePrompts=DEFAULT_ANGLES.map(a=>({...a}));
-    settings.angleSeeded=DEFAULT_ANGLES.map(a=>a.id);
     renderAngleList();
     await saveSettings(); toast('プロンプトを既定に戻しました');
   };
 
   // 読み解きの角度（プロンプト集）：追加
   document.getElementById('addAngle').onclick=async()=>{
-    settings.anglePrompts=settings.anglePrompts||[];
-    settings.anglePrompts.push({id:'u'+Date.now(), name:'あたらしい角度', text:''});
-    await saveSettings();
+    await addAngle();
     renderAngleList();
     const items=document.querySelectorAll('#angleList .angle-item');
     const last=items[items.length-1];
@@ -2296,8 +1614,7 @@ async function init(){
   document.getElementById('uAngle').onchange=e=>{ utsuroiAngle=e.target.value; renderUtsuroi(); };
 
   document.getElementById('resetData').onclick=async()=>{
-    const keys=await Store.listDays();
-    for(const k of keys){ await Store.del(k); }
+    await resetDays();
     await renderFeed(); await refreshMeta(); closeSheets();
     if(document.getElementById('screen-history').classList.contains('active')) renderCalendar();
     toast('まっさらにしました');
@@ -2407,11 +1724,13 @@ document.addEventListener('focusout', (e)=>{
 
 /* ============ PWA: service worker 登録 ============ */
 if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{
+  // モジュールは読み込みが遅れて実行されるので、load を過ぎていたらその場で登録する。
+  const registerSW=()=>{
     navigator.serviceWorker.register('service-worker.js', {updateViaCache:'none'})
       .then(reg=>console.log('[shiori] SW registered:', reg.scope))
       .catch(err=>console.warn('[shiori] SW register failed:', err));
-  });
+  };
+  if(document.readyState==='complete') registerSW(); else window.addEventListener('load', registerSW);
   // 新しいSWが有効になったら一度だけ再読み込みして、その場で新版に切り替える。
   // （初回インストール時は再読み込みしない）
   let hadController=!!navigator.serviceWorker.controller;
@@ -2421,126 +1740,9 @@ if('serviceWorker' in navigator){
   });
 }
 
-/* ============ 同期（Firebase・任意） ============
-   仕組み：保存の正は従来どおり端末の IndexedDB（Store）。Googleログイン中だけ
-   - 書き込み：Store.set/del をフックして Firestore（users/{uid}/journal/{key}）へも送る
-   - 受け取り：onSnapshot で他端末の変更を受け、Store に書き戻して画面を作り直す
-   - 初回ログイン：ローカルとリモートを非破壊マージ（復元マージと同じ考え方）
-   未ログインなら一切動かない（完全ローカル）。設定値は公開識別子で秘密ではない。 */
-const FIREBASE_CONFIG={
-  apiKey:"AIzaSyDkOZKSdQzEDsHeIpLuXf5XQeKsOqyFsgk",
-  authDomain:"fumi-862e6.firebaseapp.com",
-  projectId:"fumi-862e6",
-  storageBucket:"fumi-862e6.firebasestorage.app",
-  messagingSenderId:"674804307316",
-  appId:"1:674804307316:web:be269cb9637a5c7489c821"
-};
-let fb=null;                 // {auth, db, authM, fsM, user, unsub}
-let applyingRemote=false;    // リモート→ローカル反映中は押し返さない
-const _storeSet=Store.set.bind(Store);
-const _storeDel=Store.del.bind(Store);
-Store.set=async(k,v)=>{ await _storeSet(k,v); syncPush(k,v); };
-Store.del=async(k)=>{ await _storeDel(k); syncPush(k,null); };
-
-// 値の同一判定。Firestore はオブジェクトのキー順を並べ替えて返すため、
-// JSON.stringify の素の比較では「同じ内容なのに違う」と誤判定する。キーを揃えて比べる。
-function stableStr(x){
-  if(x==null) return 'null';
-  if(Array.isArray(x)) return '['+x.map(stableStr).join(',')+']';
-  if(typeof x==='object') return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stableStr(x[k])).join(',')+'}';
-  return JSON.stringify(x);
-}
-const sameVal=(a,b)=>stableStr(a===undefined?null:a)===stableStr(b===undefined?null:b);
-
-// 未ログイン（または同期を準備できない）間に編集したキーの控え。
-// 次のログイン時にこのキーを含む全体マージで拾い、クラウドへ反映する。
-function syncPendingKeys(){ try{ return JSON.parse(localStorage.getItem('fumi:pendingPush')||'[]'); }catch(e){ return []; } }
-function syncAddPending(k){
-  const s=new Set(syncPendingKeys());
-  if(s.has(k)) return;
-  s.add(k);
-  try{ localStorage.setItem('fumi:pendingPush', JSON.stringify([...s])); }catch(e){}
-}
-function syncClearPending(){ try{ localStorage.removeItem('fumi:pendingPush'); }catch(e){} }
-
-async function syncPush(k,v){
-  if(applyingRemote||!k.startsWith('journal:')) return;
-  if(!fb||!fb.user){ syncAddPending(k); return; }
-  syncActivity(1);
-  try{
-    const {fsM,db,user}=fb;
-    const ref=fsM.doc(db,'users',user.uid,'journal',k);
-    if(v==null) await fsM.deleteDoc(ref);
-    else await fsM.setDoc(ref,{v:JSON.parse(JSON.stringify(v)), at:Date.now()});
-  }catch(e){ console.warn('[fumi] sync push failed:',k,e); }
-  finally{ syncActivity(-1); }
-}
-// 伝言リストのマージ（宛先日ごとに新しい方）。復元マージと同じ規則。
-function mergeLettersArr(a,b){
-  const map=new Map((a||[]).map(l=>[l.to,l]));
-  for(const l of (b||[])){
-    const e=map.get(l.to);
-    if(!e||(l.ts||0)>(e.ts||0)) map.set(l.to,l);
-  }
-  return [...map.values()];
-}
-function mergeKeyValue(k, lv, rv){
-  if(lv==null) return rv;
-  if(rv==null) return lv;
-  if(k.startsWith('journal:day:')) return stripSampleDay(mergeDay(lv,rv)).day;
-  if(k==='journal:letters') return mergeLettersArr(lv,rv);
-  if(k==='journal:fubako') return mergeFubakoArr(lv,rv);
-  return lv;   // 設定・読み解きキャッシュ等はこの端末を優先
-}
-// 文箱のマージ（id ごとに新しい方）。伝言と同じ規則。
-function mergeFubakoArr(a,b){
-  const map=new Map((a||[]).map(n=>[n.id,n]));
-  for(const n of (b||[])){
-    const e=map.get(n.id);
-    if(!e||(n.ts||0)>(e.ts||0)) map.set(n.id,n);
-  }
-  return [...map.values()];
-}
-// 初回ログイン：リモート全件とローカル全件を非破壊マージし、差分だけを書き戻す。
-// 2回目以降の起動では丸ごとスキップ（購読が差分を届けてくれる）。ただし
-// 未ログイン中に編集した控え（pendingPush）が残っていれば、拾うために再実行する。
-async function syncFirstMerge(){
-  const {fsM,db,user}=fb;
-  const mergedFlag='fumi:merged:'+user.uid;
-  if(localStorage.getItem(mergedFlag) && syncPendingKeys().length===0) return;
-  syncActivity(1);
-  try{
-  const snap=await fsM.getDocs(fsM.collection(db,'users',user.uid,'journal'));
-  const remote=new Map();
-  snap.forEach(d=>{ if(d.id.startsWith('journal:')) remote.set(d.id,(d.data()||{}).v); });
-  const localKeys=(await Store.listAll()).filter(k=>k.startsWith('journal:'));
-  const keys=new Set([...remote.keys(), ...localKeys]);
-  const toPush=[];        // クラウドと差があるキーだけ送る
-  let changedLocal=false; // ローカルに差があったときだけ書き込み・再描画する
-  applyingRemote=true;
-  try{
-    for(const k of keys){
-      const lv=await Store.get(k);
-      const rv=remote.has(k)?remote.get(k):null;
-      const mv=mergeKeyValue(k, lv, rv);
-      if(mv==null) continue;
-      if(!sameVal(mv,lv)){ await _storeSet(k,mv); changedLocal=true; }
-      if(!sameVal(mv,rv)) toPush.push([k,mv]);
-    }
-  } finally { applyingRemote=false; }
-  // 1件ずつ順番に送ると往復回数ぶん待たされる（これが起動10秒の原因だった）。
-  // 一括バッチで送る。上限500件/バッチのため400件ずつに区切る。
-  for(let i=0;i<toPush.length;i+=400){
-    const batch=fsM.writeBatch(db);
-    for(const [k,v] of toPush.slice(i,i+400))
-      batch.set(fsM.doc(db,'users',user.uid,'journal',k), {v:JSON.parse(JSON.stringify(v)), at:Date.now()});
-    await batch.commit();
-  }
-  localStorage.setItem(mergedFlag,'1');
-  syncClearPending();
-  if(changedLocal) await syncRefreshUI();
-  } finally { syncActivity(-1); }
-}
+/* ============ 同期（Firebase・任意）の表示 ============
+   同期そのものは core/sync.js。ここは状態の表示（雲アイコン・設定の同期欄）と、
+   他の端末の変更を受けたときの描き直しだけを持つ。 */
 // 他端末の変更を受けて画面を作り直す
 async function syncRefreshUI(){
   await loadLetters();
@@ -2552,39 +1754,6 @@ async function syncRefreshUI(){
   if(act&&act.id==='screen-utsuroi') renderUtsuroi();
   if(act&&act.id==='screen-fubako') renderFubako();
 }
-function syncWatch(){
-  const {fsM,db,user}=fb;
-  fb.unsub=fsM.onSnapshot(fsM.collection(db,'users',user.uid,'journal'), async(snap)=>{
-    let changed=false;
-    syncActivity(1);
-    try{
-    for(const ch of snap.docChanges()){
-      if(ch.doc.metadata.hasPendingWrites) continue;   // 自分の書き込みのエコーは無視
-      const k=ch.doc.id;
-      if(!k.startsWith('journal:')) continue;
-      let dirty=null;   // サンプル混入を受信したら、掃除した値でリモートも直す
-      applyingRemote=true;
-      try{
-        if(ch.type==='removed'){
-          if((await Store.get(k))!=null){ await _storeDel(k); changed=true; }
-        } else {
-          let v=(ch.doc.data()||{}).v;
-          if(k.startsWith('journal:day:')){
-            const r=stripSampleDay(v);
-            if(r.changed){ v=r.day; dirty=(v.murmurs.length||v.reflection)?v:null;
-              if(!dirty){ await _storeDel(k); applyingRemote=false; await syncPush(k,null); applyingRemote=true; changed=true; continue; } }
-          }
-          // 手元と同じ内容なら書き込みも再描画もしない
-          // （起動直後の初回スナップショットは既知の全件が届くため、ここで素通しにする）
-          if(!sameVal(await Store.get(k), v)){ await _storeSet(k,v); changed=true; }
-        }
-      } finally { applyingRemote=false; }
-      if(dirty) await syncPush(k,dirty);
-    }
-    if(changed) await syncRefreshUI();
-    } finally { syncActivity(-1); }
-  }, e=>console.warn('[fumi] sync watch error:',e));
-}
 // ヘッダーの雲アイコン：
 // 'on'=同期完了（栞紅＋チェック）/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
 function setSyncBadge(state, title){
@@ -2595,12 +1764,6 @@ function setSyncBadge(state, title){
   b.classList.toggle('syncing', state==='syncing');
   b.title=title||'同期';
   b.setAttribute('aria-label', title||'同期の状態');
-}
-// 同期の進行中カウント。>0 の間は雲が脈動する。
-let syncBusy=0;
-function syncActivity(d){
-  syncBusy=Math.max(0, syncBusy+d);
-  refreshSyncBadge();
 }
 function refreshSyncBadge(){
   if(!fb){ setSyncBadge('wait','同期の準備中…'); return; }
@@ -2626,90 +1789,39 @@ function updateSyncUI(){
   }
   refreshSyncBadge();
 }
-async function initSync(){
-  const btn=document.getElementById('syncLoginBtn');
-  const dt=document.getElementById('syncDetail');
-  if(dt) dt.textContent='同期の準備中…';
-  setSyncBadge('wait','同期の準備中…');
-  try{
-    const V='10.12.2';
-    const [appM,authM,fsM]=await Promise.all([
-      import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
-      import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
-      import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)
-    ]);
-    const app=appM.initializeApp(FIREBASE_CONFIG);
-    const auth=authM.getAuth(app);
-    auth.languageCode='ja';
-    let db;
-    try{ db=fsM.initializeFirestore(app,{localCache:fsM.persistentLocalCache()}); }
-    catch(e){ db=fsM.getFirestore(app); }   // プライベートモード等で永続キャッシュ不可なら通常モード
-    fb={auth, db, authM, fsM, user:null, unsub:null};
-    authM.getRedirectResult(auth).catch(e=>{
-      console.warn('[fumi] redirect result:',e);
-      toast('ログインできませんでした。ブラウザ側の保護機能でブロックされた可能性があります');
-    });
-    authM.onAuthStateChanged(auth, async(user)=>{
-      fb.user=user||null;
-      if(fb.unsub){ fb.unsub(); fb.unsub=null; }
+// core/sync.js からの知らせを受けて表示を更新する（main.js が setSyncUI に渡す）
+export const syncHandlers={
+  refresh:()=>syncRefreshUI(),
+  activity:()=>refreshSyncBadge(),
+  toast:(msg)=>toast(msg),
+  state(kind, e){
+    const btn=document.getElementById('syncLoginBtn');
+    const dt=document.getElementById('syncDetail');
+    if(kind==='preparing'){
+      if(dt) dt.textContent='同期の準備中…';
+      setSyncBadge('wait','同期の準備中…');
+    } else if(kind==='auth'){
       updateSyncUI();
-      if(user){
-        try{
-          // 進行の表現は雲アイコンの脈動だけ（トーストは出さない）
-          await syncFirstMerge();
-          syncWatch();
-        }catch(e){ console.warn('[fumi] sync merge failed:',e); toast('同期に失敗しました'); }
-      }
-    });
-  }catch(e){
-    console.warn('[fumi] sync unavailable:',e);
-    if(btn){ btn.disabled=true; btn.textContent='同期を準備できません'; }
-    if(dt) dt.textContent='読み込みに失敗：'+String(e&&e.message||e).slice(0,80);
-    setSyncBadge('off','同期を準備できません');
+    } else if(kind==='unavailable'){
+      if(btn){ btn.disabled=true; btn.textContent='同期を準備できません'; }
+      if(dt) dt.textContent='読み込みに失敗：'+String(e&&e.message||e).slice(0,80);
+      setSyncBadge('off','同期を準備できません');
+    }
   }
-}
-// インストール版（スタンドアロン表示）かどうか。ポップアップが塞がれやすい環境。
-function isStandaloneApp(){
-  return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true;
-}
-function wireSyncUI(){
+};
+export function wireSyncUI(){
   // ヘッダーの雲 → 設定（同期セクションのある画面）へ
   const badge=document.getElementById('syncBadge');
   if(badge) badge.onclick=()=>openSettings();
   const btn=document.getElementById('syncLoginBtn');
   if(!btn) return;
-  btn.onclick=async()=>{
-    if(!fb){ toast('同期の準備ができていません。少し待つか、開き直してください'); initSync(); return; }
-    if(fb.user){
-      await fb.authM.signOut(fb.auth);
-      toast('ログアウトしました（記録はこの端末に残ります）');
-      return;
-    }
-    const prov=new fb.authM.GoogleAuthProvider();
-    prov.setCustomParameters({prompt:'select_account'});
-    try{
-      if(isStandaloneApp()){
-        // インストール版はポップアップが開けないことが多い → 最初からリダイレクト
-        toast('Googleへ移動します…');
-        await fb.authM.signInWithRedirect(fb.auth, prov);
-      } else {
-        try{ await fb.authM.signInWithPopup(fb.auth, prov); }
-        catch(e){
-          // ポップアップが塞がれたらリダイレクトで再挑戦
-          toast('Googleへ移動します…');
-          await fb.authM.signInWithRedirect(fb.auth, prov);
-        }
-      }
-    }catch(e2){
-      console.warn('[fumi] login failed:',e2);
-      toast('ログインできませんでした。ブラウザで開いてお試しください');
-    }
-  };
+  btn.onclick=()=>syncToggleLogin();
 }
 
-// ログインボタンの配線と同期の初期化は、アプリ初期化の成否に関わらず必ず走らせる
-// （initのどこかで転けても、同期だけは生かす）
-wireSyncUI();
-init()
-  .catch(e=>console.warn('[fumi] init error:',e))
-  .finally(()=>{ initSync(); });
+/* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
+export function getState(){
+  return {murmurDay, calMonth, detailDay, utsuroiPeriod, utsuroiAngle, dengonState, dengonDest, dengonKokoromi,
+    enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen, fubakoQuery};
+}
+export {setMurmurDay, switchScreen, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar, renderUtsuroi, renderFubako,
+  loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};
