@@ -1,0 +1,579 @@
+/* UI の道具箱（画面に依らない部品の動き）。見た目は css/components.css。
+   画面のモジュール（js/ui/*.js・legacy-ui.js）はここから取り込む。kit は画面も core も取り込まない。
+
+   ■ テンプレート
+     html`<p>${text}</p>`      補間は既定でエスケープ（null / false は空）。配列は連結。
+     raw(str)                  信頼できる HTML をそのまま入れる（mdToHtml の結果・アイコンの SVG など）。
+     esc(str)                  文字列を 1 つエスケープ（属性にも使える。' も置換する）。
+     el.innerHTML=html`…`      そのまま代入できる。利用者の文字列は必ず html`` か textContent を通す。
+   ■ イベント
+     actions(root, {name(el, ev){…}})   root の中の [data-action="name"] のクリックを 1 か所で受ける。
+     on(root, type, selector, fn)        委譲。
+     safely('説明', fn)                  配線を 1 つずつ包む（1 つ失敗しても残りが生きる）。
+     role="button" や data-kbd を付けた要素（button でないもの）は Enter / Space で click になる。
+   ■ 状態と連絡
+     createStore(初期値) → {get(key), set(patch), subscribe(fn)}
+     bus.on(名前, fn) / bus.emit(名前, 値)    画面どうしは import し合わず、bus で知らせる。
+       シェルが出す知らせ：'screen:changed' {screen, prev}／'day:changed' {day, prev, dir}／'today:changed' {today, prev}／
+                           'search:open'／'key:arrow' {dir}（履歴など日付ナビの無い画面で ←→）
+   ■ シート・ダイアログ（<dialog>.showModal）
+     openSheet(el または id, {focus, onClose})   同時に開くシートは 1 枚（別のシートは先に閉じる）。
+     closeSheet() → Promise                       Esc・背面タップ・[data-sheet-close]・下スワイプ（スマホ）でも閉じる。
+     sheetOpen(id?)                               開いているか。閉じると、開いた要素へフォーカスが戻る。
+     confirmDialog({title, body, note, actions:[{label, value, kind}], cancelLabel}) → Promise<value | null>
+                                                  不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
+     openViewer(src, alt)                         画像を画面いっぱいに。
+     openMenu(anchor, [{label, value, checked}]) → Promise<value | undefined>
+   ■ お知らせと取り消し
+     toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
+     toast('消しました', {action:{label:'もとに戻す', run}})   7 秒＋次の操作まで。
+     undoable(消す関数, 戻す関数, '呟きを消しました')        すぐ消して、トーストから戻せるようにする。
+                                                  戻す関数は「消した値そのもの（id・ts を変えない）」を Store に書き戻すこと。
+   ■ 下書き（端末の中だけ。localStorage の fumi:draft:*。同期・バックアップには流れない）
+     draft.get(key) / draft.set(key, text) / draft.clear(key)
+     draft.bind(textarea, key または ()=>key, {base:()=>保存済みの値})  入力のたびに控える。base と同じ・空なら消す。
+       → {restore()：控えがあれば欄に戻す（戻したら true）, clear(), key()}
+     保存・投稿したら clear()。描き直しで欄を上書きする前に、必ず控えを確かめること。
+   ■ 小物
+     autoGrow(textarea)        中身に合わせて伸ばす（field-sizing が使えない環境の代わり）。値を入れ替えたら返り値の関数を呼ぶ。
+     swipe(el, {onSwipe(dir), canStart(ev)})   横スワイプ。dir は +1（左へ＝次）／-1（右へ＝前）。入力欄・横スクロール・[data-noswipe] からは始まらない。
+     transition(更新する関数, 名前)   View Transition で包む（非対応・動きを減らす設定なら素直に実行）。名前は html[data-vt] に入る。
+     isTextField(el) */
+
+/* ============ テンプレート ============ */
+const RAW=Symbol('raw');
+const ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+export function esc(v){
+  if(v===null||v===undefined||v===false) return '';
+  return String(v).replace(/[&<>"']/g,c=>ESC[c]);
+}
+export function raw(s){ return {[RAW]:true, s:(s===null||s===undefined)?'':String(s), toString(){ return this.s; }}; }
+function renderValue(v){
+  if(v===null||v===undefined||v===false||v===true) return '';
+  if(Array.isArray(v)) return v.map(renderValue).join('');
+  if(v[RAW]) return v.s;
+  return esc(v);
+}
+export function html(strings,...vals){
+  let out='';
+  for(let i=0;i<strings.length;i++){ out+=strings[i]; if(i<vals.length) out+=renderValue(vals[i]); }
+  return raw(out);
+}
+
+/* ============ イベント ============ */
+export function safely(label, fn){
+  try{
+    const r=fn();
+    if(r&&typeof r.then==='function') return r.catch(e=>console.warn('[fumi] '+label+':',e));
+    return r;
+  }catch(e){ console.warn('[fumi] '+label+':',e); }
+}
+export function on(root, type, selector, fn, opts){
+  const h=e=>{
+    const t=e.target&&e.target.closest?e.target.closest(selector):null;
+    if(t&&root.contains(t)) fn(t,e);
+  };
+  root.addEventListener(type,h,opts);
+  return ()=>root.removeEventListener(type,h,opts);
+}
+export function actions(root, map){
+  return on(root,'click','[data-action]',(el,e)=>{
+    if(el.disabled||el.getAttribute('aria-disabled')==='true') return;
+    const fn=map[el.dataset.action];
+    if(fn) safely('action '+el.dataset.action, ()=>fn(el,e));
+  });
+}
+export function isTextField(el){
+  if(!el) return false;
+  if(el.isContentEditable) return true;
+  if(el.tagName==='TEXTAREA') return true;
+  if(el.tagName==='INPUT'){
+    const skip=['button','checkbox','radio','file','submit','reset','date','time','color','range'];
+    return !skip.includes((el.type||'text').toLowerCase());
+  }
+  return false;
+}
+// button でない「押せる要素」を Enter / Space で押せるように
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ') return;
+  if(e.isComposing||e.keyCode===229) return;
+  const t=e.target;
+  if(!t||!t.matches||!t.matches('[role="button"],[data-kbd]')||t.tagName==='BUTTON') return;
+  e.preventDefault();
+  t.click();
+});
+
+/* ============ 状態と連絡 ============ */
+export function createBus(){
+  const m=new Map();
+  return {
+    on(type, fn){ if(!m.has(type)) m.set(type,new Set()); m.get(type).add(fn); return ()=>m.get(type).delete(fn); },
+    emit(type, data){
+      const out=[];
+      for(const fn of [...(m.get(type)||[])]){
+        try{ out.push(fn(data)); }catch(e){ console.warn('[fumi] bus '+type+':',e); }
+      }
+      // 受け手が Promise を返したら、全部が済むのを待てる（失敗は握って知らせるだけ）
+      return Promise.all(out.map(p=>(p&&typeof p.then==='function')?p.catch(e=>console.warn('[fumi] bus '+type+':',e)):p));
+    }
+  };
+}
+export const bus=createBus();
+export function createStore(initial){
+  let state={...initial};
+  const subs=new Set();
+  return {
+    get(key){ return key===undefined?state:state[key]; },
+    set(patch){
+      const prev=state;
+      const changed=Object.keys(patch).filter(k=>prev[k]!==patch[k]);
+      if(!changed.length) return false;
+      state={...state,...patch};
+      for(const fn of [...subs]){ try{ fn(state,prev,changed); }catch(e){ console.warn('[fumi] store:',e); } }
+      return true;
+    },
+    subscribe(fn){ subs.add(fn); return ()=>subs.delete(fn); }
+  };
+}
+
+/* ============ 動き ============ */
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function transition(update, name){
+  const run=()=>Promise.resolve().then(update);
+  if(typeof document.startViewTransition!=='function'||reducedMotion()||document.visibilityState!=='visible') return run().then(()=>false);
+  const root=document.documentElement;
+  let vt;
+  try{
+    if(name) root.dataset.vt=name; else delete root.dataset.vt;
+    vt=document.startViewTransition(()=>update());
+  }catch(e){ delete root.dataset.vt; return run().then(()=>false); }
+  const clear=()=>{ if(root.dataset.vt===name) delete root.dataset.vt; };
+  vt.finished.then(clear,clear);
+  vt.ready.catch(()=>{});   // 途中で次の切り替えが来たときの中断は正常
+  return vt.updateCallbackDone.then(()=>true);
+}
+// アニメーション（または遷移）が終わるのを待つ。終わりの知らせが来ない環境に備えて上限つき。
+function motionEnd(el, ms){
+  if(reducedMotion()) return Promise.resolve();
+  return new Promise(res=>{
+    let done=false;
+    const fin=e=>{ if(done||(e&&e.target!==el)) return; done=true; el.removeEventListener('animationend',fin); el.removeEventListener('transitionend',fin); res(); };
+    el.addEventListener('animationend',fin);
+    el.addEventListener('transitionend',fin);
+    setTimeout(()=>fin(),ms);
+  });
+}
+
+/* ============ シート・ダイアログ ============ */
+const modalStack=[];   // 開いている <dialog>（古い順）
+const topModal=()=>modalStack[modalStack.length-1]||null;
+function pushModal(el){ const i=modalStack.indexOf(el); if(i>=0) modalStack.splice(i,1); modalStack.push(el); }
+function popModal(el){ const i=modalStack.indexOf(el); if(i>=0) modalStack.splice(i,1); rehostToast(); }
+export function anyModalOpen(){ return modalStack.length>0; }
+function focusBack(el){
+  if(el&&el.isConnected&&typeof el.focus==='function'&&el.getClientRects().length){
+    try{ el.focus({preventScroll:true}); }catch(e){}
+  }
+}
+// 背面（::backdrop）を押したか。dialog 自身の余白を押したときと区別する。
+function onBackdrop(el, e){
+  if(e.target!==el) return false;
+  const r=el.getBoundingClientRect();
+  return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+}
+
+let sheet=null;        // {el, opener, onClose}
+const wired=new WeakSet();
+const asEl=x=>typeof x==='string'?document.getElementById(x):x;
+export function sheetOpen(id){ return !!sheet&&(!id||sheet.el.id===id); }
+export function openSheet(target, opts){
+  const el=asEl(target); opts=opts||{};
+  if(!el) return null;
+  if(sheet&&(sheet.el!==el||sheet.closing)) finishClose(sheet, true);   // シートの上にシートを重ねない（閉じかけなら閉じ切ってから開き直す）
+  let fresh=false;
+  if(!sheet){
+    fresh=true;
+    const active=document.activeElement;
+    sheet={el, opener:opts.opener||((active&&active!==document.body)?active:null), onClose:opts.onClose||null};
+    el.classList.remove('is-closing','is-dragging','is-settling','is-out'); el.style.translate='';
+    if(!el.open) el.showModal();
+    pushModal(el);
+    wireSheet(el);
+    bus.emit('sheet:open',{id:el.id});
+  } else if(opts.onClose){ sheet.onClose=opts.onClose; }
+  // フォーカスは開いたときだけ動かす（開いたまま中身を差し替えるときは、指定があるときだけ）
+  if(fresh||opts.focus){
+    const f=opts.focus?asEl(opts.focus):(el.querySelector('[data-autofocus]')||el.querySelector('.sheet-title'));
+    if(f) try{ f.focus({preventScroll:true}); }catch(e){}
+  }
+  rehostToast();
+  return el;
+}
+function finishClose(s, quiet){
+  const {el}=s;
+  if(sheet===s) sheet=null;
+  el.classList.remove('is-closing','is-dragging','is-settling','is-out'); el.style.translate='';
+  if(el.open) el.close();
+  popModal(el);
+  if(!quiet) focusBack(s.opener);
+  if(s.onClose) safely('sheet onClose', ()=>s.onClose());
+  bus.emit('sheet:close',{id:el.id});
+}
+export async function closeSheet(){
+  const s=sheet;
+  if(!s||s.closing) return;
+  s.closing=true;
+  s.el.classList.add('is-closing');
+  await motionEnd(s.el, 360);
+  if(sheet===s) finishClose(s);
+}
+function wireSheet(el){
+  if(wired.has(el)) return; wired.add(el);
+  el.addEventListener('cancel',e=>{ e.preventDefault(); closeSheet(); });          // Esc
+  el.addEventListener('close',()=>{ if(sheet&&sheet.el===el) finishClose(sheet); });   // ほかの経路で閉じられたとき
+  el.addEventListener('click',e=>{
+    if(onBackdrop(el,e)||(e.target.closest&&e.target.closest('[data-sheet-close]'))) closeSheet();
+  });
+  // 下へ引いて閉じる（スマホの幅だけ。つまみと見出しから。本文のスクロールとは競合しない）
+  const head=el.querySelector('.sheet-head'), grip=el.querySelector('.sheet-grip');
+  let drag=null;
+  const start=e=>{
+    if(!matchMedia('(max-width:599px)').matches||el.classList.contains('sheet--full')) return;
+    if(e.pointerType==='mouse'&&e.button!==0) return;
+    if(e.target.closest('button,a,input,textarea,select')) return;
+    drag={id:e.pointerId, y:e.clientY, t:e.timeStamp, dy:0, target:e.currentTarget};
+    try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(err){}
+  };
+  const move=e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    drag.dy=Math.max(0,e.clientY-drag.y);
+    if(drag.dy>4){ el.classList.add('is-dragging'); el.style.translate='0 '+drag.dy+'px'; }
+  };
+  const end=async e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    const d=drag; drag=null;
+    if(!el.classList.contains('is-dragging')) return;
+    const fast=d.dy/Math.max(1,e.timeStamp-d.t)>0.6;
+    const close=e.type!=='pointercancel'&&(d.dy>Math.min(140,el.offsetHeight*0.3)||(fast&&d.dy>40));
+    el.classList.remove('is-dragging'); el.classList.add('is-settling');
+    if(close){
+      const s=sheet;
+      if(s&&s.el===el) s.closing=true;
+      el.classList.add('is-out'); el.style.translate='0 100%';
+      await motionEnd(el, 300);
+      if(s&&sheet===s) finishClose(s);
+    } else {
+      el.style.translate='0 0';
+      await motionEnd(el, 300);
+      el.classList.remove('is-settling'); el.style.translate='';
+    }
+  };
+  for(const h of [head,grip]){
+    if(!h) continue;
+    h.addEventListener('pointerdown',start);
+    h.addEventListener('pointermove',move);
+    h.addEventListener('pointerup',end);
+    h.addEventListener('pointercancel',end);
+  }
+}
+
+/* 確認ダイアログ。actions:[{label, value, kind:'primary'|'secondary'|'quiet', run}]
+   run を持つボタンは押してもダイアログを閉じない（例：「先にバックアップを書き出す」）。 */
+export function confirmDialog(opts){
+  return new Promise(resolve=>{
+    const opener=document.activeElement;
+    const d=document.createElement('dialog');
+    d.className='dialog';
+    d.setAttribute('role','alertdialog');
+    const uid='dlg'+Math.random().toString(36).slice(2,8);
+    d.setAttribute('aria-labelledby',uid+'t');
+    if(opts.body) d.setAttribute('aria-describedby',uid+'b');
+    d.innerHTML=html`
+      <h2 class="dialog-title" id="${uid}t">${opts.title||''}</h2>
+      ${opts.body?html`<p class="dialog-body" id="${uid}b">${opts.body}</p>`:''}
+      ${opts.note?html`<p class="dialog-note">${opts.note}</p>`:''}
+      <div class="dialog-actions">
+        ${(opts.actions||[]).map((a,i)=>html`<button type="button" class="btn btn--${a.kind||'secondary'}" data-i="${i}">${a.label}</button>`)}
+        <button type="button" class="btn btn--quiet" data-cancel>${opts.cancelLabel||'やめる'}</button>
+      </div>`;
+    let settled=false;
+    const finish=async(value)=>{
+      if(settled) return; settled=true;
+      d.classList.add('is-closing');
+      await motionEnd(d, 200);
+      if(d.open) d.close();
+      popModal(d);
+      d.remove();
+      focusBack(opener);
+      resolve(value);
+    };
+    d.addEventListener('cancel',e=>{ e.preventDefault(); finish(null); });
+    d.addEventListener('click',e=>{
+      if(onBackdrop(d,e)) return finish(null);
+      const b=e.target.closest&&e.target.closest('button'); if(!b) return;
+      if(b.hasAttribute('data-cancel')) return finish(null);
+      const a=(opts.actions||[])[Number(b.dataset.i)]; if(!a) return;
+      if(typeof a.run==='function'){ safely('confirm action', ()=>a.run()); return; }
+      finish(a.value===undefined?true:a.value);
+    });
+    (topModal()||document.body).appendChild(d);
+    d.showModal();
+    pushModal(d);
+    // 取り返しのつかない操作なので、最初のフォーカスは「やめる」に置く
+    const c=d.querySelector('[data-cancel]'); if(c) c.focus();
+    rehostToast();
+  });
+}
+
+/* 画像ビューア */
+let viewer=null;
+export function openViewer(src, alt){
+  if(!viewer){
+    viewer=document.createElement('dialog');
+    viewer.className='viewer';
+    viewer.setAttribute('aria-label','画像');
+    viewer.innerHTML=html`<img alt=""><button type="button" class="icon-btn" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>`;
+    const close=async()=>{
+      if(!viewer.open||viewer.classList.contains('is-closing')) return;
+      viewer.classList.add('is-closing');
+      await motionEnd(viewer, 200);
+      viewer.classList.remove('is-closing');
+      if(viewer.open) viewer.close();
+      popModal(viewer);
+      focusBack(viewer._opener);
+      viewer.remove();
+    };
+    viewer.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
+    viewer.addEventListener('click',close);
+  }
+  viewer._opener=document.activeElement;
+  const img=viewer.querySelector('img');
+  img.src=src; img.alt=alt||'';
+  (topModal()||document.body).appendChild(viewer);
+  if(!viewer.open) viewer.showModal();
+  pushModal(viewer);
+  viewer.querySelector('button').focus();
+}
+
+/* メニュー（発生元から出る小さな一覧）。popover が使えれば最前面に、なければ発生元の直下に通常フローで出す。 */
+export function openMenu(anchor, items, opts){
+  opts=opts||{};
+  return new Promise(resolve=>{
+    const m=document.createElement('div');
+    m.className='menu';
+    m.setAttribute('role','menu');
+    if(opts.label) m.setAttribute('aria-label',opts.label);
+    m.innerHTML=html`${items.map((it,i)=>it.sep?html`<div class="menu-sep" role="separator"></div>`
+      :html`<button type="button" class="menu-item" role="${it.checked===undefined?'menuitem':'menuitemradio'}" ${it.checked===undefined?'':raw('aria-checked="'+(it.checked?'true':'false')+'"')} data-i="${i}">${it.label}</button>`)}`;
+    const usePopover=typeof m.showPopover==='function';
+    let settled=false;
+    const finish=value=>{
+      if(settled) return; settled=true;
+      document.removeEventListener('pointerdown',outside,true);
+      if(usePopover){ try{ if(m.matches(':popover-open')) m.hidePopover(); }catch(e){} }
+      m.remove();
+      anchor.setAttribute('aria-expanded','false');
+      focusBack(anchor);
+      resolve(value);
+    };
+    const outside=e=>{ if(!m.contains(e.target)&&e.target!==anchor&&!anchor.contains(e.target)) finish(undefined); };
+    m.addEventListener('click',e=>{
+      const b=e.target.closest&&e.target.closest('.menu-item'); if(!b) return;
+      const it=items[Number(b.dataset.i)];
+      finish(it.value===undefined?it.label:it.value);
+    });
+    m.addEventListener('keydown',e=>{
+      const btns=[...m.querySelectorAll('.menu-item')], i=btns.indexOf(document.activeElement);
+      if(e.key==='ArrowDown'){ e.preventDefault(); btns[(i+1)%btns.length].focus(); }
+      else if(e.key==='ArrowUp'){ e.preventDefault(); btns[(i-1+btns.length)%btns.length].focus(); }
+      else if(e.key==='Home'){ e.preventDefault(); btns[0].focus(); }
+      else if(e.key==='End'){ e.preventDefault(); btns[btns.length-1].focus(); }
+      else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); finish(undefined); }
+      else if(e.key==='Tab'){ finish(undefined); }
+    });
+    anchor.setAttribute('aria-haspopup','menu');
+    anchor.setAttribute('aria-expanded','true');
+    if(usePopover){
+      m.setAttribute('popover','auto');
+      (anchor.closest('dialog[open]')||document.body).appendChild(m);
+      m.showPopover();
+      const a=anchor.getBoundingClientRect(), w=m.offsetWidth, h=m.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
+      const left=Math.max(8,Math.min(a.left, vw-w-8));
+      const top=(a.bottom+6+h<=vh-8)?a.bottom+6:Math.max(8,a.top-6-h);
+      m.style.left=left+'px'; m.style.top=top+'px';
+      m.addEventListener('toggle',e=>{ if(e.newState==='closed') finish(undefined); });
+    } else {
+      m.classList.add('menu--inline','is-open');
+      anchor.insertAdjacentElement('afterend',m);
+      document.addEventListener('pointerdown',outside,true);
+    }
+    const first=m.querySelector('.menu-item[aria-checked="true"]')||m.querySelector('.menu-item');
+    if(first) first.focus();
+  });
+}
+
+/* ============ トーストと取り消し ============ */
+const TOAST_MS=2500, TOAST_ACTION_MS=7000;
+let toastEl=null, toastTimer=0, toastOff=null, toastSeq=0;
+function ensureToast(){
+  if(toastEl) return toastEl;
+  toastEl=document.createElement('div');
+  toastEl.className='toast';
+  toastEl.id='toast';
+  toastEl.setAttribute('role','status');
+  toastEl.setAttribute('aria-live','polite');
+  toastEl.setAttribute('aria-atomic','true');
+  document.body.appendChild(toastEl);
+  return toastEl;
+}
+// 開いているダイアログがあれば、その中へ移す（背面は操作できなくなるので。閉じたら body へ戻す）
+function rehostToast(){
+  if(!toastEl) return;
+  const host=topModal()||document.body;
+  if(toastEl.parentNode!==host) host.appendChild(toastEl);
+}
+export function dismissToast(){
+  clearTimeout(toastTimer);
+  if(toastOff){ toastOff(); toastOff=null; }
+  if(toastEl){ toastEl.classList.remove('is-on'); toastEl.dataset.msg=''; }
+}
+export function toast(msg, opts){
+  opts=opts||{};
+  const el=ensureToast();
+  dismissToast();
+  rehostToast();
+  const seq=++toastSeq;
+  const action=opts.action;
+  el.innerHTML=html`<span class="toast-msg">${msg}</span>${action?html`<button type="button" class="toast-action">${action.label}</button>`:''}`;
+  el.classList.toggle('has-action',!!action);
+  el.dataset.msg=String(msg);
+  el.classList.add('is-on');
+  if(action){
+    el.querySelector('.toast-action').addEventListener('click',()=>{
+      if(seq!==toastSeq) return;
+      dismissToast();
+      safely('toast action', ()=>action.run());
+    });
+    // 7 秒は必ず出しておき、そのあとは次の操作（トーストの外）で消す
+    toastTimer=setTimeout(()=>{
+      const bye=e=>{ if(e&&el.contains(e.target)) return; if(seq===toastSeq) dismissToast(); };
+      document.addEventListener('pointerdown',bye,true);
+      document.addEventListener('keydown',bye,true);
+      toastOff=()=>{ document.removeEventListener('pointerdown',bye,true); document.removeEventListener('keydown',bye,true); };
+    }, opts.duration||TOAST_ACTION_MS);
+  } else {
+    toastTimer=setTimeout(()=>{ if(seq===toastSeq) dismissToast(); }, opts.duration||TOAST_MS);
+  }
+}
+/* すぐ消して、トーストから戻せるようにする。
+   run：消す（Store への書き込みを済ませる）。undo：消した値そのものを Store に書き戻す。
+   opts.after：消したあと・戻したあとの描き直し。 */
+export async function undoable(run, undo, message, opts){
+  opts=opts||{};
+  const r=await run();
+  if(r===false) return false;   // 消すものが無かった
+  if(opts.after) await opts.after();
+  toast(message,{action:{label:opts.undoLabel||'もとに戻す', run:async()=>{
+    const ok=await undo();
+    if(opts.after) await opts.after();
+    toast(ok===false?(opts.failedMessage||'もとに戻せませんでした'):(opts.undoneMessage||'もとに戻しました'));
+  }}});
+  return true;
+}
+
+/* ============ 下書き ============ */
+const DRAFT='fumi:draft:';
+const DRAFT_MAX_AGE=60*86400000;
+export const draft={
+  get(key){
+    try{
+      const s=localStorage.getItem(DRAFT+key); if(s===null) return null;
+      const o=JSON.parse(s);
+      return (o&&typeof o.v==='string'&&o.v)?o.v:null;
+    }catch(e){ return null; }
+  },
+  set(key, text){
+    if(!text||!String(text).trim()) return draft.clear(key);
+    try{ localStorage.setItem(DRAFT+key, JSON.stringify({v:String(text), at:Date.now()})); }catch(e){}
+  },
+  clear(key){ try{ localStorage.removeItem(DRAFT+key); }catch(e){} },
+  keys(){
+    const out=[];
+    try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(DRAFT)) out.push(k.slice(DRAFT.length)); } }catch(e){}
+    return out;
+  },
+  // 控えを別のキーへ移す（「きょう」が日付をまたいだときの、呟きの書きかけ）
+  move(from, to){ const v=draft.get(from); if(v!==null){ draft.set(to,v); draft.clear(from); } },
+  // 古い控え（60 日より前）を片づける
+  prune(){
+    for(const k of draft.keys()){
+      try{ const o=JSON.parse(localStorage.getItem(DRAFT+k)); if(!o||!o.at||Date.now()-o.at>DRAFT_MAX_AGE) localStorage.removeItem(DRAFT+k); }
+      catch(e){ try{ localStorage.removeItem(DRAFT+k); }catch(e2){} }
+    }
+  },
+  bind(el, key, opts){
+    opts=opts||{};
+    const k=()=>typeof key==='function'?key():key;
+    const save=()=>{
+      const kk=k(); if(!kk) return;
+      const base=opts.base?opts.base():'';
+      if(!el.value.trim()||el.value===base) draft.clear(kk); else draft.set(kk, el.value);
+    };
+    el.addEventListener('input',save);
+    return {
+      key:k, save,
+      clear(){ const kk=k(); if(kk) draft.clear(kk); },
+      restore(){
+        const kk=k(); if(!kk) return false;
+        const v=draft.get(kk);
+        if(v===null||v===el.value) return false;
+        el.value=v;
+        return true;
+      }
+    };
+  }
+};
+
+/* ============ 小物 ============ */
+const FIELD_SIZING=typeof CSS!=='undefined'&&CSS.supports&&CSS.supports('field-sizing','content');
+export function autoGrow(el, opts){
+  opts=opts||{};
+  const grow=()=>{
+    if(FIELD_SIZING){ el.style.height=''; return; }   // CSS（field-sizing:content）に任せる
+    el.style.height='auto';
+    const h=opts.max?Math.min(el.scrollHeight,opts.max):el.scrollHeight;
+    el.style.height=h+'px';
+  };
+  el.addEventListener('input',grow);
+  grow();
+  return grow;
+}
+
+/* 横スワイプ。誤爆しにくいように：横の動きが明確に優勢・十分な距離・短い時間・
+   入力欄や横スクロールできる所、[data-noswipe] からは始まらない。 */
+export function swipe(el, opts){
+  let s=null;
+  const blocked=t=>{
+    for(let n=t; n&&n!==el&&n.nodeType===1; n=n.parentElement){
+      if(n.matches('input,textarea,select,[contenteditable=""],[contenteditable="true"],[data-noswipe]')) return true;
+      if(n.scrollWidth>n.clientWidth+1){ const o=getComputedStyle(n).overflowX; if(o==='auto'||o==='scroll') return true; }
+    }
+    return false;
+  };
+  el.addEventListener('touchstart',e=>{
+    s=null;
+    if(e.touches.length!==1||blocked(e.target)||(opts.canStart&&!opts.canStart(e))) return;
+    s={x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now()};
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{ if(s&&e.touches.length!==1) s=null; },{passive:true});
+  el.addEventListener('touchcancel',()=>{ s=null; },{passive:true});
+  el.addEventListener('touchend',e=>{
+    const st=s; s=null;
+    if(!st) return;
+    const t=e.changedTouches[0], dx=t.clientX-st.x, dy=t.clientY-st.y;
+    const need=Math.max(64, Math.min(120, el.clientWidth*0.18));
+    if(Math.abs(dx)<need||Math.abs(dx)<Math.abs(dy)*2||Date.now()-st.t>700) return;
+    if(opts.canStart&&!opts.canStart(e)) return;
+    opts.onSwipe(dx<0?1:-1);
+  },{passive:true});
+}

@@ -408,3 +408,97 @@ export async function saveEnikkiImage(ym, kind, img, wishInput){
     await Store.set('journal:enikki:'+ym, {img, ts:Date.now()});
   }
 }
+
+/* ============ 取り消し（もとに戻す）のための控えと書き戻し ============
+   消す前に snapshot…() で「値そのもの」と並びの位置を控え、restore…() で同じ値を同じ位置へ書き戻す。
+   id・ts などは作り直さない（消す前と同じ値に戻る）。書き戻しも Store.set を通るので、同期にも流れる。
+   書き戻せなかったとき（同じ id・同じ宛先日のものが既にある、親の呟きが無い）は false。 */
+const cloneValue=v=>JSON.parse(JSON.stringify(v));
+export async function countDays(){ return (await Store.listDays()).length; }
+export async function snapshotMurmur(ds, id){
+  const d=await getDay(ds);
+  const i=(d.murmurs||[]).findIndex(x=>x.id===id);
+  return i<0?null:{index:i, item:cloneValue(d.murmurs[i])};
+}
+export async function restoreMurmur(ds, snap){
+  if(!snap) return false;
+  const d=await getDay(ds);
+  if(!Array.isArray(d.murmurs)) d.murmurs=[];
+  if(d.murmurs.some(x=>x.id===snap.item.id)) return false;
+  d.murmurs.splice(Math.min(snap.index, d.murmurs.length), 0, cloneValue(snap.item));
+  await setDay(ds,d);
+  return true;
+}
+export async function snapshotEcho(ds, mid, eid){
+  const d=await getDay(ds);
+  const it=(d.murmurs||[]).find(x=>x.id===mid); if(!it) return null;
+  const i=(it.echoes||[]).findIndex(x=>x.id===eid);
+  return i<0?null:{index:i, item:cloneValue(it.echoes[i])};
+}
+export async function restoreEcho(ds, mid, snap){
+  if(!snap) return false;
+  const d=await getDay(ds);
+  const it=(d.murmurs||[]).find(x=>x.id===mid); if(!it) return false;
+  if(!Array.isArray(it.echoes)) it.echoes=[];
+  if(it.echoes.some(x=>x.id===snap.item.id)) return false;
+  it.echoes.splice(Math.min(snap.index, it.echoes.length), 0, cloneValue(snap.item));
+  await setDay(ds,d);
+  return true;
+}
+export function snapshotLetter(to){
+  const i=LETTERS.findIndex(x=>x.to===to);
+  return i<0?null:{index:i, item:cloneValue(LETTERS[i])};
+}
+export async function restoreLetter(snap){
+  if(!snap||LETTERS.some(x=>x.to===snap.item.to)) return false;
+  LETTERS.splice(Math.min(snap.index, LETTERS.length), 0, cloneValue(snap.item));
+  await saveLetters();
+  return true;
+}
+export async function snapshotFubakoNote(id){
+  const arr=await getFubako();
+  const i=arr.findIndex(x=>x.id===id);
+  return i<0?null:{index:i, item:cloneValue(arr[i])};
+}
+export async function restoreFubakoNote(snap){
+  if(!snap) return false;
+  const arr=await getFubako();
+  if(arr.some(x=>x.id===snap.item.id)) return false;
+  arr.splice(Math.min(snap.index, arr.length), 0, cloneValue(snap.item));
+  await Store.set('journal:fubako',arr);
+  return true;
+}
+// 月の絵日記（kind='enikki'）・下絵（kind='shitae'）。値を丸ごと控えて、丸ごと戻す。
+export async function snapshotMonthImage(kind, ym){
+  const v=await Store.get('journal:'+kind+':'+ym);
+  return v?cloneValue(v):null;
+}
+export async function restoreMonthImage(kind, ym, value){
+  if(!value) return false;
+  await Store.set('journal:'+kind+':'+ym, cloneValue(value));
+  return true;
+}
+export function snapshotAngle(id){
+  const i=(settings.anglePrompts||[]).findIndex(x=>x.id===id);
+  return i<0?null:{index:i, item:cloneValue(settings.anglePrompts[i])};
+}
+export async function restoreAngle(snap){
+  if(!snap) return false;
+  if(!Array.isArray(settings.anglePrompts)) settings.anglePrompts=[];
+  if(settings.anglePrompts.some(x=>x.id===snap.item.id)) return false;
+  settings.anglePrompts.splice(Math.min(snap.index, settings.anglePrompts.length), 0, cloneValue(snap.item));
+  await saveSettings();
+  return true;
+}
+// 「プロンプトを既定に戻す」の前の値（お願い文 6 つと角度の一覧）
+const PROMPT_FIELDS=['promptDraft','promptWeek','promptMonth','promptCustom','promptEnikki','promptShitae','anglePrompts','angleSeeded'];
+export function snapshotPrompts(){
+  const o={}; for(const k of PROMPT_FIELDS){ if(k in settings) o[k]=cloneValue(settings[k]); }
+  return o;
+}
+export async function restorePrompts(snap){
+  if(!snap) return false;
+  for(const k of PROMPT_FIELDS){ if(k in snap) settings[k]=cloneValue(snap[k]); }
+  await saveSettings();
+  return true;
+}

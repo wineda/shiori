@@ -19,10 +19,11 @@
 | ファイル | 役割 |
 |---|---|
 | `index.html` | マークアップ |
-| `styles.css` | スタイル（`@font-face` 含む） |
+| `css/` | スタイル：`tokens.css` 色・文字・余白などのトークン（明／暗）／`base.css` リセットとフォント／`components.css` 共通部品／`shell.css` 画面の枠／`legacy.css` まだ作り直していない旧画面（作り直すたびに減らす） |
 | `js/main.js` | 入口（起動の順番。ES Modules・ビルドなし） |
 | `js/core/` | データの核：`store.js` 保存庫（IndexedDB）／`dates.js` 日付／`model.js` 呟き・振り返り・文・文箱・設定の読み書き／`merge.js` 非破壊マージとサンプル掃除／`backup.js` 書き出し・バックアップ・復元／`ai.js` AI に渡す文面／`markdown.js` かんたん Markdown／`sync.js` 端末間の同期 |
-| `js/legacy-ui.js` | 画面（描画・配線・AIブリッジ・PWA 登録） |
+| `js/ui/` | `kit.js` 部品の動き（テンプレート・シート・トースト・取り消し・下書きなど）／`shell.js` 画面の枠（ナビ・ヘッダー・選択日・キー操作・見た目の切替・PWA 登録） |
+| `js/legacy-ui.js` | まだ作り直していない旧画面（描画・配線・AIブリッジ） |
 | `manifest.webmanifest` | PWA マニフェスト |
 | `service-worker.js` | アプリ本体をキャッシュしてオフライン起動 |
 | `fonts/` | 自己ホストの日本語フォント（woff2）＋ ライセンス |

@@ -1,8 +1,17 @@
-/* 画面（改修前の UI をそのまま 1 つのモジュールにまとめたもの）。
-   データの読み書きは js/core/ に切り出してあり、ここは描画・配線・画面の状態だけを持つ。
+/* 画面（まだ作り直していない旧画面を 1 つのモジュールにまとめたもの）。
+   枠（ナビ・ヘッダー・選択日・キー操作）は js/ui/shell.js、部品の動き（シート・トースト・取り消し・下書き）は js/ui/kit.js。
+   ここは各画面の中身の描画と配線だけを持つ。データの読み書きは js/core/。
    画面を作り直す段で js/ui/ 以下へ置き換えていく（置き換えが済んだらこのファイルは消える）。
-   起動の順番は js/main.js を参照。 */
-import {WD, fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, agoLabel, aheadLabel} from './core/dates.js';
+   起動の順番は js/main.js を参照。
+
+   この段で入れた守り（画面を作り直すときも保つこと）：
+   - 消す操作はすべて kit.undoable（消した値そのものを控えて、同じ位置へ書き戻す）。
+   - 書きかけは kit.draft に控える（呟き＝日ごと／振り返り＝日ごと／伝言＝あて先ごと／返事／行内の入力欄／文箱／AI の貼り付け欄／下絵の願い）。
+   - 描き直し（同期の受信・復元・日付またぎ）は、入力中の欄を上書きしない。
+   - 保存先の日は、編集を始めたときの日（行内の入力欄は開いたときの ds を持つ）。 */
+import * as kit from './ui/kit.js';
+import * as shell from './ui/shell.js';
+import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, agoLabel, aheadLabel} from './core/dates.js';
 import {escapeHtml, mdToHtml, mdStrip, msHighlight} from './core/markdown.js';
 import {DEFAULT_PROMPTS, digestArr, draftContext, insightPrompt, enikkiRequest, shitaeRequest} from './core/ai.js';
 import {getDay, echoMeta, timeValue,
@@ -12,10 +21,20 @@ import {getDay, echoMeta, timeValue,
   settings, loadSettingsData, saveSettings, setPrompt, resetPromptsToDefault, addAngle, removeAngle,
   getFubako, fubakoTitleOf, saveFubakoNote, newFubakoNote, deleteFubakoNote,
   insightKey, getInsight, saveInsight,
-  getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish, compressEnikkiImage, saveEnikkiImage} from './core/model.js';
+  getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish, compressEnikkiImage, saveEnikkiImage,
+  countDays, snapshotMurmur, restoreMurmur, snapshotEcho, restoreEcho, snapshotLetter, restoreLetter,
+  snapshotFubakoNote, restoreFubakoNote, snapshotMonthImage, restoreMonthImage, snapshotAngle, restoreAngle,
+  snapshotPrompts, restorePrompts} from './core/model.js';
 import {absorbToTomorrow} from './core/merge.js';
 import {buildExportMd, exportFileName, buildBackup, backupFileName, readBackup, restoreData} from './core/backup.js';
 import {fb, syncBusy, syncToggleLogin} from './core/sync.js';
+
+const {toast}=kit;
+const $id=id=>document.getElementById(id);
+const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
+// 履歴を「カレンダー＋日の詳細」の 2 分割にする幅（css/legacy.css の同じ値と対）
+const WIDE='(min-width:1100px)';
+const isWide=()=>matchMedia(WIDE).matches;
 
 /* ============ state ============ */
 let murmurDay = todayKey;   // 呟き画面で表示・入力する日付
@@ -28,58 +47,44 @@ function updatePostBtn(){
   document.getElementById('postBtn').disabled = !txt.length;
 }
 
-/* ============ murmur day bar ============ */
+/* ============ 選択日（持ち主は js/ui/shell.js。ここは写しを持ち、変わったら描き直す） ============ */
 function murmurDayLabel(){ return dayLabel(murmurDay); }
-// 選択日を表す2つの日付バー（呟き画面・振り返り画面）を同じ日にそろえる。
-function syncDaybar(labelId, nextId, pickerId){
-  const lbl=document.getElementById(labelId);
-  if(lbl){ lbl.textContent=murmurDayLabel(); lbl.classList.toggle('past', murmurDay!==todayKey); }
-  const nx=document.getElementById(nextId); if(nx) nx.disabled=(murmurDay===todayKey);
-  const pk=document.getElementById(pickerId); if(pk) pk.value=murmurDay;
-}
-// 日付バーの下の内容（両画面）をフェードインさせる。クラスを付け直して再生する。
-function replayDayFade(){
-  ['murmurBody','reflectBody'].forEach(id=>{
-    const el=document.getElementById(id); if(!el) return;
-    el.classList.remove('fade');
-    void el.offsetWidth;   // リフローを挟んでアニメーションを最初から再生
-    el.classList.add('fade');
-  });
-}
-function setMurmurDay(ds){
-  if(ds>todayKey) ds=todayKey;
-  const changed=ds!==murmurDay;
-  murmurDay=ds;
+const composeDraftKey=()=>'murmur:'+murmurDay;
+let growCompose=()=>{}, growReflect=()=>{}, growDengon=()=>{}, growHenji=()=>{};
+// 選択日に合わせて、呟き・振り返りの中身を描き直す。
+// passive＝日は同じ（同期の受信・復元・日付またぎのあとの描き直し）。入力中の欄は上書きしない。
+async function renderDay(passive){
+  murmurDay=shell.getDay();
   const isToday=murmurDay===todayKey;
-  // 呟き画面の日付バー
-  syncDaybar('dayLabel','dayNext','dayPicker');
-  document.getElementById('feedLabel').textContent=(isToday?'きょう':murmurDayLabel())+'の呟き';
-  document.getElementById('murmurInput').placeholder = isToday ? 'いま、なにを思ってる?' : 'この日のことを、おもいだして。';
-  // 振り返り画面の日付バー（呟きと同じ日を共有）
-  syncDaybar('dayLabelR','dayNextR','dayPickerR');
+  $id('feedLabel').textContent=(isToday?'きょう':murmurDayLabel())+'の呟き';
+  const inp=$id('murmurInput');
+  inp.placeholder = isToday ? 'いま、なにを思ってる?' : 'この日のことを、おもいだして。';
+  // 書きかけの呟きは日ごとに控えてある（日をめくっても、別の日に紛れない）
+  const dv=kit.draft.get(composeDraftKey())||'';
+  if(inp.value!==dv && !(passive&&document.activeElement===inp)){ inp.value=dv; growCompose(); }
+  updatePostBtn();
   updateReflectDayUI();
-  renderFeed();
-  renderDengon();
-  // 振り返りタブを開いていれば、その日の内容に更新する
-  if(document.getElementById('screen-reflect').classList.contains('active')){ renderGathered(); loadReflection(); }
-  // 日付が変わったときだけ、日付バーの下の内容をフェードイン
-  if(changed) replayDayFade();
+  await renderFeed({passive});
+  renderDengon({keep:passive});
+  if(shell.getScreen()==='reflect'){ await renderGathered(); await loadReflection({enter:!passive}); }
 }
+function setMurmurDay(ds){ return shell.setDay(ds); }
 // 振り返り画面の見出し・保存ボタンを、選択日に合わせて更新する。
 function updateReflectDayUI(){
   const isToday=murmurDay===todayKey;
-  const gt=document.getElementById('gTitle');
+  const gt=$id('gTitle');
   if(gt) gt.textContent=(isToday?'きょう':murmurDayLabel())+'集めた呟き';
-  const sb=document.getElementById('saveReflect');
+  const sb=$id('saveReflect');
   if(sb) sb.textContent=isToday?'あしたへ文を出す':'この日から文を出す';
   // あしたへの伝言は今日だけ（過去日には出さない）
-  const dgWrap=document.getElementById('dengonWrap');
+  const dgWrap=$id('dengonWrap');
   if(dgWrap) dgWrap.style.display=isToday?'block':'none';
 }
-function shiftMurmurDay(n){
-  const [y,m,d]=murmurDay.split('-').map(Number);
-  const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n);
-  setMurmurDay(fmtKey(dt));
+// 日の記録を書き換えたあと、その日を映している所を描き直す
+async function refreshDayViews(ds){
+  if(ds===murmurDay){ await renderFeed(); await renderGathered(); }
+  await refreshMeta();
+  if(shell.getScreen()==='history') await renderCalendar();
 }
 
 /* ============ render: murmur feed ============ */
@@ -102,12 +107,18 @@ function clearFeedSelection(){
   document.querySelectorAll('#murmurFeed .murmur.selected').forEach(x=>x.classList.remove('selected'));
   document.querySelectorAll('#murmurFeed .echo.selected').forEach(x=>x.classList.remove('selected'));
 }
-async function renderFeed(){
-  const day = await getDay(murmurDay);
-  const feed = document.getElementById('murmurFeed');
+// 行内の入力欄（なおす・追伸・結果・追伸をなおす）の書きかけを控える鍵
+const feedDraftKey=(kind, ds, mid, eid)=>'feed:'+kind+':'+ds+':'+encodeURIComponent(mid)+(eid?':'+encodeURIComponent(eid):'');
+async function renderFeed(opts){
+  const ds=murmurDay;   // この描画が映す日（各操作の保存先）
+  const feed = $id('murmurFeed');
+  // 書いている途中の欄は、同期の受信などの描き直しで上書きしない（書き終えたら描き直される）
+  if(opts&&opts.passive&&feed.querySelector('.murmur.editing, .murmur.tsn-editing')) return;
+  const day = await getDay(ds);
+  if(ds!==murmurDay) return;   // 待っている間に日が変わった
   feed.innerHTML='';
   if(!day.murmurs.length){
-    feed.innerHTML = murmurDay===todayKey
+    feed.innerHTML = ds===todayKey
       ? '<div class="empty"><span class="big">まだ、しずかです</span>ひとことの呟きから、今日をはじめましょう。</div>'
       : '<div class="empty"><span class="big">この日の呟きはありません</span>おもいだしたことを、あとからでも残せます。</div>';
     return;
@@ -117,12 +128,13 @@ async function renderFeed(){
     const el=document.createElement('div');
     el.className='murmur';
     el.dataset.id=m.id;   // 検索からの移動先ハイライトに使う
+    el.tabIndex=0; el.setAttribute('data-kbd','');   // Tab で届き、Enter / Space で選べる
     const badge=m.source==='hand'?'<span class="badge-hand">✎ 手書き</span>':'';
     const late=m.late?'<span class="badge-hand">あとから</span>':'';
     const tv=timeValue(m);   // 時刻ピッカーの初期値（HH:MM）
     // 追伸（時間を置いてからの一言）と結果。呟きの下に連なる。タップで編集。
     const echoes=(m.echoes||[]).map(e=>`
-      <div class="echo" data-eid="${e.id}"><div class="echo-meta">${echoMeta(e, murmurDay)}</div><div class="echo-text">${escapeHtml(e.text)}</div>
+      <div class="echo" data-eid="${escapeHtml(e.id)}" tabindex="0" data-kbd><div class="echo-meta">${escapeHtml(echoMeta(e, ds))}</div><div class="echo-text">${escapeHtml(e.text)}</div>
         <div class="echo-actions">
           <button class="act e-edit" type="button" aria-label="なおす" title="なおす">${ICO_EDIT}</button>
           <button class="act e-del" type="button" aria-label="消す" title="消す">${ICO_DEL}</button>
@@ -134,21 +146,21 @@ async function renderFeed(){
     // 時刻はタップで変更可。実体の time input を透明で重ね、どの環境でも
     // ネイティブの時刻ピッカーが開くようにする（iOS Safari 含む）。
     el.innerHTML=`
-      <span class="time time-wrap"><span class="time-text">${m.time}</span><input type="time" class="time-picker" value="${tv}" aria-label="時刻を変更"></span>
+      <span class="time time-wrap"><span class="time-text">${escapeHtml(m.time)}</span><input type="time" class="time-picker" value="${escapeHtml(tv)}" aria-label="時刻を変更"></span>
       <div class="track"><span class="mark-wrap">${m.kokoromi?ICO_BULB:ICO_BUBBLE}</span></div>
       <div class="body">${escapeHtml(m.text)}${badge}${late}${echoes?`<div class="echoes">${echoes}</div>`:''}${ask}
         <div class="actions">
-          <button class="act kk${m.kokoromi?' on':''}" type="button" aria-label="こころみの印" title="こころみ">${ICO_BULB_TOGGLE}</button>
+          <button class="act kk${m.kokoromi?' on':''}" type="button" aria-label="こころみの印" aria-pressed="${m.kokoromi?'true':'false'}" title="こころみ">${ICO_BULB_TOGGLE}</button>
           <button class="act tsn" type="button" aria-label="追伸を書く" title="追伸">${ICO_TSN}</button>
           <button class="act edit" type="button" aria-label="なおす" title="なおす">${ICO_EDIT}</button>
           <button class="act del" type="button" aria-label="消す" title="消す">${ICO_DEL}</button>
         </div>
       </div>`;
     const tpick=el.querySelector('.time-picker');
-    tpick.onchange=()=>editMurmurTimeUI(m.id, tpick.value);
+    tpick.onchange=()=>editMurmurTimeUI(ds, m.id, tpick.value);
     el.querySelector('.act.kk').onclick=(e)=>{
       e.stopPropagation();
-      toggleKokoromiUI(m.id);
+      toggleKokoromiUI(ds, m.id);
     };
     const askBtn=el.querySelector('.ask-btn');
     if(askBtn) askBtn.onclick=(e)=>{ e.stopPropagation(); startResult(m, el); };
@@ -176,9 +188,9 @@ async function renderFeed(){
         ev.stopPropagation();
         const echo=echoOf();
         if(!echo) return;
-        if(await deleteEcho(murmurDay, m.id, echo.id)) toast('追伸を消しました');
-        renderFeed();
-        if(murmurDay===todayKey) renderGathered();
+        const snap=await snapshotEcho(ds, m.id, echo.id);
+        if(!snap) return;
+        await kit.undoable(()=>deleteEcho(ds, m.id, echo.id), ()=>restoreEcho(ds, m.id, snap), '追伸を消しました', {after:()=>refreshDayViews(ds)});
       };
     });
     el.querySelector('.edit').onclick=(e)=>{
@@ -187,8 +199,9 @@ async function renderFeed(){
     };
     el.querySelector('.del').onclick=async(e)=>{
       e.stopPropagation();
-      await deleteMurmur(murmurDay, m.id);
-      renderFeed(); refreshMeta();
+      const snap=await snapshotMurmur(ds, m.id);
+      if(!snap) return;
+      await kit.undoable(()=>deleteMurmur(ds, m.id), ()=>restoreMurmur(ds, snap), '呟きを消しました', {after:()=>refreshDayViews(ds)});
     };
     // タップで選択（ハイライト）→操作アイコンが現れる。時刻・ボタン・入力欄のタップは除外。
     // 別の呟きが編集中の間は選択を受け付けない（書きかけを守り、アクティブを1つに保つ）。
@@ -200,18 +213,51 @@ async function renderFeed(){
     });
     feed.appendChild(el);
   });
+  reopenFeedDraft(ds, day, feed);
+}
+// 行内の入力欄に書きかけが控えてあれば、その欄を開き直す（再読み込み・日めくりのあと）。開く欄は常に 1 つ。
+function reopenFeedDraft(ds, day, feed){
+  for(const k of kit.draft.keys()){
+    if(!k.startsWith('feed:')) continue;
+    const [,kind,kds,mid,eid]=k.split(':');
+    if(kds!==ds) continue;
+    const m=day.murmurs.find(x=>x.id===decodeURIComponent(mid||''));
+    const el=m&&feed.querySelector('.murmur[data-id="'+cssEsc(m.id)+'"]');
+    if(!el){ kit.draft.clear(k); continue; }
+    const quiet={quiet:true};   // フォーカスは奪わない（勝手にキーボードを出さない）
+    if(kind==='edit') startEditMurmur(m, el, quiet);
+    else if(kind==='tsn') startTsuishin(m, el, quiet);
+    else if(kind==='result') startResult(m, el, quiet);
+    else if(kind==='echo'){
+      const echo=(m.echoes||[]).find(x=>x.id===decodeURIComponent(eid||''));
+      const eEl=echo&&el.querySelector('.echo[data-eid="'+cssEsc(echo.id)+'"]');
+      if(!eEl){ kit.draft.clear(k); continue; }
+      startEditEcho(m, echo, el, eEl, quiet);
+    } else { kit.draft.clear(k); continue; }
+    return;
+  }
 }
 // 登録済みの呟きの時刻を変更（表示時刻と並び順の ts を更新）。
-async function editMurmurTimeUI(id, value){
-  if(!(await editMurmurTime(murmurDay, id, value))) return;
-  renderFeed();
-  if(murmurDay===todayKey) renderGathered();
+async function editMurmurTimeUI(ds, id, value){
+  if(!(await editMurmurTime(ds, id, value))) return;
+  if(ds===murmurDay){ renderFeed(); renderGathered(); }
   toast('時刻を変更しました');
 }
 
+/* 行内の入力欄の共通部分：書きかけを控える・伸びる・Ctrl/⌘+Enter の主ボタン。
+   ds は編集を始めたときの日（保存先はここで決まる。途中で日付をまたいでも変わらない）。 */
+function wireInlineEditor(ta, key, base, o){
+  const dv=kit.draft.get(key);
+  ta.value=dv!==null?dv:base;
+  const dr=kit.draft.bind(ta, key, {base:()=>base});
+  kit.autoGrow(ta);
+  if(!(o&&o.quiet)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  return dr;
+}
 // 登録済みの呟きの本文を、その場で編集する（インライン編集）。
-function startEditMurmur(m, el){
+function startEditMurmur(m, el, o){
   if(el.classList.contains('editing')||feedEditingElsewhere(el)) return;
+  const ds=murmurDay;
   clearFeedSelection();
   el.classList.add('editing');
   const body=el.querySelector('.body');
@@ -219,46 +265,41 @@ function startEditMurmur(m, el){
     <textarea class="edit-input" aria-label="呟きを編集"></textarea>
     <div class="edit-actions">
       <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button">保存</button>
+      <button class="edit-save" type="button" data-primary>保存</button>
     </div>`;
   const ta=body.querySelector('.edit-input');
-  ta.value=m.text;
-  const grow=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
-  ta.addEventListener('input',grow);
   // 編集領域のタップで選択が解除されないように、内部のクリックは伝播させない。
   body.addEventListener('click',e=>e.stopPropagation());
-  const finish=()=>{ el.classList.remove('editing'); renderFeed(); };
+  const dr=wireInlineEditor(ta, feedDraftKey('edit',ds,m.id), m.text, o);
+  const finish=()=>{ dr.clear(); el.classList.remove('editing'); if(ds===murmurDay) renderFeed(); };
   body.querySelector('.edit-cancel').onclick=finish;
   body.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }   // 空にはできない
-    await saveMurmurTextUI(m.id, val);
+    await saveMurmurTextUI(ds, m.id, val);
     finish();
   };
-  grow();
-  ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 // 呟きの本文を保存する（本文のみ更新。時刻・並び順は変えない）。
-async function saveMurmurTextUI(id, text){
-  if(!(await saveMurmurText(murmurDay, id, text))) return;
-  if(murmurDay===todayKey) renderGathered();
+async function saveMurmurTextUI(ds, id, text){
+  if(!(await saveMurmurText(ds, id, text))) return;
+  if(ds===murmurDay) renderGathered();
   refreshMeta();
   toast('呟きをなおしました');
 }
 
 /* ============ こころみ（1日内の行動とフィードバック） ============ */
 // 呟きのこころみ印をつけ外しする
-async function toggleKokoromiUI(id){
-  const on=await toggleKokoromi(murmurDay, id);
+async function toggleKokoromiUI(ds, id){
+  const on=await toggleKokoromi(ds, id);
   if(on===null) return;
-  renderFeed();
-  if(murmurDay===todayKey) renderGathered();
+  if(ds===murmurDay){ renderFeed(); renderGathered(); }
   toast(on?'こころみの印をつけました':'こころみの印を外しました');
 }
 // 「どうだった?」→ その場で結果をのこす（追伸と同じ入力欄・見出しだけ変える）
-function startResult(m, el){
+function startResult(m, el, o){
   if(el.querySelector('.tsn-box')||el.classList.contains('editing')||feedEditingElsewhere(el)) return;
+  const ds=murmurDay;
   clearFeedSelection();
   el.classList.add('tsn-editing');
   const body=el.querySelector('.body');
@@ -269,32 +310,30 @@ function startResult(m, el){
     <textarea class="tsn-input" aria-label="結果を書く" placeholder="できたこと、できなかったこと。気づいたこと"></textarea>
     <div class="edit-actions">
       <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button">結果をのこす</button>
+      <button class="edit-save" type="button" data-primary>結果をのこす</button>
     </div>`;
   const ask=el.querySelector('.ask-row'); if(ask) ask.style.display='none';
   body.insertBefore(box, el.querySelector('.actions'));
   const ta=box.querySelector('.tsn-input');
-  const grow=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
-  ta.addEventListener('input',grow);
   box.addEventListener('click',e=>e.stopPropagation());
-  const finish=()=>{ el.classList.remove('tsn-editing'); renderFeed(); };
+  const dr=wireInlineEditor(ta, feedDraftKey('result',ds,m.id), '', o);
+  const finish=()=>{ dr.clear(); el.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
   box.querySelector('.edit-cancel').onclick=finish;
   box.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }
-    if(await saveResult(murmurDay, m.id, val)){
+    if(await saveResult(ds, m.id, val)){
       toast('こころみの結果をのこしました');
     }
     finish();
-    if(murmurDay===todayKey) renderGathered();
+    if(ds===murmurDay) renderGathered();
   };
-  grow();
-  ta.focus();
 }
 
 // 呟きの下に追伸の入力欄（明朝）を開く。
-function startTsuishin(m, el){
+function startTsuishin(m, el, o){
   if(el.querySelector('.tsn-box')||el.classList.contains('editing')||feedEditingElsewhere(el)) return;
+  const ds=murmurDay;
   clearFeedSelection();
   el.classList.add('tsn-editing');
   const body=el.querySelector('.body');
@@ -305,28 +344,26 @@ function startTsuishin(m, el){
     <textarea class="tsn-input" aria-label="追伸を書く" placeholder="あの時のことを、いまどう思う?"></textarea>
     <div class="edit-actions">
       <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button">追伸をのこす</button>
+      <button class="edit-save" type="button" data-primary>追伸をのこす</button>
     </div>`;
   body.insertBefore(box, el.querySelector('.actions'));
   const ta=box.querySelector('.tsn-input');
-  const grow=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
-  ta.addEventListener('input',grow);
   // 入力中のタップで選択が解除されないように、内部のクリックは伝播させない。
   box.addEventListener('click',e=>e.stopPropagation());
-  const finish=()=>{ el.classList.remove('tsn-editing'); renderFeed(); };
+  const dr=wireInlineEditor(ta, feedDraftKey('tsn',ds,m.id), '', o);
+  const finish=()=>{ dr.clear(); el.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
   box.querySelector('.edit-cancel').onclick=finish;
   box.querySelector('.edit-save').onclick=async()=>{
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }
-    if(await saveTsuishin(murmurDay, m.id, val)) toast('追伸をのこしました');
+    if(await saveTsuishin(ds, m.id, val)) toast('追伸をのこしました');
     finish();
   };
-  grow();
-  ta.focus();
 }
 // 追伸をその場で編集する（保存・消すも可）。親の呟きの編集とは独立。
-function startEditEcho(m, echo, murmurEl, echoEl){
+function startEditEcho(m, echo, murmurEl, echoEl, o){
   if(murmurEl.classList.contains('editing')||murmurEl.querySelector('.tsn-box')||echoEl.classList.contains('editing')||feedEditingElsewhere(murmurEl)) return;
+  const ds=murmurDay;
   clearFeedSelection();
   murmurEl.classList.add('tsn-editing');   // 編集中は下部ボタンを隠す（追伸入力時と同じ）
   echoEl.classList.add('editing');
@@ -335,36 +372,39 @@ function startEditEcho(m, echo, murmurEl, echoEl){
     <textarea class="tsn-input" aria-label="追伸を編集"></textarea>
     <div class="edit-actions">
       <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button">保存</button>
+      <button class="edit-save" type="button" data-primary>保存</button>
     </div>`;
   const ta=body.querySelector('.tsn-input');
-  ta.value=echo.text;
-  const grow=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
-  ta.addEventListener('input',grow);
-  const finish=()=>{ murmurEl.classList.remove('tsn-editing'); renderFeed(); };
+  const dr=wireInlineEditor(ta, feedDraftKey('echo',ds,m.id,echo.id), echo.text, o);
+  const finish=()=>{ dr.clear(); murmurEl.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
   body.querySelector('.edit-cancel').onclick=(e)=>{ e.stopPropagation(); finish(); };
   body.querySelector('.edit-save').onclick=async(e)=>{
     e.stopPropagation();
     const val=ta.value.trim();
     if(!val){ ta.focus(); return; }   // 空にはできない（消したいときはゴミ箱から）
-    if(await saveEchoText(murmurDay, m.id, echo.id, val)) toast('追伸をなおしました');
+    if(await saveEchoText(ds, m.id, echo.id, val)) toast('追伸をなおしました');
     finish();
   };
-  grow();
-  ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 /* ============ post murmur ============ */
+let posting=false;
 async function postMurmur(){
-  const inp=document.getElementById('murmurInput');
+  const inp=$id('murmurInput');
   const txt=inp.value.trim();
-  if(!txt) return;
-  const isToday=murmurDay===todayKey;
-  await addMurmur(murmurDay, txt);
-  inp.value=''; inp.style.height='auto';
-  updatePostBtn();
-  renderFeed(); refreshMeta(); renderGathered();
-  toast(isToday?'呟きをのこしました':murmurDayLabel()+'に呟きをのこしました');
+  if(!txt||posting) return;
+  posting=true;
+  try{
+    // 保存先は「押した瞬間」の日付で決める：きょうを見ていて日付をまたいでいたら、新しい「きょう」へ
+    if(murmurDay===todayKey) await shell.checkToday({force:true});
+    const ds=murmurDay;
+    const isToday=ds===todayKey;
+    await addMurmur(ds, txt);
+    kit.draft.clear('murmur:'+ds);
+    if(ds===murmurDay){ inp.value=''; growCompose(); }
+    updatePostBtn();
+    await renderFeed(); refreshMeta(); renderGathered();
+    toast(isToday?'呟きをのこしました':dayLabel(ds)+'に呟きをのこしました');
+  } finally { posting=false; }
 }
 
 /* ============ 伝言（未来のわたしへ／過去のわたしから） ============
@@ -373,12 +413,20 @@ async function postMurmur(){
 let dengonState=null;      // 表示中の伝言 { to }
 let dengonDest='tomorrow'; // 書く側のあて先（'tomorrow' | 'YYYY-MM-DD'）
 let dengonKokoromi=false;  // 書く側の「こころみ」印（やってみることを託す文）
+let henjiOpenTo=null;      // 返事の入力欄を開いている文（宛先日）。書きかけは kit.draft の 'henji:'+宛先日
+let reflectSaved='';       // 表示中の日の、保存済みの振り返り（書きかけとの見分けに使う）
 function destKey(){ return dengonDest==='tomorrow'?tomorrowKey():dengonDest; }
 // 呟き画面（今日）の伝言カードを描画。
 // 宛先日が来た未読の文（複数あれば宛先の新しい順に1通ずつ）→ 水引。今日読んだ文 → 畳んだ一行。
-function renderDengon(){
+function renderDengon(opts){
   const wrap=document.getElementById('dengonLetter');
   if(!wrap) return;
+  const keep=!!(opts&&opts.keep);
+  // 返事を書いている途中は、描き直し（同期の受信など）で閉じない
+  if(keep&&henjiOpenTo&&dengonState&&dengonState.to===henjiOpenTo&&murmurDay===todayKey&&LETTERS.some(l=>l.to===henjiOpenTo)) return;
+  // ひらいて読んでいる文は、描き直してもひらいたまま
+  const wasOpenTo=(keep&&dengonState&&wrap.classList.contains('open'))?dengonState.to:null;
+  henjiOpenTo=null;
   wrap.style.display='none';
   wrap.classList.remove('open','folded','opening');
   dengonState=null;
@@ -395,7 +443,8 @@ function renderDengon(){
   document.getElementById('dgMiniLabel').textContent=who+(t.reply&&t.reply.text?(kk?'（結果あり）':'（返事あり）'):'')+' — タップで読み返す';
   document.getElementById('dgText').textContent=t.text;
   refreshHenji(t);
-  if(folded) wrap.classList.add('folded');
+  if(wasOpenTo===t.to) wrap.classList.add('open');
+  else if(folded) wrap.classList.add('folded');
   wrap.style.display='block';
 }
 /* --- 返事（往復書簡） --- */
@@ -458,9 +507,16 @@ function openHenjiBox(){
   const box=document.getElementById('henjiBox');
   box.style.display='block';
   const ta=document.getElementById('henjiInput');
-  ta.value=(l.reply&&l.reply.text)||'';
-  ta.style.height='auto'; ta.style.height=Math.max(52,ta.scrollHeight)+'px';
+  henjiOpenTo=l.to;
+  const dv=kit.draft.get('henji:'+l.to);
+  ta.value=dv!==null?dv:((l.reply&&l.reply.text)||'');
+  growHenji();
   ta.focus();
+}
+function closeHenjiBox(){
+  if(henjiOpenTo) kit.draft.clear('henji:'+henjiOpenTo);
+  henjiOpenTo=null;
+  refreshHenji(currentDengonLetter());
 }
 async function saveHenji(){
   const l=currentDengonLetter();
@@ -468,6 +524,8 @@ async function saveHenji(){
   const val=document.getElementById('henjiInput').value.trim();
   if(!val){ document.getElementById('henjiInput').focus(); return; }
   await replyToLetter(l, val);
+  kit.draft.clear('henji:'+l.to);
+  henjiOpenTo=null;
   refreshHenji(l);
   const ago=agoLabel(l.from);
   const who=(ago==='きのう'?'きのう':jpMD(l.from))+'のわたし';
@@ -483,25 +541,34 @@ async function openDengon(){
   if(dengonState) await markLetterRead(dengonState.to);
 }
 /* --- 書く側（振り返り画面）：あて先と結ばれている文 --- */
-function setDengonDest(v){
+// 書きかけの伝言は、あて先の日ごとに控える（'dengon:'+宛先日。こころみの印は 'dengonkk:'+宛先日）
+function saveDengonDraft(){
+  const k=destKey(), el=$id('dengonInput'); if(!el) return;
+  const ex=LETTERS.find(l=>l.to===k);
+  if(!el.value.trim()||el.value===(ex?ex.text:'')){ kit.draft.clear('dengon:'+k); kit.draft.clear('dengonkk:'+k); }
+  else { kit.draft.set('dengon:'+k, el.value); if(dengonKokoromi) kit.draft.set('dengonkk:'+k,'1'); else kit.draft.clear('dengonkk:'+k); }
+}
+function setDengonDest(v, opts){
   dengonDest=v;
   const chipT=document.getElementById('destTomorrow');
   const chipP=document.getElementById('destPick');
   const note=document.getElementById('destNote');
   const isT=v==='tomorrow';
-  chipT.classList.toggle('sel',isT);
-  chipP.classList.toggle('sel',!isT);
+  chipT.classList.toggle('sel',isT); chipT.setAttribute('aria-pressed',isT?'true':'false');
+  chipP.classList.toggle('sel',!isT); chipP.setAttribute('aria-pressed',isT?'false':'true');
   chipP.firstChild.textContent=isT?'日付をえらぶ':jpMD(v);
   if(isT){ note.style.display='none'; }
   else { note.textContent=jpMD(v)+'（'+aheadLabel(v)+'）のわたしへ'; note.style.display='block'; }
-  // あて先の日に結ばれている文があれば呼び出す（こころみの印も一緒に戻す）
+  // あて先の日の書きかけ → 無ければ、その日に結ばれている文を呼び出す（こころみの印も一緒に戻す）
   const dgEl=document.getElementById('dengonInput');
   if(dgEl){
     const ex=LETTERS.find(l=>l.to===destKey());
-    dgEl.value=ex?ex.text:'';
-    dgEl.style.height='auto'; dgEl.style.height=dgEl.scrollHeight+'px';
-    // 既にその日へ結んだ文があればその印を、無ければ書きかけの意思をそのまま残す
-    setDengonKokoromi(ex?!!ex.kokoromi:dengonKokoromi);
+    const dv=kit.draft.get('dengon:'+destKey());
+    const val=dv!==null?dv:(ex?ex.text:'');
+    // 入力中の欄は、描き直し（同期の受信など）で上書きしない
+    if(dgEl.value!==val && !(opts&&opts.passive&&document.activeElement===dgEl)){ dgEl.value=val; growDengon(); }
+    // 書きかけがあればその印を、結んだ文があればその印を、無ければ書きかけの意思をそのまま残す
+    setDengonKokoromi(dv!==null ? kit.draft.get('dengonkk:'+destKey())==='1' : (ex?!!ex.kokoromi:dengonKokoromi));
   }
   updateSaveBtn();
 }
@@ -538,16 +605,20 @@ function renderPending(){
     el.innerHTML=`
       <svg class="p-knot" viewBox="0 0 22 14" aria-hidden="true"><path d="M1 7 H6 C8 7 8 3 11 3 C14 3 14 11 11 11 C8 11 8 7 10 7 H21"/></svg>
       <div class="p-body">
-        <div class="p-to">${jpMD(l.to)}（${aheadLabel(l.to)}）のわたしへ${l.kokoromi?' <span class="badge-k">こころみ</span>':''}</div>
+        <div class="p-to">${escapeHtml(jpMD(l.to))}（${escapeHtml(aheadLabel(l.to))}）のわたしへ${l.kokoromi?' <span class="badge-k">こころみ</span>':''}</div>
         <div class="p-text"></div>
       </div>
       <button class="p-undo" type="button">解く</button>`;
     el.querySelector('.p-text').textContent=l.text;
     el.querySelector('.p-undo').onclick=async()=>{
-      await untieLetter(l.to);
-      renderPending(); setDengonDest(dengonDest);
-      renderDengon();   // 呟き画面の便箋（つづきの表示など）も最新に
-      toast('結びを解きました');
+      const snap=snapshotLetter(l.to);
+      if(!snap) return;
+      const after=()=>{
+        renderPending(); setDengonDest(dengonDest, {passive:true});
+        renderDengon({keep:true});   // 呟き画面の便箋（つづきの表示など）も最新に
+      };
+      await kit.undoable(()=>untieLetter(l.to), ()=>restoreLetter(snap), '結びを解きました',
+        {after, failedMessage:'その日にはもう別の文が結ばれているため、戻せませんでした'});
     };
     list.appendChild(el);
   });
@@ -562,17 +633,19 @@ function updateSaveBtn(){
   document.getElementById('saveReflect').disabled=!txt.length && !dgTxt.length;
 }
 async function renderGathered(){
-  const day=await getDay(murmurDay);
+  const ds=murmurDay;
+  const day=await getDay(ds);
+  if(ds!==murmurDay) return;
   const list=document.getElementById('gList');
   document.getElementById('gCount').textContent=day.murmurs.length+' 件';
   const adb=document.getElementById('aiDraftBtn'); if(adb) adb.disabled=!day.murmurs.length;
-  if(!day.murmurs.length){ list.innerHTML='<div class="g-empty">'+(murmurDay===todayKey?'今日はまだ呟きがありません。':'この日の呟きはありません。')+'</div>'; return; }
+  if(!day.murmurs.length){ list.innerHTML='<div class="g-empty">'+(ds===todayKey?'今日はまだ呟きがありません。':'この日の呟きはありません。')+'</div>'; return; }
   list.innerHTML='';
   [...day.murmurs].sort((a,b)=>a.ts-b.ts).forEach(m=>{
     const el=document.createElement('div');
     el.className='g-item';
     // 追伸・結果も内省の素材として、呟きの下に添える
-    const ech=(m.echoes||[]).map(e=>`<div class="g-echo"><span class="g-echo-meta">${echoMeta(e, murmurDay)}</span>${escapeHtml(e.text)}</div>`).join('');
+    const ech=(m.echoes||[]).map(e=>`<div class="g-echo"><span class="g-echo-meta">${escapeHtml(echoMeta(e, ds))}</span>${escapeHtml(e.text)}</div>`).join('');
     // 結果がまだのこころみには、そっと印を残す
     const hasResult=(m.echoes||[]).some(e=>e.result);
     const askNote=(m.kokoromi&&!hasResult)?'<div class="g-ask">— どうだった?（まだ結果がありません）</div>':'';
@@ -580,33 +653,53 @@ async function renderGathered(){
     list.appendChild(el);
   });
 }
-async function loadReflection(){
-  const day=await getDay(murmurDay);
+// 振り返りの欄を、選択日の内容にする。enter＝画面に入った・日が変わった（それ以外は、入力中の欄を上書きしない描き直し）。
+async function loadReflection(opts){
+  const enter=!!(opts&&opts.enter);
+  const ds=murmurDay;
+  const day=await getDay(ds);
+  if(ds!==murmurDay) return;
   const inp=document.getElementById('reflectInput');
   const note=document.getElementById('savedNote');
-  const aiNote=document.getElementById('aiNote'); if(aiNote) aiNote.textContent='';
-  if(day.reflection){
-    inp.value=day.reflection.text;
-    note.textContent='保存済み — いつでも書き直せます';
-  } else {
-    inp.value=''; note.textContent='';
+  const aiNote=document.getElementById('aiNote'); if(aiNote&&enter) aiNote.textContent='';
+  reflectSaved=day.reflection?day.reflection.text:'';
+  // 書きかけ（まだ出していない文）があればそれを、無ければ保存済みの文を
+  const dv=kit.draft.get('reflect:'+ds);
+  const val=dv!==null?dv:reflectSaved;
+  if(inp.value!==val && (enter||document.activeElement!==inp)){ inp.value=val; growReflect(); }
+  note.textContent=(dv!==null&&dv!==reflectSaved)?'書きかけがあります — まだ出していません':(day.reflection?'保存済み — いつでも書き直せます':'');
+  if(ds===todayKey && document.getElementById('dengonInput')){
+    if(enter){
+      // 過ぎた日あての書きかけは片づける
+      kit.draft.keys().filter(k=>/^dengon(kk)?:/.test(k)&&k.slice(k.indexOf(':')+1)<=todayKey).forEach(k=>kit.draft.clear(k));
+      // 画面に入るたび、あて先と印はまっさらから（結んだ文を選べば復元される）。
+      // ただし書きかけの伝言があれば、そのあて先をひらく。
+      if(!kit.draft.get('dengon:'+destKey())){
+        const pend=kit.draft.keys().filter(k=>k.startsWith('dengon:')).map(k=>k.slice(7)).sort()[0];
+        if(pend) dengonDest=(pend===tomorrowKey())?'tomorrow':pend;
+        else { dengonKokoromi=false; dengonDest='tomorrow'; }
+      }
+    }
+    setDengonDest(dengonDest, {passive:!enter});
+    renderPending();
   }
-  // 伝言のあて先を「あした」に戻し、結ばれている文を読み込む
-  // 画面に入るたび、あて先と印はまっさらから（結んだ文を選べば復元される）
-  if(murmurDay===todayKey && document.getElementById('dengonInput')){ dengonKokoromi=false; setDengonDest('tomorrow'); renderPending(); }
   updateSaveBtn();
 }
 async function saveReflection(){
+  const ds=murmurDay;   // 保存先は、いま映している日
   const txt=document.getElementById('reflectInput').value.trim();
-  const isToday=murmurDay===todayKey;
+  const isToday=ds===todayKey;
   const dgEl=document.getElementById('dengonInput');
   const dgTxt=(isToday && dgEl)?dgEl.value.trim():'';
   if(!txt && !dgTxt) return;
   // 未来のわたしへの伝言（今日のみ・宛先日ごとに1通・上書き。空にして保存すると取り消し）
   const to=destKey(), kk=dengonKokoromi;
-  await saveReflectionData(murmurDay, txt, (isToday && dgEl)?{to, text:dgTxt, kokoromi:kk}:null);
+  await saveReflectionData(ds, txt, (isToday && dgEl)?{to, text:dgTxt, kokoromi:kk}:null);
+  kit.draft.clear('reflect:'+ds);
+  if(txt) reflectSaved=txt;
   let dgToast='';
   if(isToday && dgEl){
+    kit.draft.clear('dengon:'+to); kit.draft.clear('dengonkk:'+to);
     if(dgTxt){
       dgToast = kk ? jpMD(to)+'のわたしへ、こころみを結びました'
               : to===tomorrowKey() ? 'あしたへ伝言を結びました'
@@ -616,73 +709,88 @@ async function saveReflection(){
   }
   if(txt) document.getElementById('savedNote').textContent='保存済み — いつでも書き直せます';
   refreshMeta();
-  toast(txt ? (isToday?'あしたへ文を出しました':murmurDayLabel()+'から文を出しました') : dgToast||'あしたへ文を出しました');
+  toast(txt ? (isToday?'あしたへ文を出しました':dayLabel(ds)+'から文を出しました') : dgToast||'あしたへ文を出しました');
 }
 
 /* ============ ai reflection draft (share bridge) ============ */
 async function draftReflection(){
-  const day=await getDay(murmurDay);
+  const ds=murmurDay;
+  const day=await getDay(ds);
   if(!day.murmurs.length) return;
   openBridge({
     title:'呟きからAI下書き',
     sub:'呟きをAIに送って、下書きを貼り付け',
     prompt:(settings.promptDraft||DEFAULT_PROMPTS.draft),
-    contextText:draftContext(day, murmurDay===todayKey?'今日':murmurDayLabel()),
+    contextText:draftContext(day, ds===todayKey?'今日':dayLabel(ds)),
     confirmLabel:'下書きに反映',
     placeholder:'AIが書いた振り返りを貼り付け',
+    draftKey:'bridge:draft:'+ds,
     onResult:(text)=>{
-      document.getElementById('reflectInput').value=text;
+      // 貼り付けた下書きは「書きかけ」として控える（保存するまで、描き直しで消えない）
+      kit.draft.set('reflect:'+ds, text);
+      if(ds!==murmurDay) return;
+      const inp=document.getElementById('reflectInput');
+      inp.value=text; growReflect();
       updateSaveBtn();
       const note=document.getElementById('aiNote'); if(note) note.textContent='AIの下書きを貼り付けました。直してから保存できます。';
     }
   });
 }
 
+// 「つづけて◯日」（履歴のカレンダーの脇。0 日のあいだは出さない）
 async function refreshMeta(){
-  document.getElementById('streakNum').textContent=await calcStreak();
+  const n=await calcStreak();
+  document.getElementById('streakNum').textContent=n;
+  const cs=document.getElementById('calStreak'); if(cs) cs.hidden=!(n>0);
 }
 
 /* ============ history calendar ============ */
+let calToken=0;
 async function renderCalendar(){
+  const token=++calToken;   // 月送りを続けて押しても、最後の 1 回だけが描く
   const y=calMonth.getFullYear(), m=calMonth.getMonth();
   document.getElementById('calTitle').textContent=y+'年 '+(m+1)+'月';
-  const grid=document.getElementById('calGrid');
-  grid.innerHTML='';
+  const frag=document.createDocumentFragment();
   const first=new Date(y,m,1).getDay();
   const days=new Date(y,m+1,0).getDate();
-  for(let i=0;i<first;i++){ const c=document.createElement('div'); c.className='cell blank'; grid.appendChild(c); }
+  for(let i=0;i<first;i++){ const c=document.createElement('div'); c.className='cell blank'; frag.appendChild(c); }
   for(let dnum=1;dnum<=days;dnum++){
     const ds=fmtKey(new Date(y,m,dnum));
     const day=await getDay(ds);
     const count=(day.murmurs?day.murmurs.length:0)+(day.reflection?1:0);
+    // 記録の件数に応じて栞紅を濃く（色は css の .cell.lv1〜lv4）
     const lv = count===0?0 : count<=1?1 : count<=3?2 : count<=5?3 : 4;
     const cell=document.createElement('div');
     cell.className='cell'+(count?' has lv'+lv:'')+(ds===todayKey?' today':'')+(ds===detailDay?' sel':'');
     cell.dataset.ds=ds;
-    if(count) cell.style.background=heatColor(lv);
     cell.innerHTML=`<div class="num">${dnum}</div>`;
-    if(count) cell.onclick=()=>openDetail(ds);
-    grid.appendChild(cell);
+    if(ds===todayKey) cell.setAttribute('aria-current','date');
+    if(count){
+      // 記録のある日は Tab で届き、Enter / Space でひらける
+      cell.setAttribute('role','button'); cell.tabIndex=0;
+      cell.setAttribute('aria-label', jpDateShort(ds)+(ds===todayKey?'・きょう':'')+'、記録 '+count+' 件');
+      cell.onclick=()=>openDetail(ds);
+    }
+    frag.appendChild(cell);
   }
+  if(token!==calToken) return;
+  document.getElementById('calGrid').replaceChildren(frag);
   const leg=document.getElementById('calLegend');
   if(leg && !leg.dataset.built){
-    leg.innerHTML='<span>少ない</span><div class="cl-cells">'+[0,1,2,3,4].map(l=>`<i style="background:${l?heatColor(l):'transparent'}"></i>`).join('')+'</div><span>多い</span>';
+    leg.innerHTML='<span>少ない</span><div class="cl-cells" aria-hidden="true">'+[0,1,2,3,4].map(l=>`<i class="l${l}"></i>`).join('')+'</div><span>多い</span>';
     leg.dataset.built='1';
   }
   await updateEnikkiEntry();
-  // PCの2分割：絵日記表示中はその月の絵日記を、そうでなければ選択中の日（初期値は今日）を右側に
-  if(matchMedia('(min-width:900px)').matches && document.getElementById('screen-history').classList.contains('active')){
+  // 広い画面の 2 分割：絵日記表示中はその月の絵日記を、そうでなければ選択中の日（初期値は今日）を右側に
+  if(isWide() && shell.getScreen()==='history'){
     if(enikkiMode){ renderEnikkiInto('histDate','histSub','histBody', calYMKey()); }
     else { if(!detailDay) detailDay=todayKey; openDetail(detailDay); }
   }
 }
-function heatColor(lv){
-  // 記録件数に応じて栞紅を濃く（ヒートマップ風グラデーション）
-  return ['transparent','#EDE3E3','#D9BFC1','#B98A8E','#8A4348'][lv];
-}
 
 /* ============ detail sheet ============ */
-// 日の詳細。スマホでは下からのシート、PC（900px以上）の履歴では右側の欄に出す。
+// 日の詳細。ふだんは kit のシート、広い画面（1100px〜）の履歴では右側の欄に出す。
+let detailKind='day';   // 詳細シートの中身：'day'（日の記録）か 'enikki'（月の絵日記・下絵）
 async function openDetail(ds){
   detailDay=ds;
   const day=await getDay(ds);
@@ -697,33 +805,31 @@ async function openDetail(ds){
   }
   const sentLetters=LETTERS.filter(l=>l.from===ds && l.text).sort((a,b)=>a.to<b.to?-1:1);
   if(sentLetters.length){
-    const mt=html?' style="margin-top:22px"':'';
-    html+=`<div class="sb-section-label"${mt}>伝言</div>`;
+    html+=`<div class="sb-section-label${html?' sb-section-label--next':''}">伝言</div>`;
     sentLetters.forEach(l=>{
-      const rep=(l.reply&&l.reply.text)?`<div class="sb-henji"><span class="sb-henji-meta">↩ ${jpMD(l.reply.day)}のわたしより、${l.kokoromi?'結果':'返事'}</span>${escapeHtml(l.reply.text)}</div>`:'';
+      const rep=(l.reply&&l.reply.text)?`<div class="sb-henji"><span class="sb-henji-meta">↩ ${escapeHtml(jpMD(l.reply.day||ds))}のわたしより、${l.kokoromi?'結果':'返事'}</span>${escapeHtml(l.reply.text)}</div>`:'';
       const kk=l.kokoromi?' <span class="badge-k">こころみ</span>':'';
-      html+=`<div class="sb-dengon"><span class="sb-dengon-to">${jpMD(l.to)}のわたしへ${kk}</span>${escapeHtml(l.text)}${rep}</div>`;
+      html+=`<div class="sb-dengon"><span class="sb-dengon-to">${escapeHtml(jpMD(l.to))}のわたしへ${kk}</span>${escapeHtml(l.text)}${rep}</div>`;
     });
   }
   if(day.murmurs.length){
-    const mt=html?' style="margin-top:22px"':'';
-    html+=`<div class="sb-section-label"${mt}>呟き</div>`;
+    html+=`<div class="sb-section-label${html?' sb-section-label--next':''}">呟き</div>`;
     [...day.murmurs].sort((a,b)=>a.ts-b.ts).forEach(m=>{
       const badge=m.source==='hand'?'<span class="badge-hand">✎ 手書き</span>':'';
-      const ech=(m.echoes||[]).map(e=>`<div class="sb-echo"><span class="sb-echo-meta">${echoMeta(e, ds)}</span>${escapeHtml(e.text)}</div>`).join('');
-      html+=`<div class="sb-murmur"><span class="t">${m.time}</span><span class="d">${m.kokoromi?ICO_BULB:ICO_BUBBLE}</span><span>${escapeHtml(m.text)}${badge}${ech}</span></div>`;
+      const ech=(m.echoes||[]).map(e=>`<div class="sb-echo"><span class="sb-echo-meta">${escapeHtml(echoMeta(e, ds))}</span>${escapeHtml(e.text)}</div>`).join('');
+      html+=`<div class="sb-murmur"><span class="t">${escapeHtml(m.time)}</span><span class="d">${m.kokoromi?ICO_BULB:ICO_BUBBLE}</span><span>${escapeHtml(m.text)}${badge}${ech}</span></div>`;
     });
   }
   if(!day.murmurs.length && !day.reflection && !sentLetters.length){ html='<div class="sb-empty">この日の記録はありません。</div>'; }
-  // PCの履歴：右側の詳細欄へ（シートは開かない）。日付を選んだら絵日記表示は解く
-  if(matchMedia('(min-width:900px)').matches && document.getElementById('screen-history').classList.contains('active')){
+  // 広い画面の履歴：右側の詳細欄へ（シートは開かない）。日付を選んだら絵日記表示は解く
+  if(isWide() && shell.getScreen()==='history'){
     enikkiMode=false;
     document.getElementById('histDate').textContent=jpDateShort(ds);
     document.getElementById('histSub').textContent=sub;
     const hb=document.getElementById('histBody');
     hb.innerHTML=html; hb.scrollTop=0;
     document.querySelectorAll('#calGrid .cell.sel').forEach(c=>c.classList.remove('sel'));
-    const cell=document.querySelector(`#calGrid .cell[data-ds="${ds}"]`);
+    const cell=document.querySelector('#calGrid .cell[data-ds="'+cssEsc(ds)+'"]');
     if(cell) cell.classList.add('sel');
     // 表示中の月の外の日はここではカレンダーを動かさない（月送りの閲覧を邪魔しないため）。
     // 矢印キーで月をまたいだときの追従は shiftDetailDay 側で行う。
@@ -734,8 +840,8 @@ async function openDetail(ds){
   const body=document.getElementById('detailBody');
   body.innerHTML=html;
   body.scrollTop=0;
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('detailSheet').classList.add('show');
+  detailKind='day';
+  kit.openSheet('detailSheet');
 }
 // 詳細シートを左右スワイプで前後の日に切り替える（未来日は表示しない）。
 function shiftDetailDay(n){
@@ -744,8 +850,8 @@ function shiftDetailDay(n){
   const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n);
   const ds=fmtKey(dt);
   if(ds>todayKey) return;
-  // PCの履歴で月をまたいだら、カレンダーもその月へ（再描画の最後に openDetail が呼ばれる）
-  if(matchMedia('(min-width:900px)').matches && document.getElementById('screen-history').classList.contains('active')){
+  // 広い画面の履歴で月をまたいだら、カレンダーもその月へ（再描画の最後に openDetail が呼ばれる）
+  if(isWide() && shell.getScreen()==='history'){
     const [yy,mm]=ds.split('-').map(Number);
     if(calMonth.getFullYear()!==yy || calMonth.getMonth()!==mm-1){
       detailDay=ds; enikkiMode=false;
@@ -756,13 +862,7 @@ function shiftDetailDay(n){
   }
   openDetail(ds);
 }
-function closeSheets(){
-  document.getElementById('overlay').classList.remove('show');
-  document.getElementById('detailSheet').classList.remove('show');
-  document.getElementById('settingsSheet').classList.remove('show');
-  document.getElementById('importSheet').classList.remove('show');
-  document.getElementById('fubakoSheet').classList.remove('show');
-}
+function closeSheets(){ return kit.closeSheet(); }
 
 /* ============ 月の絵日記 ============
    1ヶ月の記録をAIに渡して絵日記の画像を作ってもらい（共有→画像生成）、
@@ -792,23 +892,30 @@ async function updateEnikkiEntry(){
   }
 }
 // 画像＋全画面ビューアの配線
-function wireEkImg(img,src){ img.src=src; img.onclick=()=>openImg(src); }
+function wireEkImg(img,src){
+  img.src=src; img.onclick=()=>openImg(src, img.alt);
+  img.tabIndex=0; img.setAttribute('role','button'); img.setAttribute('aria-label', img.alt+'を大きく見る');
+}
 // 絵日記（すごした月の本描き）の頁
 function renderEnikkiView(el,ym,e){
   el.innerHTML=`<img class="ek-img" alt="この月の絵日記">
-    <div class="ek-foot"><span>${jpMD(fmtKey(new Date(e.ts||Date.now())))}に取り込み</span><span class="sp"></span>
+    <div class="ek-foot"><span>${escapeHtml(jpMD(fmtKey(new Date(e.ts||Date.now()))))}に取り込み</span><span class="sp"></span>
     <button class="ek-act" data-a="rep" type="button">差し替える</button>
     <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
   wireEkImg(el.querySelector('.ek-img'), e.img);
   el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('enikki');
-  el.querySelector('[data-a="del"]').onclick=async()=>{ await deleteEnikki(ym); toast('絵日記を消しました'); refreshEnikkiUI(); };
+  el.querySelector('[data-a="del"]').onclick=async()=>{
+    const snap=await snapshotMonthImage('enikki', ym);
+    if(!snap) return;
+    await kit.undoable(()=>deleteEnikki(ym), ()=>restoreMonthImage('enikki', ym, snap), '絵日記を消しました', {after:refreshEnikkiUI});
+  };
 }
 function renderEnikkiEmpty(el,ym,m){
   el.innerHTML=`<div class="ek-empty">
     <div class="big">${ENIKKI_M[m-1]}月の絵日記は、まだ白紙です</div>
     <div class="note">この月の記録から絵日記の画像を作って、ここに貼れます。<br>① この月をAIへ → ② 画像を作って保存 → ③ 取り込む</div>
-    <button class="ex-btn" id="ekShare" type="button">この月をAIへ（共有）</button>
-    <button class="ex-btn" id="ekImport" type="button" style="background:var(--surface-2);color:var(--ink);border:1px solid var(--hairline-strong)">画像を取り込む</button>
+    <button class="btn btn--primary btn--block" id="ekShare" type="button">この月をAIへ（共有）</button>
+    <button class="btn btn--secondary btn--block" id="ekImport" type="button">画像を取り込む</button>
     <div class="ek-hint">画像が作れるAI（ChatGPT など）に共有し、できた絵日記画像を保存してから「画像を取り込む」で選んでください。取り込んだ画像は自動で軽く圧縮され、同期・バックアップにも含まれます。お願い文は設定の「AIへのお願い」で調整できます。</div>
   </div>`;
   el.querySelector('#ekShare').onclick=()=>shareEnikki(ym);
@@ -817,26 +924,34 @@ function renderEnikkiEmpty(el,ym,m){
 // 下絵（未来の月へのイメージ）の頁
 function renderShitaeView(el,ym,s){
   el.innerHTML=`<img class="ek-img" alt="この月の下絵">
-    <div class="ek-foot"><span>${jpMD(fmtKey(new Date(s.ts||Date.now())))}にえがいた${s.wish?'　願い：'+escapeHtml(s.wish):''}</span><span class="sp"></span>
+    <div class="ek-foot"><span>${escapeHtml(jpMD(fmtKey(new Date(s.ts||Date.now()))))}にえがいた${s.wish?'　願い：'+escapeHtml(s.wish):''}</span><span class="sp"></span>
     <button class="ek-act" data-a="rep" type="button">差し替える</button>
     <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
   wireEkImg(el.querySelector('.ek-img'), s.img);
   el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('shitae');
-  el.querySelector('[data-a="del"]').onclick=async()=>{ await deleteShitae(ym); toast('下絵を消しました'); refreshEnikkiUI(); };
+  el.querySelector('[data-a="del"]').onclick=async()=>{
+    const snap=await snapshotMonthImage('shitae', ym);
+    if(!snap) return;
+    await kit.undoable(()=>deleteShitae(ym), ()=>restoreMonthImage('shitae', ym, snap), '下絵を消しました', {after:refreshEnikkiUI});
+  };
 }
 function renderShitaeEmpty(el,ym,s,m){
   const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
-  const mats=letters.map(l=>`・${jpMD(l.to)}へ${l.kokoromi?'（こころみ）':''}：${escapeHtml(l.text)}`).join('<br>');
+  const mats=letters.map(l=>`・${escapeHtml(jpMD(l.to))}へ${l.kokoromi?'（こころみ）':''}：${escapeHtml(l.text)}`).join('<br>');
   el.innerHTML=`<div class="ek-empty">
     <div class="big">${ENIKKI_M[m-1]}月の下絵は、まだ白紙です</div>
     <div class="note">この月をどう過ごしたいか、絵にして貼っておけます。<br>月が過ぎたら、絵日記とならべて見比べられます。</div>
     ${mats?`<div class="ek-mat">いっしょにAIへ渡す、この月宛の文<br>${mats}</div>`:''}
-    <textarea class="ek-wish-input" id="ekWish" placeholder="ひとことでいい。この月をどう過ごしたい?"></textarea>
-    <button class="ex-btn" id="skShare" type="button">この願いをAIへ（共有）</button>
-    <button class="ex-btn" id="skImport" type="button" style="background:var(--surface-2);color:var(--ink);border:1px solid var(--hairline-strong)">画像を取り込む</button>
+    <textarea class="ek-wish-input" id="ekWish" placeholder="ひとことでいい。この月をどう過ごしたい?" aria-label="この月への願い"></textarea>
+    <button class="btn btn--primary btn--block" id="skShare" type="button">この願いをAIへ（共有）</button>
+    <button class="btn btn--secondary btn--block" id="skImport" type="button">画像を取り込む</button>
     <div class="ek-hint">画像が作れるAIに共有し、できた下絵の画像を保存してから「画像を取り込む」で選んでください。願いのひとことは画像といっしょに保存されます。</div>
   </div>`;
-  const w=el.querySelector('#ekWish'); w.value=(s&&s.wish)||'';
+  // 願いの書きかけは月ごとに控える（共有・取り込みで保存されたら消す）
+  const w=el.querySelector('#ekWish');
+  const wdv=kit.draft.get('wish:'+ym);
+  w.value=wdv!==null?wdv:((s&&s.wish)||'');
+  kit.draft.bind(w, 'wish:'+ym, {base:()=>(s&&s.wish)||''});
   el.querySelector('#skShare').onclick=()=>shareShitae(ym, w.value.trim());
   el.querySelector('#skImport').onclick=()=>pickEnikkiFile('shitae');
 }
@@ -879,7 +994,7 @@ async function renderEnikkiInto(dateId,subId,bodyId,ym){
     if(hasS&&hasE) defs.push(['duo','ならべて見る']);
     defs.push(['enikki', hasS&&hasE?'絵日記だけ':'絵日記']);
     defs.push(['shitae', hasS&&hasE?'下絵だけ':'下絵']);
-    html=`<div class="ek-tabs">`+defs.map(d=>`<button type="button" class="ek-tab${d[0]===tab?' on':''}" data-tab="${d[0]}">${d[1]}</button>`).join('')+`</div>`;
+    html=`<div class="ek-tabs" role="group" aria-label="見るもの">`+defs.map(d=>`<button type="button" class="ek-tab${d[0]===tab?' on':''}" aria-pressed="${d[0]===tab?'true':'false'}" data-tab="${d[0]}">${d[1]}</button>`).join('')+`</div>`;
   }
   body.innerHTML=html+'<div id="ekInner"></div>';
   body.querySelectorAll('.ek-tab').forEach(b=>b.onclick=()=>{ enikkiTab=b.dataset.tab; renderEnikkiInto(dateId,subId,bodyId,ym); });
@@ -895,14 +1010,14 @@ async function refreshEnikkiUI(){
 }
 async function openEnikki(){
   const ym=calYMKey();
-  if(matchMedia('(min-width:900px)').matches){
+  if(isWide()){
     enikkiMode=true;
     document.querySelectorAll('#calGrid .cell.sel').forEach(c=>c.classList.remove('sel'));
     await renderEnikkiInto('histDate','histSub','histBody', ym);
   } else {
     await renderEnikkiInto('detailDate','detailSub','detailBody', ym);
-    document.getElementById('overlay').classList.add('show');
-    document.getElementById('detailSheet').classList.add('show');
+    detailKind='enikki';
+    kit.openSheet('detailSheet');
   }
 }
 // 1ヶ月の記録＋お願い文をAIアプリへ（うつろいと同じ共有→保険でコピーも）
@@ -919,6 +1034,7 @@ async function shareShitae(ym,wish){
   const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
   if(!wish&&!letters.length){ toast('願いをひとこと書いてください'); return; }
   await keepShitaeWish(ym, wish);
+  kit.draft.clear('wish:'+ym);
   const text=shitaeRequest(settings, ym, wish, letters);
   await shareText(text);
 }
@@ -938,6 +1054,7 @@ async function importEnikkiFile(file){
     if(enikkiImportKind==='shitae'){
       const wEl=document.getElementById('ekWish');
       await saveEnikkiImage(ym, 'shitae', img, wEl&&wEl.value.trim());
+      kit.draft.clear('wish:'+ym);
       toast('下絵を貼りました');
     } else {
       await saveEnikkiImage(ym, 'enikki', img);
@@ -952,47 +1069,55 @@ async function loadSettings(){
   await loadSettingsData();
   renderAngleList();
   const remTog=document.getElementById('remToggle');
-  remTog.classList.toggle('on',settings.rem);
   remTog.setAttribute('aria-checked', settings.rem?'true':'false');
-  document.getElementById('remTime').value=settings.remTime;
-  document.getElementById('remTimeRow').style.opacity=settings.rem?'1':'.4';
-  document.getElementById('setPromptDraft').value=settings.promptDraft;
-  document.getElementById('setPromptWeek').value=settings.promptWeek;
-  document.getElementById('setPromptMonth').value=settings.promptMonth;
-  document.getElementById('setPromptCustom').value=settings.promptCustom;
-  document.getElementById('setPromptEnikki').value=settings.promptEnikki;
-  document.getElementById('setPromptShitae').value=settings.promptShitae;
+  // 入力中の欄は、描き直し（同期の受信など）で上書きしない
+  const put=(id,v)=>{ const el=document.getElementById(id); if(el&&document.activeElement!==el&&el.value!==v) el.value=v; };
+  put('remTime', settings.remTime);
+  document.getElementById('remTimeRow').hidden=!settings.rem;
+  put('setPromptDraft', settings.promptDraft);
+  put('setPromptWeek', settings.promptWeek);
+  put('setPromptMonth', settings.promptMonth);
+  put('setPromptCustom', settings.promptCustom);
+  put('setPromptEnikki', settings.promptEnikki);
+  put('setPromptShitae', settings.promptShitae);
 }
 
 // 設定：読み解きの角度（プロンプト集）の一覧を組み立てる。名前・本文は変更確定時に保存。
 function renderAngleList(){
   const wrap=document.getElementById('angleList');
   if(!wrap) return;
-  wrap.innerHTML='';
   const sub=document.getElementById('accAngleSub');
   if(sub) sub.textContent=(settings.anglePrompts||[]).length? (settings.anglePrompts.length+'件') : '';
+  // 名前・本文を書いている途中は、描き直し（同期の受信など）で上書きしない
+  if(wrap.contains(document.activeElement)&&kit.isTextField(document.activeElement)) return;
+  const openIds=new Set([...wrap.querySelectorAll('details[open]')].map(d=>d.dataset.id));
+  wrap.innerHTML='';
   (settings.anglePrompts||[]).forEach(a=>{
     const div=document.createElement('details');
     div.className='angle-acc angle-item';
+    div.dataset.id=a.id;
+    if(openIds.has(a.id)) div.open=true;
     div.innerHTML=`
       <summary><span class="a-title"></span></summary>
       <div class="a-body">
         <input class="pf-name" placeholder="角度の名前" aria-label="角度の名前">
-        <textarea class="pf-input" rows="4" placeholder="AIへのお願いを書く"></textarea>
-        <button class="angle-del" type="button">削除</button>
+        <textarea class="pf-input" rows="4" placeholder="AIへのお願いを書く" aria-label="AIへのお願い"></textarea>
+        <button class="angle-del" type="button">消す</button>
       </div>`;
     const nameEl=div.querySelector('.pf-name'), textEl=div.querySelector('.pf-input');
     const title=div.querySelector('.a-title');
     title.textContent=a.name;
     nameEl.value=a.name;
     textEl.value=a.text;
-    nameEl.addEventListener('change',async()=>{ a.name=nameEl.value.trim()||a.name; nameEl.value=a.name; title.textContent=a.name; await saveSettings(); toast('角度を保存しました'); });
-    textEl.addEventListener('change',async()=>{ a.text=textEl.value.trim(); await saveSettings(); toast('角度を保存しました'); });
+    // 保存のときは、いまの設定から id で引き直す（同期の受信で設定が入れ替わっていても、書いた内容を落とさない）
+    const cur=()=>(settings.anglePrompts||[]).find(x=>x.id===a.id);
+    nameEl.addEventListener('change',async()=>{ const c=cur(); if(!c) return; c.name=nameEl.value.trim()||c.name; nameEl.value=c.name; title.textContent=c.name; await saveSettings(); toast('角度を保存しました'); });
+    textEl.addEventListener('change',async()=>{ const c=cur(); if(!c) return; c.text=textEl.value.trim(); await saveSettings(); toast('角度を保存しました'); });
     div.querySelector('.angle-del').onclick=async()=>{
-      if(utsuroiAngle===a.id) utsuroiAngle='base';
-      await removeAngle(a.id);
-      renderAngleList();
-      toast('角度を削除しました');
+      const snap=snapshotAngle(a.id);
+      if(!snap) return;
+      await kit.undoable(async()=>{ if(utsuroiAngle===a.id) utsuroiAngle='base'; await removeAngle(a.id); },
+        ()=>restoreAngle(snap), '角度を消しました', {after:()=>renderAngleList()});
     };
     wrap.appendChild(div);
   });
@@ -1030,13 +1155,13 @@ async function saveBackup(){
     const a=document.createElement('a'); a.href=url; a.download=fname;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
+    try{ localStorage.setItem('fumi:lastBackupAt', String(Date.now())); }catch(e){}   // 「まっさらに」の確認で見せる（端末の中だけの控え）
     toast('バックアップを保存しました');
   }catch(e){
     try{ await navigator.clipboard.writeText(json); toast('保存できない環境のためコピーしました'); }
     catch(e2){ toast('バックアップに失敗しました'); }
   }
 }
-let pendingRestore=null;
 async function onRestoreFile(file){
   let raw;
   try{ raw=await file.text(); }
@@ -1046,7 +1171,6 @@ async function onRestoreFile(file){
   if(r.error==='notfumi'){ toast('文のバックアップではないようです'); return; }
   if(r.error==='newer'){ toast('新しいバージョンのバックアップです。アプリを更新してください'); return; }
   const obj=r.obj, legacy=r.legacy;
-  pendingRestore=obj;
   const keys=Object.keys(obj.data);
   const days=keys.filter(k=>k.startsWith('journal:day:')).length;
   const when=obj.exportedAt?('（'+jpDateShort(fmtKey(new Date(obj.exportedAt)))+' 書き出し）'):'';
@@ -1057,49 +1181,68 @@ async function onRestoreFile(file){
   } else {
     desc=`${days} 日分の記録${when}を取り込みます。`;
   }
-  document.getElementById('restoreDesc').textContent=desc;
-  document.getElementById('confirmOverlay').hidden=false;
+  // 危険な操作なので確認を挟む（結果を具体的に書いたボタン。Esc・背面・「やめる」で何もしない）
+  const mode=await kit.confirmDialog({
+    title:'バックアップから復元',
+    body:desc,
+    note:'「上書き」は今ある記録をすべて置き換えます。取り消せません。',
+    actions:[
+      {label:'マージして取り込む（おすすめ）', value:'merge', kind:'primary'},
+      {label:'全部を上書きする', value:'overwrite', kind:'secondary'}
+    ]
+  });
+  if(mode) await applyRestore(obj, mode);
 }
-function hideRestoreConfirm(){ document.getElementById('confirmOverlay').hidden=true; pendingRestore=null; }
-async function applyRestore(mode){
-  const obj=pendingRestore;
-  if(!obj){ hideRestoreConfirm(); return; }
+async function applyRestore(obj, mode){
   await restoreData(obj, mode);
-  hideRestoreConfirm();
-  closeSheets();
+  await closeSheets();
   // 画面を作り直す（伝言は旧形式の吸収も含めて読み直す）
   await loadLetters();
   await absorbToTomorrow();
   await loadSettings();
-  setMurmurDay(murmurDay);
+  await renderDay(true);
   await refreshMeta();
-  const active=document.querySelector('.screen.active');
-  if(active){
-    if(active.id==='screen-history') renderCalendar();
-    if(active.id==='screen-reflect'){ renderGathered(); loadReflection(); }
-    if(active.id==='screen-utsuroi') renderUtsuroi();
-  }
+  const s=shell.getScreen();
+  if(s==='history') renderCalendar();
+  if(s==='utsuroi') renderUtsuroi();
+  if(s==='fubako') renderFubako();
   toast(mode==='overwrite'?'上書きで復元しました':'マージして復元しました');
 }
-
-function openSettings(){
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('settingsSheet').classList.add('show');
+// 「まっさらに」：不可逆で稀な操作なので、消える量を見せて確認する
+async function confirmResetData(){
+  const n=await countDays();
+  let last='';
+  try{ const t=Number(localStorage.getItem('fumi:lastBackupAt')); if(t) last=jpDateShort(fmtKey(new Date(t))); }catch(e){}
+  const ok=await kit.confirmDialog({
+    title:'日々の記録を、すべて消しますか',
+    body:n+' 日分の呟きと振り返りが消えます。もとに戻せません。\n届いた文・文箱・読み解き・絵日記・設定は残ります。',
+    note:last?('この端末で最後にバックアップを保存したのは '+last+' です。'):'この端末では、まだバックアップを保存していません。',
+    actions:[
+      {label:'先にバックアップを保存する', kind:'secondary', run:()=>saveBackup()},
+      {label:n+' 日分をすべて消す', value:'reset', kind:'secondary'}
+    ]
+  });
+  if(ok!=='reset') return;
+  await resetDays();
+  await closeSheets();
+  await renderDay(true); await refreshMeta();
+  if(shell.getScreen()==='history') renderCalendar();
+  toast('まっさらにしました');
+}
+// 「プロンプトを既定に戻す」：書き換えた内容が消えるので確認し、戻したあとも取り消せるようにする
+async function confirmResetPrompts(){
+  const ok=await kit.confirmDialog({
+    title:'プロンプトを既定に戻しますか',
+    body:'AIへのお願い 6 つと、読み解きの角度の一覧が、はじめの内容に戻ります。書き換えた文や足した角度は消えます。',
+    actions:[{label:'既定に戻す', value:'reset', kind:'secondary'}]
+  });
+  if(ok!=='reset') return;
+  const snap=snapshotPrompts();
+  const after=async()=>{ await loadSettings(); if(shell.getScreen()==='utsuroi') renderUtsuroi(); };
+  await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); }, ()=>restorePrompts(snap), 'プロンプトを既定に戻しました', {after});
 }
 
-/* ============ toast ============ */
-let toastT;
-function toast(msg){
-  const t=document.getElementById('toast');
-  t.textContent=msg; t.classList.add('show');
-  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1900);
-}
-
-/* ============ handwriting import ============ */
-function openImportSheet(){
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('importSheet').classList.add('show');
-}
+/* ============ AI 共有シート ============ */
 let bridgeCb=null;
 function openBridge(opts){
   bridgeCb=opts.onResult||null;
@@ -1109,7 +1252,7 @@ function openBridge(opts){
   const ctx=opts.contextText||'';
   document.getElementById('importBody').innerHTML=`
     <div class="imp-label">AIへのお願い（編集できます）</div>
-    <textarea class="imp-textarea" id="bridgePrompt" style="font-family:var(--sans);font-size:14px;min-height:80px">${escapeHtml(opts.prompt||'')}</textarea>
+    <textarea class="imp-textarea imp-textarea--prompt" id="bridgePrompt" aria-label="AIへのお願い">${escapeHtml(opts.prompt||'')}</textarea>
     ${ctx?`<div class="imp-label">いっしょに送る内容</div><div class="bridge-context">${escapeHtml(ctx)}</div>`:''}
     <div class="share-row">
       <button class="r-action" id="bShare">${canShare?'AIアプリに共有':'まとめてコピー'}</button>
@@ -1117,8 +1260,8 @@ function openBridge(opts){
     </div>
     <div class="ai-note">共有先のAIアプリ（Claude / ChatGPT / Gemini など）で実行し、返ってきた文章をコピーして戻ってきてください。</div>
     <div class="imp-divider">結果を貼り付け</div>
-    <textarea class="imp-textarea" id="bPaste" placeholder="${opts.placeholder||'ここにAIの文章を貼り付け'}"></textarea>
-    <button class="imp-confirm" id="bConfirm" disabled>${opts.confirmLabel||'反映する'}</button>`;
+    <textarea class="imp-textarea" id="bPaste" placeholder="${escapeHtml(opts.placeholder||'ここにAIの文章を貼り付け')}" aria-label="AIの文章を貼り付け"></textarea>
+    <button class="imp-confirm" id="bConfirm" type="button" data-primary disabled>${escapeHtml(opts.confirmLabel||'反映する')}</button>`;
   const payload=()=>document.getElementById('bridgePrompt').value + (ctx?('\n\n'+ctx):'');
   document.getElementById('bShare').onclick=async()=>{
     const text=payload();
@@ -1130,9 +1273,13 @@ function openBridge(opts){
     try{ await navigator.clipboard.writeText(payload()); toast('まとめてコピーしました'); }catch(e){ toast('コピーできませんでした'); }
   };
   const paste=document.getElementById('bPaste'), conf=document.getElementById('bConfirm');
+  // 貼り付けた文は、反映するまで控えておく（シートを閉じても消えない）
+  const dkey=opts.draftKey||null;
+  if(dkey){ const dv=kit.draft.get(dkey); if(dv!==null) paste.value=dv; kit.draft.bind(paste, dkey); }
   const upd=()=>conf.disabled=!paste.value.trim(); paste.addEventListener('input',upd); upd();
-  conf.onclick=()=>{ const t=paste.value.trim(); if(!t) return; const cb=bridgeCb; bridgeCb=null; closeSheets(); if(cb) cb(t); };
-  openImportSheet();
+  conf.onclick=()=>{ const t=paste.value.trim(); if(!t) return; const cb=bridgeCb; bridgeCb=null; if(dkey) kit.draft.clear(dkey); closeSheets(); if(cb) cb(t); };
+  kit.openSheet('importSheet');
+  document.getElementById('importBody').scrollTop=0;
 }
 function insightHTML(text){
   return `<div class="u-review"><div class="u-insight md">${mdToHtml(text)}</div>
@@ -1151,6 +1298,7 @@ function toggleMurmurSearch(open){
   document.getElementById('msearchRow').style.display=open?'flex':'none';
   document.getElementById('msearchResults').style.display=open?'block':'none';
   document.getElementById('murmurBody').style.display=open?'none':'block';
+  document.getElementById('murmurSearchBtn').setAttribute('aria-pressed', open?'true':'false');
   if(open){ renderMurmurSearch(); document.getElementById('msearchInput').focus(); }
   else { document.getElementById('msearchInput').value=''; document.getElementById('msearchInput').blur(); }
 }
@@ -1163,16 +1311,13 @@ async function renderMurmurSearch(){
   if(!hits.length){ box.innerHTML='<div class="fb-empty">見つかりませんでした。</div>'; return; }
   box.innerHTML=`<div class="ms-count">${hits.length}件${hits.length>=LIMIT?'（新しい方から'+LIMIT+'件まで）':''}</div>`+
     hits.map(h=>`
-    <div class="ms-item" data-ds="${h.ds}" data-id="${h.m.id}" role="button" tabindex="0">
-      <div class="ms-meta">${jpDateShort(h.ds)}　${h.m.time||''}${h.m.kokoromi?'　<span class="ms-kk">こころみ</span>':''}</div>
+    <div class="ms-item" data-ds="${escapeHtml(h.ds)}" data-id="${escapeHtml(h.m.id)}" role="button" tabindex="0">
+      <div class="ms-meta">${escapeHtml(jpDateShort(h.ds))}　${escapeHtml(h.m.time||'')}${h.m.kokoromi?'　<span class="ms-kk">こころみ</span>':''}</div>
       <div class="ms-text">${msHighlight(h.m.text,q)}</div>
       ${h.echoHits.map(e=>`<div class="ms-echo">${e.result?'結果':'追伸'}：${msHighlight(e.text,q)}</div>`).join('')}
     </div>`).join('');
-  box.querySelectorAll('.ms-item').forEach(it=>{
-    const go=()=>jumpToMurmur(it.dataset.ds, it.dataset.id);
-    it.onclick=go;
-    it.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
-  });
+  // Enter / Space は kit が click に変える（role="button"）
+  box.querySelectorAll('.ms-item').forEach(it=>{ it.onclick=()=>jumpToMurmur(it.dataset.ds, it.dataset.id); });
 }
 // 祖先を巻き込まず、指定のスクロール容器の中だけで要素を中央に出す。
 // scrollIntoView はスクロール可能な祖先すべて（overflow:hidden の .app 枠まで）を
@@ -1183,21 +1328,17 @@ function scrollIntoContainer(container, el, smooth){
     + container.scrollTop - (container.clientHeight - el.clientHeight)/2;
   container.scrollTo({top:Math.max(0,top), behavior:smooth?'smooth':'auto'});
 }
-function jumpToMurmur(ds,id){
+async function jumpToMurmur(ds,id){
   toggleMurmurSearch(false);
-  setMurmurDay(ds);
-  // 描画が落ち着いてから該当の呟きへスクロールし、一瞬光らせる
-  setTimeout(()=>{
-    const el=document.querySelector(`#murmurFeed .murmur[data-id="${id}"]`);
-    scrollIntoContainer(document.getElementById('screen-murmur'), el, true);
-    if(el){
-      el.classList.add('found');
-      setTimeout(()=>el.classList.remove('found'),1800);
-    }
-    // 万一外枠がずれていたら戻す（過去に scrollIntoView でずれた状態の保険）
-    const app=document.querySelector('.app'); if(app) app.scrollTop=0;
-    document.documentElement.scrollTop=0;
-  },450);
+  await shell.setDay(ds);
+  await shell.settled();
+  // その日の描画が済んでから、該当の呟きへスクロールして一瞬光らせる
+  const el=document.querySelector('#murmurFeed .murmur[data-id="'+cssEsc(id)+'"]');
+  scrollIntoContainer(document.getElementById('screen-murmur'), el, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(el){
+    el.classList.add('found');
+    setTimeout(()=>el.classList.remove('found'),1800);
+  }
 }
 
 /* ============ 文箱（ふばこ） ============
@@ -1215,20 +1356,15 @@ async function renderFubako(){
     return;
   }
   list.innerHTML=arr.map(n=>`
-    <div class="fb-card" data-id="${n.id}" role="button" tabindex="0">
-      <div class="fb-top"><span class="fb-title">${escapeHtml(n.title||fubakoTitleOf(n.text))}</span><span class="fb-date">${jpMD(fmtKey(new Date(n.ts||Date.now())))}</span></div>
+    <div class="fb-card" data-id="${escapeHtml(n.id)}" role="button" tabindex="0">
+      <div class="fb-top"><span class="fb-title">${escapeHtml(n.title||fubakoTitleOf(n.text))}</span><span class="fb-date">${escapeHtml(jpMD(fmtKey(new Date(n.ts||Date.now()))))}</span></div>
       ${n.from?`<span class="fb-from">${escapeHtml(n.from)}</span>`:''}
       <div class="fb-body">${escapeHtml(mdStrip(n.text||''))}</div>
     </div>`).join('');
-  list.querySelectorAll('.fb-card').forEach(c=>{
-    c.onclick=()=>openFubakoNote(c.dataset.id);
-    c.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openFubakoNote(c.dataset.id); } });
-  });
+  // Enter / Space は kit が click に変える（role="button"）
+  list.querySelectorAll('.fb-card').forEach(c=>{ c.onclick=()=>openFubakoNote(c.dataset.id); });
 }
-function openFubakoSheet(){
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('fubakoSheet').classList.add('show');
-}
+function openFubakoSheet(opts){ kit.openSheet('fubakoSheet', opts); }
 // 便りをひらく（全文＋なおす・消す）
 async function openFubakoNote(id){
   const n=(await getFubako()).find(x=>x.id===id); if(!n) return;
@@ -1242,8 +1378,10 @@ async function openFubakoNote(id){
     </div>`;
   body.querySelector('#fbEdit').onclick=()=>openFubakoEditor(n);
   body.querySelector('#fbDel').onclick=async()=>{
-    await deleteFubakoNote(id);
-    toast('便りを消しました'); closeSheets(); renderFubako();
+    const snap=await snapshotFubakoNote(id);
+    if(!snap) return;
+    await closeSheets();
+    await kit.undoable(()=>deleteFubakoNote(id), ()=>restoreFubakoNote(snap), '便りを消しました', {after:()=>renderFubako()});
   };
   openFubakoSheet();
   body.scrollTop=0;
@@ -1255,22 +1393,28 @@ function openFubakoEditor(n){
   document.getElementById('fbMeta').textContent=(n&&n.from)||'';
   const body=document.getElementById('fbBody');
   body.innerHTML=`
-    <input class="fb-title-input" id="fbTitleIn" placeholder="題" style="${isNew?'display:none':''}">
-    <textarea class="fb-edit" id="fbText" placeholder="AIの解析をここに貼り付け"></textarea>
-    ${isNew?'<div class="pf-hint" style="margin:8px 2px 14px">1行目が題になります（あとで直せます）</div>':'<div style="height:12px"></div>'}
-    <button class="ex-btn" id="fbSave" type="button">仕舞う</button>`;
+    <input class="fb-title-input" id="fbTitleIn" placeholder="題" aria-label="題" ${isNew?'hidden':''}>
+    <textarea class="fb-edit" id="fbText" placeholder="AIの解析をここに貼り付け" aria-label="本文"></textarea>
+    ${isNew?'<div class="pf-hint fb-edit-hint">1行目が題になります（あとで直せます）</div>':''}
+    <button class="btn btn--primary btn--block fb-save" id="fbSave" type="button" data-primary>仕舞う</button>`;
   const ti=body.querySelector('#fbTitleIn'), tx=body.querySelector('#fbText');
   if(n){ ti.value=n.title||''; tx.value=n.text||''; }
+  // 書きかけは便りごとに控える（シートを閉じても消えない。仕舞ったら消す）
+  const dk='fubako:'+(n?n.id:'new');
+  const dv=kit.draft.get(dk); if(dv!==null) tx.value=dv;
+  const tv=kit.draft.get(dk+':title'); if(tv!==null) ti.value=tv;
+  kit.draft.bind(tx, dk, {base:()=>(n&&n.text)||''});
+  kit.draft.bind(ti, dk+':title', {base:()=>(n&&n.title)||''});
   body.querySelector('#fbSave').onclick=async()=>{
     const text=tx.value.trim();
     if(!text){ toast('本文が空です'); return; }
     const title=ti.value.trim()||fubakoTitleOf(text);
     const note=n?{...n, title, text}:newFubakoNote(title, text, '');
     await saveFubakoNote(note);
+    kit.draft.clear(dk); kit.draft.clear(dk+':title');
     toast('文箱に仕舞いました'); closeSheets(); renderFubako();
   };
-  openFubakoSheet();
-  if(isNew) setTimeout(()=>tx.focus(),350);
+  openFubakoSheet(isNew?{focus:tx}:undefined);
 }
 // うつろいから1タップで仕舞う（出典＝期間・角度の名前つき）
 async function keepInsightToFubako(text){
@@ -1280,11 +1424,7 @@ async function keepInsightToFubako(text){
   toast('文箱に仕舞いました');
 }
 /* ============ image viewer ============ */
-function openImg(src){
-  document.getElementById('imgFull').src=src;
-  document.getElementById('imgViewer').classList.add('show');
-}
-function closeImg(){ document.getElementById('imgViewer').classList.remove('show'); }
+function openImg(src, alt){ kit.openViewer(src, alt); }
 
 /* ============ utsuroi (insights) ============ */
 function customRange(){
@@ -1313,8 +1453,8 @@ function genButtonHTML(){
   const lbl=(utsuroiPeriod==='custom'?'この期間':periodLabel())+'をAIに読み解いてもらう';
   return `<button class="u-gen" id="uGen">
     <svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-    <span>${lbl}</span></button>
-    <div class="ai-note" style="margin-top:12px;text-align:center">記録をAIアプリに送り、返ってきた読み解きを貼り付けて保存します。</div>`;
+    <span>${escapeHtml(lbl)}</span></button>
+    <div class="ai-note ai-note--center">記録をAIアプリに送り、返ってきた読み解きを貼り付けて保存します。</div>`;
 }
 async function generateUtsuroi(){
   let arrNow, ctxPrev='', label=periodLabel();
@@ -1343,6 +1483,7 @@ async function generateUtsuroi(){
     contextText:`【${label}の記録】\n${dn}${ctxPrev}`,
     confirmLabel:'読み解きを保存',
     placeholder:'AIの読み解きを貼り付け',
+    draftKey:'bridge:insight:'+(cacheKey()||''),
     onResult:async(text)=>{
       const k=cacheKey();
       await saveInsight(k, text);
@@ -1359,12 +1500,12 @@ function renderAngleSelect(){
   row.style.display='flex';
   currentAngle();   // 削除済みの角度なら base に戻す
   sel.innerHTML='<option value="base">きほんの読み解き</option>'+
-    list.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
+    list.map(a=>`<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('');
   sel.value=utsuroiAngle;
 }
 async function renderUtsuroi(){
   const seg=document.getElementById('uSeg');
-  [...seg.children].forEach(b=>b.classList.toggle('sel',b.dataset.p===utsuroiPeriod));
+  [...seg.children].forEach(b=>{ const on=b.dataset.p===utsuroiPeriod; b.classList.toggle('sel',on); b.setAttribute('aria-pressed',on?'true':'false'); });
   document.getElementById('uRange').style.display = utsuroiPeriod==='custom' ? 'flex' : 'none';
   renderAngleSelect();
   const area=document.getElementById('uReviewArea');
@@ -1391,200 +1532,173 @@ async function renderUtsuroi(){
   else { area.innerHTML=genButtonHTML(); document.getElementById('uGen').onclick=generateUtsuroi; }
 }
 
-/* ============ navigation ============ */
-const titles={murmur:'呟き',reflect:'振り返り',history:'履歴',utsuroi:'うつろい',fubako:'文箱'};
-function switchScreen(name){
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  document.getElementById('screen-'+name).classList.add('active');
-  document.querySelectorAll('.nav button').forEach(b=>{
-    const on=b.dataset.screen===name;
-    b.classList.toggle('active',on);
-    if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
-  });
-  document.getElementById('screenTitle').textContent=titles[name];
-  if(name==='reflect'){ renderGathered(); loadReflection(); }
-  if(name==='history'){ renderCalendar(); }
-  if(name==='utsuroi'){ renderUtsuroi(); }
-  if(name==='fubako'){ renderFubako(); }
-  document.querySelector('.screen.active').scrollTop=0;
-}
-// PC（900px以上）：← → で日をめくる（履歴では詳細の日を移動）、N で呟き入力へ。
-// 入力中・シートや確認を開いている間は何もしない
-document.addEventListener('keydown',(e)=>{
-  if(!matchMedia('(min-width:900px)').matches) return;
-  const onMurmur=document.getElementById('screen-murmur').classList.contains('active');
-  const onReflect=document.getElementById('screen-reflect').classList.contains('active');
-  const onHistory=document.getElementById('screen-history').classList.contains('active');
-  if(!onMurmur&&!onReflect&&!onHistory) return;
-  if(isTextField(document.activeElement)) return;
-  if(msearchOpen) return;   // 呟きの検索中は日めくりしない
-  if(document.querySelector('.sheet.show')) return;
-  if(document.getElementById('imgViewer').classList.contains('show')) return;
-  const co=document.getElementById('confirmOverlay'); if(co&&!co.hidden) return;
-  if(e.key==='ArrowLeft'){ e.preventDefault(); onHistory?shiftDetailDay(-1):shiftMurmurDay(-1); }
-  else if(e.key==='ArrowRight'){ e.preventDefault(); onHistory?shiftDetailDay(1):shiftMurmurDay(1); }
-  else if(e.key==='n'||e.key==='N'){ e.preventDefault(); if(!onMurmur) switchScreen('murmur'); document.getElementById('murmurInput').focus(); }
+/* ============ シェルからの知らせ（js/ui/shell.js） ============ */
+// 画面が切り替わった：その画面の中身を描く
+kit.bus.on('screen:changed', async({screen})=>{
+  if(screen==='reflect'){ await renderGathered(); await loadReflection({enter:true}); }
+  if(screen==='history'){ await renderCalendar(); }
+  if(screen==='utsuroi'){ await renderUtsuroi(); }
+  if(screen==='fubako'){ await renderFubako(); }
 });
+// 選択日が変わった（passive＝日は同じで、描き直しだけ）
+kit.bus.on('day:changed', ({passive})=>renderDay(!!passive));
+// 「きょう」が変わった（日付をまたいだ）。このあと 'day:changed' が届く。
+kit.bus.on('today:changed', async({today:now, prev, follow})=>{
+  // 書きかけの呟きは「きょう」に付いていく（保存は押した瞬間の日付）
+  if(follow) kit.draft.move('murmur:'+prev, 'murmur:'+now);
+  // 「あした」あての書きかけの伝言は、新しい「あした」へ（あて先が過ぎた日にならないように）
+  if(kit.draft.get('dengon:'+now)!==null&&kit.draft.get('dengon:'+tomorrowKey())===null){
+    kit.draft.move('dengon:'+now, 'dengon:'+tomorrowKey());
+    kit.draft.move('dengonkk:'+now, 'dengonkk:'+tomorrowKey());
+  }
+  if(dengonDest!=='tomorrow'&&dengonDest<=todayKey) dengonDest='tomorrow';
+  setDateLimits();
+  await refreshMeta();
+  if(shell.getScreen()==='history') await renderCalendar();
+});
+// ヘッダーの虫めがね・「/」キー：呟きの横断検索（ほかの画面からは呟き画面へ移ってひらく）
+kit.bus.on('search:open', async()=>{
+  if(shell.getScreen()!=='murmur'){ await shell.switchScreen('murmur'); toggleMurmurSearch(true); }
+  else toggleMurmurSearch(!msearchOpen);
+});
+// N キー：呟きの入力欄へ
+kit.bus.on('compose:focus', ()=>{ if(msearchOpen) toggleMurmurSearch(false); $id('murmurInput').focus(); });
+// Esc：検索を閉じる → 行内の選択を解く
+kit.bus.on('key:escape', ()=>{
+  if(msearchOpen){ toggleMurmurSearch(false); return; }
+  clearFeedSelection();
+});
+// ← →（履歴）：広い画面では右の欄の日を前後へ
+kit.bus.on('key:arrow', ({dir})=>{ if(shell.getScreen()==='history'&&isWide()) shiftDetailDay(dir); });
+// 日付に上限・下限のある入力欄を、いまの「きょう」に合わせる
+function setDateLimits(){
+  const dMin=new Date(today); dMin.setDate(dMin.getDate()+1);
+  $id('destDate').min=fmtKey(dMin);
+  ['uFrom','uTo','exFrom','exTo'].forEach(id=>{ $id(id).max=todayKey; });
+}
+// 書きかけがあるか（日付をまたいだとき、「きょう」へ自動で追従してよいかの判断に使う）
+function isEditing(){
+  if(document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing')) return true;
+  if(henjiOpenTo) return true;
+  const a=document.activeElement;
+  if(a&&(a.id==='reflectInput'||a.id==='dengonInput')&&a.value.trim()) return true;
+  if(kit.draft.get('reflect:'+murmurDay)!==null) return true;
+  if(kit.draft.keys().some(k=>k.startsWith('dengon:'))) return true;
+  return false;
+}
 
 /* ============ mount（画面の取り付け） ============
-   main.js が Store.init → サンプル掃除 → 伝言の読込 → 旧形式の吸収 を済ませてから呼ぶ。 */
+   main.js が Store.init → サンプル掃除 → 伝言の読込 → 旧形式の吸収 を済ませてから呼ぶ。
+   配線は 1 つずつ守って行う（どれかが失敗しても、残りと同期は生きる）。 */
 export async function mount(){
-  // 年は狭い画面ではCSSで省略する（8月14日 (金) だけで収まるように）
-  document.getElementById('todayDate').innerHTML=
-    '<span class="dy">'+today.getFullYear()+'年</span>'+(today.getMonth()+1)+'月'+today.getDate()+'日 ('+WD[today.getDay()]+')';
+  shell.setGuards({
+    // 日めくり（スワイプ・← →）は、検索中と行内の入力中は受け付けない
+    canFlipDay:()=>!msearchOpen && !document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing'),
+    isEditing
+  });
   await loadSettings();
-  await renderFeed();
   await refreshMeta();
 
-  // compose input
-  const inp=document.getElementById('murmurInput');
-  inp.addEventListener('input',()=>{ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,160)+'px'; updatePostBtn(); });
-  document.getElementById('postBtn').onclick=postMurmur;
+  // compose input（書きかけは日ごとに控える）
+  const inp=$id('murmurInput');
+  growCompose=kit.autoGrow(inp, {max:160});
+  kit.draft.bind(inp, composeDraftKey);
+  inp.addEventListener('input', updatePostBtn);
+  $id('postBtn').onclick=postMurmur;
 
-  // day bar (past-day murmurs)
-  // 日付ピッカーを開く／閉じるときの pointer-events 制御を共通化する。
-  // 開いた後に auto のままだと、透明の input が日付バー全体を覆って
-  // 前後ボタンのタップを奪ってしまうため、閉じたら必ず none に戻す。
-  function wirePicker(labelId, pickerId){
-    const pk=document.getElementById(pickerId);
-    pk.max=todayKey;
-    const arm=()=>{ pk.style.pointerEvents='none'; };
-    document.getElementById(labelId).onclick=()=>{ pk.style.pointerEvents='auto'; pk.showPicker?pk.showPicker():pk.click(); };
-    pk.onchange=e=>{ arm(); if(e.target.value) setMurmurDay(e.target.value); };
-    pk.oncancel=arm;   // ピッカーを選ばず閉じたとき
-    pk.onblur=arm;     // フォーカスが外れたとき
-  }
-  document.getElementById('dayPrev').onclick=()=>shiftMurmurDay(-1);
-  document.getElementById('dayNext').onclick=()=>shiftMurmurDay(1);
-  wirePicker('dayLabel','dayPicker');
-
-  // 振り返り画面の日付バー（呟きと同じ選択日を操作する）
-  document.getElementById('dayPrevR').onclick=()=>shiftMurmurDay(-1);
-  document.getElementById('dayNextR').onclick=()=>shiftMurmurDay(1);
-  wirePicker('dayLabelR','dayPickerR');
-
-  setMurmurDay(todayKey);
-
-  // reflect
-  document.getElementById('reflectInput').addEventListener('input',updateSaveBtn);
-  document.getElementById('saveReflect').onclick=saveReflection;
-  document.getElementById('aiDraftBtn').onclick=draftReflection;
+  // reflect（書きかけは日ごとに控える）
+  const rIn=$id('reflectInput');
+  growReflect=kit.autoGrow(rIn);
+  kit.draft.bind(rIn, ()=>'reflect:'+murmurDay, {base:()=>reflectSaved});
+  rIn.addEventListener('input',updateSaveBtn);
+  $id('saveReflect').onclick=saveReflection;
+  $id('aiDraftBtn').onclick=draftReflection;
 
   // 伝言（未来のわたしへ／過去のわたしから）
-  const dgIn=document.getElementById('dengonInput');
-  dgIn.addEventListener('input',()=>{ dgIn.style.height='auto'; dgIn.style.height=dgIn.scrollHeight+'px'; updateSaveBtn(); });
+  const dgIn=$id('dengonInput');
+  growDengon=kit.autoGrow(dgIn);
+  dgIn.addEventListener('input',()=>{ saveDengonDraft(); updateSaveBtn(); });
   // あて先の選択（あした／日付をえらぶ）
-  document.getElementById('destTomorrow').onclick=()=>setDengonDest('tomorrow');
-  const destDate=document.getElementById('destDate');
-  const dMin=new Date(today); dMin.setDate(dMin.getDate()+1);
-  destDate.min=fmtKey(dMin);
-  document.getElementById('destPick').onclick=()=>{ destDate.showPicker?destDate.showPicker():destDate.click(); };
+  $id('destTomorrow').onclick=()=>setDengonDest('tomorrow');
+  const destDate=$id('destDate');
+  $id('destPick').onclick=()=>{ try{ destDate.showPicker?destDate.showPicker():destDate.click(); }catch(e){ destDate.click(); } };
   destDate.onchange=()=>{ if(destDate.value && destDate.value>todayKey) setDengonDest(destDate.value); };
   // こころみの印
-  document.getElementById('destKokoromi').onclick=()=>setDengonKokoromi(!dengonKokoromi);
+  $id('destKokoromi').onclick=()=>{ setDengonKokoromi(!dengonKokoromi); saveDengonDraft(); };
   // こころみのリレー（つづきを結ぶ）
   document.querySelectorAll('#relayRow .relay-chip').forEach(b=>{
     b.onclick=()=>relayKokoromi(parseInt(b.dataset.d,10));
   });
-  document.getElementById('dgClosed').onclick=openDengon;
-  document.getElementById('dgClosed').addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); openDengon(); } });
+  $id('dgClosed').onclick=openDengon;   // Enter / Space は kit が click に変える（role="button"）
   // たたむ→再描画（次の未読の文があれば、続けて水引で届く）
-  document.getElementById('dgFold').onclick=()=>renderDengon();
+  $id('dgFold').onclick=()=>{ if(henjiOpenTo) closeHenjiBox(); renderDengon(); };
   // 返事（往復書簡）
-  document.getElementById('henjiBtn').onclick=openHenjiBox;
-  document.getElementById('henjiEditBtn').onclick=openHenjiBox;
-  document.getElementById('henjiCancel').onclick=()=>refreshHenji(currentDengonLetter());
-  document.getElementById('henjiSave').onclick=saveHenji;
-  const hjIn=document.getElementById('henjiInput');
-  hjIn.addEventListener('input',()=>{ hjIn.style.height='auto'; hjIn.style.height=hjIn.scrollHeight+'px'; });
-  document.getElementById('dgMini').onclick=()=>{ const w=document.getElementById('dengonLetter'); w.classList.remove('folded'); w.classList.add('open'); };
-
-  // nav
-  document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>switchScreen(b.dataset.screen));
+  $id('henjiBtn').onclick=openHenjiBox;
+  $id('henjiEditBtn').onclick=openHenjiBox;
+  $id('henjiCancel').onclick=closeHenjiBox;
+  $id('henjiSave').onclick=saveHenji;
+  const hjIn=$id('henjiInput');
+  growHenji=kit.autoGrow(hjIn);
+  kit.draft.bind(hjIn, ()=>henjiOpenTo?'henji:'+henjiOpenTo:null, {base:()=>{ const l=currentDengonLetter(); return (l&&l.reply&&l.reply.text)||''; }});
+  $id('dgMini').onclick=()=>{ const w=$id('dengonLetter'); w.classList.remove('folded'); w.classList.add('open'); };
 
   // calendar nav
-  document.getElementById('prevMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()-1); renderCalendar(); };
-  document.getElementById('nextMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()+1); renderCalendar(); };
+  $id('prevMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()-1); renderCalendar(); };
+  $id('nextMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()+1); renderCalendar(); };
+  // 幅が 2 分割の境をまたいだら、詳細の出し先（シート／右の欄）を合わせ直す
+  matchMedia(WIDE).addEventListener('change', ()=>{
+    if(shell.getScreen()!=='history') return;
+    if(isWide()&&kit.sheetOpen('detailSheet')) closeSheets();
+    renderCalendar();
+  });
 
   // 月の絵日記：入口と画像の取り込み
-  document.getElementById('enikkiEntry').onclick=openEnikki;
-  const ekFile=document.getElementById('enikkiFile');
+  $id('enikkiEntry').onclick=openEnikki;
+  const ekFile=$id('enikkiFile');
   ekFile.onchange=async()=>{ const f=ekFile.files[0]; ekFile.value=''; if(f) await importEnikkiFile(f); };
 
   // 文箱：＋で仕舞う・ことば検索
-  document.getElementById('fbAdd').onclick=()=>openFubakoEditor(null);
-  document.getElementById('fbSearch').addEventListener('input',e=>{ fubakoQuery=e.target.value; renderFubako(); });
+  $id('fbAdd').onclick=()=>openFubakoEditor(null);
+  $id('fbSearch').addEventListener('input',e=>{ fubakoQuery=e.target.value; renderFubako(); });
 
-  // 呟きの横断検索
-  document.getElementById('murmurSearchBtn').onclick=()=>toggleMurmurSearch(!msearchOpen);
-  document.getElementById('msearchClose').onclick=()=>toggleMurmurSearch(false);
-  const msi=document.getElementById('msearchInput');
+  // 呟きの横断検索（ひらくのはヘッダーの虫めがね＝シェルの 'search:open'）
+  $id('msearchClose').onclick=()=>toggleMurmurSearch(false);
+  const msi=$id('msearchInput');
   msi.addEventListener('input',renderMurmurSearch);
-  msi.addEventListener('keydown',e=>{ if(e.key==='Escape') toggleMurmurSearch(false); });
+  msi.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.isComposing){ e.stopPropagation(); toggleMurmurSearch(false); $id('murmurSearchBtn').focus(); } });
 
-  // 左右スワイプで前後の日へ（縦スクロールは邪魔しない）。fn に +1/-1 を渡す。
-  // skip が true を返すタッチは無視する（テキスト入力中など）。
-  function wireSwipeNav(el, fn, skip){
-    let sx=0, sy=0, tracking=false;
-    el.addEventListener('touchstart',e=>{
-      if(e.touches.length!==1 || (skip&&skip(e))){ tracking=false; return; }
-      sx=e.touches[0].clientX; sy=e.touches[0].clientY; tracking=true;
-    },{passive:true});
-    el.addEventListener('touchend',e=>{
-      if(!tracking) return; tracking=false;
-      if(skip&&skip(e)) return;
-      const t=e.changedTouches[0];
-      const dx=t.clientX-sx, dy=t.clientY-sy;
-      if(Math.abs(dx)<45 || Math.abs(dx)<Math.abs(dy)*1.4) return;  // 横方向が明確なときだけ
-      fn(dx<0?1:-1);   // 左へスワイプ=次の日、右へスワイプ=前の日
-    },{passive:true});
-  }
-  // 詳細シート
-  wireSwipeNav(document.getElementById('detailSheet'), shiftDetailDay);
-  // 呟き・振り返り画面（同じ選択日を共有）。入力欄の上や、呟きの編集・追伸の
-  // 入力中は反応させない（書きかけを守る）。
-  const daySwipeSkip=e=>
-    msearchOpen ||   // 検索中は日めくりしない（結果一覧のスクロール操作を守る）
-    !!(e.target.closest && e.target.closest('textarea,input')) ||
-    !!document.querySelector('.murmur.editing,.murmur.tsn-editing');
-  wireSwipeNav(document.getElementById('screen-murmur'), shiftMurmurDay, daySwipeSkip);
-  wireSwipeNav(document.getElementById('screen-reflect'), shiftMurmurDay, daySwipeSkip);
+  // 詳細シート：左右スワイプ・← → で前後の日へ（絵日記の表示中は動かさない）
+  const detail=$id('detailSheet');
+  kit.swipe(detail, {canStart:()=>detailKind==='day', onSwipe:shiftDetailDay});
+  detail.addEventListener('keydown',e=>{
+    if(detailKind!=='day'||e.isComposing||kit.isTextField(e.target)) return;
+    if(e.key==='ArrowLeft'){ e.preventDefault(); shiftDetailDay(-1); }
+    else if(e.key==='ArrowRight'){ e.preventDefault(); shiftDetailDay(1); }
+  });
   // 履歴のカレンダー：左右スワイプで前後の月へ
-  wireSwipeNav(document.querySelector('.hist-cal'), (n)=>{ calMonth.setMonth(calMonth.getMonth()+n); renderCalendar(); });
+  kit.swipe(document.querySelector('.hist-cal'), {onSwipe:n=>{ calMonth.setMonth(calMonth.getMonth()+n); renderCalendar(); }});
 
   // utsuroi period toggle
-  [...document.getElementById('uSeg').children].forEach(b=>b.onclick=()=>{ utsuroiPeriod=b.dataset.p; renderUtsuroi(); });
+  [...$id('uSeg').children].forEach(b=>{ b.type='button'; b.onclick=()=>{ utsuroiPeriod=b.dataset.p; renderUtsuroi(); }; });
   const uAgo=new Date(today); uAgo.setDate(uAgo.getDate()-6);
-  document.getElementById('uFrom').value=fmtKey(uAgo);
-  document.getElementById('uTo').value=todayKey;
-  document.getElementById('uFrom').max=todayKey;
-  document.getElementById('uTo').max=todayKey;
-  document.getElementById('uFrom').onchange=renderUtsuroi;
-  document.getElementById('uTo').onchange=renderUtsuroi;
-
-  // sheets
-  document.getElementById('overlay').onclick=closeSheets;
-  document.getElementById('openSettings').onclick=openSettings;
-
-  // image viewer
-  document.getElementById('imgViewer').onclick=closeImg;
+  $id('uFrom').value=fmtKey(uAgo);
+  $id('uTo').value=todayKey;
+  $id('uFrom').onchange=renderUtsuroi;
+  $id('uTo').onchange=renderUtsuroi;
 
   // settings interactions
-  const remTog=document.getElementById('remToggle');
-  const toggleRem=async()=>{
+  const remTog=$id('remToggle');
+  remTog.onclick=async()=>{
     settings.rem=!settings.rem;
-    remTog.classList.toggle('on',settings.rem);
     remTog.setAttribute('aria-checked', settings.rem?'true':'false');
-    document.getElementById('remTimeRow').style.opacity=settings.rem?'1':'.4';
+    $id('remTimeRow').hidden=!settings.rem;
     await saveSettings();
   };
-  remTog.onclick=toggleRem;
-  remTog.addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); toggleRem(); } });
-  document.getElementById('remTime').onchange=async(e)=>{ settings.remTime=e.target.value; await saveSettings(); toast('リマインドを '+settings.remTime+' に設定'); };
+  $id('remTime').onchange=async(e)=>{ settings.remTime=e.target.value; await saveSettings(); toast('リマインドを '+settings.remTime+' に設定'); };
 
   // プロンプト編集（変更確定時に保存）
   const bindPrompt=(id,key)=>{
-    const el=document.getElementById(id);
+    const el=$id(id);
     el.addEventListener('change', async()=>{ el.value=setPrompt(key, el.value); await saveSettings(); toast('プロンプトを保存しました'); });
   };
   bindPrompt('setPromptDraft','promptDraft');
@@ -1593,180 +1707,65 @@ export async function mount(){
   bindPrompt('setPromptCustom','promptCustom');
   bindPrompt('setPromptEnikki','promptEnikki');
   bindPrompt('setPromptShitae','promptShitae');
-  document.getElementById('resetPrompts').onclick=async()=>{
-    resetPromptsToDefault();
-    document.getElementById('setPromptDraft').value=settings.promptDraft;
-    document.getElementById('setPromptWeek').value=settings.promptWeek;
-    document.getElementById('setPromptMonth').value=settings.promptMonth;
-    document.getElementById('setPromptCustom').value=settings.promptCustom;
-    document.getElementById('setPromptEnikki').value=settings.promptEnikki;
-    document.getElementById('setPromptShitae').value=settings.promptShitae;
-    renderAngleList();
-    await saveSettings(); toast('プロンプトを既定に戻しました');
-  };
+  $id('resetPrompts').onclick=confirmResetPrompts;
 
   // 読み解きの角度（プロンプト集）：追加
-  document.getElementById('addAngle').onclick=async()=>{
-    await addAngle();
+  $id('addAngle').onclick=async()=>{
+    const a=await addAngle();
+    const active=document.activeElement; if(active&&active.blur) active.blur();
     renderAngleList();
-    const items=document.querySelectorAll('#angleList .angle-item');
-    const last=items[items.length-1];
+    const last=[...document.querySelectorAll('#angleList .angle-item')].find(d=>d.dataset.id===a.id);
     if(last){ last.open=true; scrollIntoContainer(last.closest('.sheet-body'), last); last.querySelector('.pf-name').focus(); }
   };
   // うつろいの角度セレクト
-  document.getElementById('uAngle').onchange=e=>{ utsuroiAngle=e.target.value; renderUtsuroi(); };
+  $id('uAngle').onchange=e=>{ utsuroiAngle=e.target.value; renderUtsuroi(); };
 
-  document.getElementById('resetData').onclick=async()=>{
-    await resetDays();
-    await renderFeed(); await refreshMeta(); closeSheets();
-    if(document.getElementById('screen-history').classList.contains('active')) renderCalendar();
-    toast('まっさらにしました');
-  };
+  $id('resetData').onclick=confirmResetData;
 
   // export
   const ago=new Date(today); ago.setDate(ago.getDate()-29);
-  document.getElementById('exFrom').value=fmtKey(ago);
-  document.getElementById('exTo').value=todayKey;
-  document.getElementById('exFrom').max=todayKey;
-  document.getElementById('exTo').max=todayKey;
-  document.getElementById('exportBtn').onclick=exportRange;
+  $id('exFrom').value=fmtKey(ago);
+  $id('exTo').value=todayKey;
+  $id('exportBtn').onclick=exportRange;
+  setDateLimits();
 
   // backup / restore（JSON・丸ごと）
-  document.getElementById('backupBtn').onclick=saveBackup;
-  const restoreFile=document.getElementById('restoreFile');
-  document.getElementById('restoreBtn').onclick=()=>restoreFile.click();
+  $id('backupBtn').onclick=saveBackup;
+  const restoreFile=$id('restoreFile');
+  $id('restoreBtn').onclick=()=>restoreFile.click();
   restoreFile.onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) onRestoreFile(f); };
-  document.getElementById('restoreMerge').onclick=()=>applyRestore('merge');
-  document.getElementById('restoreOverwrite').onclick=()=>applyRestore('overwrite');
-  document.getElementById('restoreCancel').onclick=hideRestoreConfirm;
-  document.getElementById('confirmBackdrop').onclick=hideRestoreConfirm;
 
-  // PWA: インストール導線（初回のみ・控えめ）
-  setupInstallHint();
-}
-
-/* ============ PWA: install hint（ホーム画面に追加） ============ */
-function isStandalone(){
-  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
-}
-function setupInstallHint(){
-  const hint=document.getElementById('installHint');
-  const addBtn=document.getElementById('installAdd');
-  const closeBtn=document.getElementById('installClose');
-  const textEl=document.getElementById('installHintText');
-  const SEEN='shiori:installHintSeen';   // 再表示しないための UI フラグ（記録データではない）
-  let deferredPrompt=null, shown=false;
-
-  const dismiss=()=>{ hint.hidden=true; try{ localStorage.setItem(SEEN,'1'); }catch(e){} };
-  const seen=()=>{ try{ return !!localStorage.getItem(SEEN); }catch(e){ return false; } };
-  closeBtn.onclick=dismiss;
-
-  if(isStandalone() || seen()) return;   // インストール済み or 既に案内済みなら出さない
-
-  // 落ち着いたタイミングで一度だけ、そっと出す
-  const showSoon=()=>{ if(shown) return; shown=true; setTimeout(()=>{ if(!isStandalone() && !seen()) hint.hidden=false; }, 4000); };
-
-  // Android / Chrome 系：beforeinstallprompt を捕まえてボタンで実行
-  window.addEventListener('beforeinstallprompt',(e)=>{
-    e.preventDefault(); deferredPrompt=e;
-    addBtn.style.display='';
-    textEl.textContent='ホーム画面に追加すると、文をアプリのように開けます。';
-    showSoon();
-  });
-  addBtn.onclick=async()=>{
-    if(!deferredPrompt){ dismiss(); return; }
-    deferredPrompt.prompt();
-    try{ await deferredPrompt.userChoice; }catch(e){}
-    deferredPrompt=null; dismiss();
-  };
-
-  // iOS Safari：beforeinstallprompt が無いので、共有シート経由の手順をそっと案内
-  const ua=navigator.userAgent||'';
-  const isIOS=/iphone|ipad|ipod/i.test(ua) || (/(macintosh)/i.test(ua) && 'ontouchend' in document);
-  const isSafari=isIOS && !/crios|fxios|edgios/i.test(ua);
-  if(isIOS && isSafari){
-    addBtn.style.display='none';
-    textEl.innerHTML='ホーム画面に追加すると、文をアプリのように開けます。<br>共有 <span aria-hidden="true">⬆︎</span> から「ホーム画面に追加」を選んでください。';
-    showSoon();
-  }
-}
-
-/* ============ 可視ビューポート高さを反映（インストール時の下タブ見切れ対策） ============
-   standalone PWA では 100vh/100dvh が実際の可視高さと一致しない端末があり、
-   下タブ（position:absolute; bottom:0）が画面外へ押し出されることがある。
-   実測の window.innerHeight を --app-h に入れて確実に収める。 */
-function setAppHeight(){
-  const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-  if(h) document.documentElement.style.setProperty('--app-h', Math.round(h) + 'px');
-}
-setAppHeight();
-window.addEventListener('resize', setAppHeight);
-window.addEventListener('orientationchange', ()=>setTimeout(setAppHeight, 200));
-if(window.visualViewport) window.visualViewport.addEventListener('resize', setAppHeight);
-
-/* ============ 入力中は下タブを畳む（入力欄がキーボードに隠れる対策） ============
-   下タブ（.nav）は position:absolute で本文の上に重なる。画面下部の入力欄に
-   フォーカスするとキーボードの上に下タブが残り、入力欄を覆ってしまう。
-   文字入力欄にフォーカスしている間だけ .kb-open を付けて下タブを隠す。
-   日付ピッカーやボタンはキーボードを出さないので対象外。 */
-function isTextField(el){
-  if(!el) return false;
-  if(el.tagName === 'TEXTAREA') return true;
-  if(el.tagName === 'INPUT'){
-    const skip = ['button','checkbox','radio','file','submit','reset','date','time','color','range'];
-    return !skip.includes((el.type||'text').toLowerCase());
-  }
-  return false;
-}
-document.addEventListener('focusin', (e)=>{
-  if(isTextField(e.target)) document.querySelector('.app').classList.add('kb-open');
-});
-document.addEventListener('focusout', (e)=>{
-  if(isTextField(e.target)) document.querySelector('.app').classList.remove('kb-open');
-});
-
-/* ============ PWA: service worker 登録 ============ */
-if('serviceWorker' in navigator){
-  // モジュールは読み込みが遅れて実行されるので、load を過ぎていたらその場で登録する。
-  const registerSW=()=>{
-    navigator.serviceWorker.register('service-worker.js', {updateViaCache:'none'})
-      .then(reg=>console.log('[shiori] SW registered:', reg.scope))
-      .catch(err=>console.warn('[shiori] SW register failed:', err));
-  };
-  if(document.readyState==='complete') registerSW(); else window.addEventListener('load', registerSW);
-  // 新しいSWが有効になったら一度だけ再読み込みして、その場で新版に切り替える。
-  // （初回インストール時は再読み込みしない）
-  let hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!hadController){ hadController=true; return; }
-    location.reload();
-  });
+  // 最初の描画（選択日＝きょう）
+  await renderDay(false);
 }
 
 /* ============ 同期（Firebase・任意）の表示 ============
    同期そのものは core/sync.js。ここは状態の表示（雲アイコン・設定の同期欄）と、
    他の端末の変更を受けたときの描き直しだけを持つ。 */
-// 他端末の変更を受けて画面を作り直す
+// 他端末の変更を受けて画面を作り直す（入力中の欄は上書きしない）
 async function syncRefreshUI(){
   await loadLetters();
   await loadSettings();
   await refreshMeta();
-  setMurmurDay(murmurDay);
-  const act=document.querySelector('.screen.active');
-  if(act&&act.id==='screen-history') renderCalendar();
-  if(act&&act.id==='screen-utsuroi') renderUtsuroi();
-  if(act&&act.id==='screen-fubako') renderFubako();
+  await renderDay(true);
+  const s=shell.getScreen();
+  if(s==='history') renderCalendar();
+  if(s==='utsuroi') renderUtsuroi();
+  if(s==='fubako') renderFubako();
 }
 // ヘッダーの雲アイコン：
-// 'on'=同期完了（栞紅＋チェック）/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
+// 'on'=同期完了/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
+// 見せるのは、同期中と「同期していたはずなのに、いまは同期できていない」ときだけ（ふだんは出さない）。
+const SYNC_QUIET='fumi:syncQuiet';   // 自分でログアウトした端末では、雲を出さない（端末の中だけの控え）
+function syncExpected(){
+  try{
+    if(localStorage.getItem(SYNC_QUIET)) return false;
+    for(let i=0;i<localStorage.length;i++){ if((localStorage.key(i)||'').startsWith('fumi:merged:')) return true; }
+  }catch(e){}
+  return false;
+}
 function setSyncBadge(state, title){
-  const b=document.getElementById('syncBadge');
-  if(!b) return;
-  b.classList.toggle('on', state==='on');
-  b.classList.toggle('off', state==='off');
-  b.classList.toggle('syncing', state==='syncing');
-  b.title=title||'同期';
-  b.setAttribute('aria-label', title||'同期の状態');
+  shell.setSyncBadge(state, title, state==='syncing'||(state==='off'&&syncExpected()));
 }
 function refreshSyncBadge(){
   if(!fb){ setSyncBadge('wait','同期の準備中…'); return; }
@@ -1813,12 +1812,14 @@ export const syncHandlers={
   }
 };
 export function wireSyncUI(){
-  // ヘッダーの雲 → 設定（同期セクションのある画面）へ
-  const badge=document.getElementById('syncBadge');
-  if(badge) badge.onclick=()=>openSettings();
+  // ヘッダーの雲 → 設定（index.html の data-action="open-settings"。配線はシェル）
   const btn=document.getElementById('syncLoginBtn');
   if(!btn) return;
-  btn.onclick=()=>syncToggleLogin();
+  btn.onclick=()=>{
+    // 自分でログアウトした端末では雲を出さない／ログインし直したら、また異常を知らせる
+    try{ if(fb&&fb.user) localStorage.setItem(SYNC_QUIET,'1'); else localStorage.removeItem(SYNC_QUIET); }catch(e){}
+    syncToggleLogin();
+  };
 }
 
 /* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
@@ -1826,5 +1827,5 @@ export function getState(){
   return {murmurDay, calMonth, detailDay, utsuroiPeriod, utsuroiAngle, dengonState, dengonDest, dengonKokoromi,
     enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen, fubakoQuery};
 }
-export {setMurmurDay, switchScreen, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar, renderUtsuroi, renderFubako,
+export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar, renderUtsuroi, renderFubako,
   loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};
