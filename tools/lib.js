@@ -21,8 +21,9 @@ const VIEWS={
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.md':'text/markdown; charset=utf-8'};
 
+// 静的サーバー。返り値の server.setRoot(dir) で配信するディレクトリを差し替えられる（版の入れ替えの確認用）。
 function serve(dir){
-  const root=path.resolve(dir);
+  let root=path.resolve(dir);
   return new Promise(res=>{
     const s=http.createServer((req,rsp)=>{
       let p=decodeURIComponent(req.url.split('?')[0]); if(p.endsWith('/')) p+='index.html';
@@ -31,6 +32,7 @@ function serve(dir){
       rsp.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});
       fs.createReadStream(f).pipe(rsp);
     }).listen(0,'127.0.0.1',()=>res(s));
+    s.setRoot=d=>{ root=path.resolve(d); };
   });
 }
 
@@ -43,13 +45,14 @@ function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2
 function shiftDay(base,n){ const [y,m,d]=base.split('-').map(Number); return fmtKey(new Date(y,m-1,d+n)); }
 
 /* 時刻・タイムゾーン・言語を固定したコンテキストを作る。
-   opts: {view:'phone'|'tablet'|'pc', colorScheme:'light'|'dark', reducedMotion:'reduce'|'no-preference', dsf:数値（省略時は VIEWS の値）} */
+   opts: {view:'phone'|'tablet'|'pc', colorScheme:'light'|'dark', reducedMotion:'reduce'|'no-preference', dsf:数値（省略時は VIEWS の値）,
+          serviceWorkers:'allow'（省略時は 'block'。Service Worker を動かすのは sw-check だけ）} */
 async function newContext(browser, opts){
   opts=opts||{};
   const v=VIEWS[opts.view||'phone'];
   const ctx=await browser.newContext({
     viewport:v.viewport, deviceScaleFactor:opts.dsf||v.deviceScaleFactor, isMobile:v.isMobile, hasTouch:v.hasTouch,
-    serviceWorkers:'block', locale:'ja-JP', timezoneId:TIMEZONE, colorScheme:opts.colorScheme||'light',
+    serviceWorkers:opts.serviceWorkers||'block', locale:'ja-JP', timezoneId:TIMEZONE, colorScheme:opts.colorScheme||'light',
     reducedMotion:opts.reducedMotion||'no-preference',
     acceptDownloads:true
   });

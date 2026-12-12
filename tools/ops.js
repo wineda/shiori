@@ -6,6 +6,7 @@
    - 出力：
        <outDir>/ops-dump.json   … 一通り操作した後の IndexedDB 全内容（tools/golden/ops-dump.json と比べる）
        <outDir>/ops-trace.json  … 手順ごとの差分・書き出したバックアップと Markdown・復元・「まっさらに」の結果
+       <outDir>/ops-toasts.json … 手順ごとに出たお知らせ（トースト）の文言
        <outDir>/ops-backup.json / ops-export.md … 書き出されたファイルそのもの（目で見る用）
    - pageerror・console.error が1件でもあれば終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -34,11 +35,14 @@ const BRIEF=600;
     const page=await ctx.newPage();
     page.setDefaultTimeout(8000);   // 操作が通らないときに長く待たない（失敗はすぐ表に出す）
     L.collectErrors(page, label, errors);
+    const d=driver.create(page);
+    const said=[];
+    await d.watchToasts(t=>{ said.push(t); });
     await L.seedPage(page, base, seed);
     await page.goto(base+'/index.html');
-    const d=driver.create(page);
     await d.waitReady();
     const S={ctx, page, d, label, steps:[], prev:await L.waitIdle(page)};
+    if(said.length) toasts.push({session:label, step:'（起動）', toasts:said.splice(0)});
     S.booted=S.prev;
     // 手順：時計を1分進めて操作し、保存が落ち着いたら直前との差分を記録する
     S.step=async(name, fn)=>{
@@ -50,6 +54,7 @@ const BRIEF=600;
       const rec={name, at, changes:L.diff(S.prev,cur,BRIEF)};
       if(extra!==undefined) rec.result=extra;
       S.steps.push(rec); S.prev=cur;
+      toasts.push({session:label, step:name, toasts:said.splice(0)});
       console.log('  ['+label+'] '+name+' … '+rec.changes.length+' 件の差分');
     };
     S.db=()=>L.dumpIDB(page);
@@ -64,6 +69,7 @@ const BRIEF=600;
   };
 
   const trace={app:'fumi ops scenario', now:L.FIXED_ISO, timezone:L.TIMEZONE};
+  const toasts=[];   // 手順ごとに出たお知らせの文言（ops-toasts.json）
 
   /* ================= A. ひととおりの操作 ================= */
   const A=await open('main', buildSeed(T));
@@ -281,6 +287,7 @@ const BRIEF=600;
   }
 
   fs.writeFileSync(path.join(outDir,'ops-trace.json'), JSON.stringify(trace,null,1)+'\n');
+  fs.writeFileSync(path.join(outDir,'ops-toasts.json'), JSON.stringify(toasts,null,1)+'\n');
   await browser.close(); server.close();
   if(errors.length){ console.log('ERRORS ('+errors.length+'):\n'+errors.join('\n')); process.exitCode=1; }
   else console.log('no page errors');

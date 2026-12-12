@@ -1038,7 +1038,10 @@ async function saveBackup(){
 }
 let pendingRestore=null;
 async function onRestoreFile(file){
-  const r=readBackup(await file.text());
+  let raw;
+  try{ raw=await file.text(); }
+  catch(e){ toast('JSON を読み取れませんでした'); return; }
+  const r=readBackup(raw);
   if(r.error==='json'){ toast('JSON を読み取れませんでした'); return; }
   if(r.error==='notfumi'){ toast('文のバックアップではないようです'); return; }
   if(r.error==='newer'){ toast('新しいバージョンのバックアップです。アプリを更新してください'); return; }

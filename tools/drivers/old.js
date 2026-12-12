@@ -87,6 +87,15 @@ module.exports=function createDriver(page){
       await page.evaluate(()=>document.fonts.ready);
       await page.waitForTimeout(750);
     },
+    // 出たお知らせ（トースト）の文言を、出た順に cb へ渡す。ページを開く前に呼ぶ（再読み込みの後も続く）。
+    async watchToasts(cb){
+      await page.exposeFunction('__toastSeen', cb);
+      await page.addInitScript(()=>{
+        new MutationObserver(ms=>{
+          for(const m of ms){ const t=m.target; if(t && t.id==='toast' && m.addedNodes.length) window.__toastSeen(t.textContent); }
+        }).observe(document, {childList:true, subtree:true});
+      });
+    },
     async toastText(){ return page.evaluate(()=>{ const t=document.querySelector('#toast'); return (t&&t.classList.contains('show'))?t.textContent:''; }); },
 
     /* ---- 移動 ---- */
