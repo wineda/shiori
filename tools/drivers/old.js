@@ -183,6 +183,10 @@ module.exports=function createDriver(page){
       await $((await $('#uRegen').count())?'#uRegen':'#uGen').click();
       await bridgeReady();
     },
+    // AI 共有シートの「まとめてコピー」（プロンプト＋記録がクリップボードへ）
+    async copyBridge(){ await $('#bCopy').click(); await page.waitForTimeout(200); },
+    // 呟きからAI下書きの共有シートを開く（振り返り画面で）
+    async openDraftBridge(){ await blur(); await $('#aiDraftBtn').click(); await bridgeReady(); },
     async saveInsight(text){ await d.openInsightBridge(); await $('#bPaste').fill(text); await $('#bConfirm').click(); await page.waitForTimeout(400); },
     async keepInsight(){ await $('#uKeep').click(); },
 
@@ -230,6 +234,8 @@ module.exports=function createDriver(page){
     },
     // 下絵の願いを書いて「この願いをAIへ（共有）」（願いが控えられる）
     async shareShitaeWish(text){ await d.selectEnikkiTab('shitae'); await $('#ekWish').fill(text); await $('#skShare').click(); },
+    // 絵日記の「この月をAIへ（共有）」（その月の絵日記がまだ無いとき）
+    async shareEnikki(){ await d.selectEnikkiTab('enikki'); await $('#ekShare').click(); await page.waitForTimeout(300); },
     async deleteImage(kind){ await d.selectEnikkiTab(kind); await $('.ek-act[data-a="del"]').click(); },
 
     /* ---- 設定 ---- */

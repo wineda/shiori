@@ -20,7 +20,7 @@ golden と違えば差分を出して終了コード 1。`--skip=ops,sync` の�
 |---|---|
 | `node tools/harness.js dump <app> <out>` | 種データを IndexedDB に直接書いてから起動し、移行・掃除・補完が済んだ後の全内容を `dump.json`（いまの形の種）と `dump-legacy.json`（古い形の種）に書く。`--seed=<dump.json>` でそのファイルを種にする（前方互換の確認用） |
 | `node tools/compat.js <A.json> <B.json>` | 2つの JSON を突き合わせ、完全一致なら `OK: N keys identical`、違えば差分を列挙して終了コード 1 |
-| `node tools/ops.js <app> <out>` | 操作シナリオ。UI を実際に操作して書き込みを起こす（70 手順＋復元 8 通り＋「まっさらに」）。`ops-dump.json`（操作後の全内容）・`ops-trace.json`（手順ごとの差分、書き出した Markdown、復元の結果）・`ops-toasts.json`（手順ごとに出たお知らせの文言）・`ops-backup.json`・`ops-export.md` を書く |
+| `node tools/ops.js <app> <out>` | 操作シナリオ。UI を実際に操作して書き込みを起こす（70 手順＋復元 8 通り＋「まっさらに」＋AI へ渡す文面 9 通り）。`ops-dump.json`（操作後の全内容）・`ops-trace.json`（手順ごとの差分、書き出した Markdown、復元の結果）・`ops-toasts.json`（手順ごとに出たお知らせの文言）・`ops-ai.json`（AI へ渡す文面＝クリップボードに出たお願い文）・`ops-backup.json`・`ops-export.md` を書く |
 | `node tools/sync-check.js <app> <out>` | Firebase の3モジュールをブラウザ内の偽物に差し替え、未ログインの控え・初回マージ・`Store.set`→`setDoc`・受信→描き直し・ログアウトを確かめて `sync-trace.json` に書く |
 | `node tools/validate-dump.js <dump か バックアップJSON>` | 保存形式の検査。契約に反する形は ERROR（終了コード 1）、契約に無い項目は WARN |
 | `node tools/check-shell.js [app]` | `service-worker.js` の SHELL と、index.html から辿れるファイル（CSS の url()、JS の import、manifest のアイコン）の突き合わせ。漏れ・余り・404 で終了コード 1 |
@@ -37,7 +37,7 @@ golden と違えば差分を出して終了コード 1。`--skip=ops,sync` の�
 | ファイル | 中身 |
 |---|---|
 | `dump.json` / `dump-legacy.json` | 起動後の IndexedDB（いまの形の種／古い形の種） |
-| `ops-dump.json` / `ops-trace.json` / `ops-toasts.json` | 操作シナリオの結果（操作後の全内容／手順ごとの差分／出たお知らせの文言） |
+| `ops-dump.json` / `ops-trace.json` / `ops-toasts.json` / `ops-ai.json` | 操作シナリオの結果（操作後の全内容／手順ごとの差分／出たお知らせの文言／AI へ渡す文面） |
 | `sync-trace.json` | 同期の確認の結果 |
 
 互換の確認は「同じ道具を新しい版に当てて、golden と一致するか」。データの持ち方を意図して変えたとき

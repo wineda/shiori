@@ -65,6 +65,16 @@ async function newContext(browser, opts){
 // 固定時刻を ms だけ進める（タイマーは実時間で流れ続ける。Date.now() だけが決まった値になる）。
 async function advance(ctx, ms){ ctx.__now+=ms; await ctx.clock.setFixedTime(ctx.__now); return ctx.__now; }
 
+// クリップボードへ書かれた文面（AI へ渡すお願い文など）を cb へ渡す。navigator.share は無いものとする。ページを開く前に呼ぶ。
+async function watchClipboard(page, cb){
+  await page.exposeFunction('__clipSeen', cb);
+  await page.addInitScript(()=>{
+    const clip={writeText:async(t)=>{ await window.__clipSeen(String(t)); }, readText:async()=>''};
+    try{ Object.defineProperty(navigator,'clipboard',{configurable:true, get:()=>clip}); }catch(e){}
+    try{ Object.defineProperty(navigator,'share',{configurable:true, value:undefined}); }catch(e){}
+  });
+}
+
 // pageerror と console error（gstatic・読み込み失敗は除く）を集める。
 function collectErrors(page, label, errors){
   page.on('pageerror',e=>errors.push(label+': pageerror: '+e.message));
@@ -169,4 +179,4 @@ function parseArgs(argv){
   return {pos,opt};
 }
 
-module.exports={chromium, launch, TIMEZONE, FIXED_ISO, FIXED_NOW, TODAY, VIEWS, serve, fmtKey, shiftDay, newContext, advance, collectErrors, seedPage, dumpIDB, dumpLS, stable, brief, diff, waitIdle, makePng, jsonFile, pickDriver, parseArgs};
+module.exports={chromium, launch, TIMEZONE, FIXED_ISO, FIXED_NOW, TODAY, VIEWS, serve, fmtKey, shiftDay, newContext, advance, collectErrors, watchClipboard, seedPage, dumpIDB, dumpLS, stable, brief, diff, waitIdle, makePng, jsonFile, pickDriver, parseArgs};

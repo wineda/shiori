@@ -7,6 +7,7 @@
        <outDir>/ops-dump.json   … 一通り操作した後の IndexedDB 全内容（tools/golden/ops-dump.json と比べる）
        <outDir>/ops-trace.json  … 手順ごとの差分・書き出したバックアップと Markdown・復元・「まっさらに」の結果
        <outDir>/ops-toasts.json … 手順ごとに出たお知らせ（トースト）の文言
+       <outDir>/ops-ai.json     … AI へ渡す文面（下書き・読み解き・絵日記・下絵のお願い文。クリップボードに出たもの）
        <outDir>/ops-backup.json / ops-export.md … 書き出されたファイルそのもの（目で見る用）
    - pageerror・console.error が1件でもあれば終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -285,6 +286,54 @@ const BRIEF=600;
     trace.reset={changes:S.steps[0].changes, keysAfter:Object.keys(S.prev).sort(), localStorage:await L.dumpLS(S.page)};
     await S.ctx.close();
   }
+
+  /* ================= D. AI へ渡す文面（別の端末として。書き込みは下絵の願いの控えだけ） ================= */
+  const ai=[];
+  {
+    const ctx=await L.newContext(browser,{view, dsf:1});
+    const page=await ctx.newPage();
+    page.setDefaultTimeout(8000);
+    L.collectErrors(page, 'AIへ渡す文面', errors);
+    const clips=[];
+    await L.watchClipboard(page, t=>{ clips.push(t); });
+    await L.seedPage(page, base, buildSeed(T));
+    await page.goto(base+'/index.html');
+    const d=driver.create(page);
+    await d.waitReady();
+    const take=async(name, fn)=>{
+      try{ await fn(); await page.waitForTimeout(300); }
+      catch(e){ const msg='AIへ渡す文面: 「'+name+'」で失敗: '+String(e&&e.message||e).split('\n').slice(0,4).join(' / '); errors.push(msg); console.log('  !! '+msg); }
+      ai.push({name, texts:clips.splice(0)});
+      console.log('  [AIへ渡す文面] '+name+' … '+ai[ai.length-1].texts.length+' 件');
+      await d.closeSheets();
+    };
+    await d.gotoScreen('reflect');
+    await take('呟きからAI下書き（今日）', async()=>{ await d.openDraftBridge(); await d.copyBridge(); });
+    await d.gotoDay(D(-1));
+    await take('呟きからAI下書き（過去日）', async()=>{ await d.openDraftBridge(); await d.copyBridge(); });
+    await d.gotoDay(T);
+    await d.gotoScreen('utsuroi');
+    await take('読み解き：今週×きほん', async()=>{ await d.openInsightBridge(); await d.copyBridge(); });
+    await d.setAngle('d1');
+    await take('読み解き：今週×角度 d1', async()=>{ await d.openInsightBridge(); await d.copyBridge(); });
+    await d.setAngle('base');
+    await d.setPeriod('month');
+    await take('読み解き：今月×きほん', async()=>{ await d.openInsightBridge(); await d.copyBridge(); });
+    await d.setPeriod('custom',{from:D(-9),to:D(-3)});
+    await take('読み解き：期間指定×きほん', async()=>{ await d.openInsightBridge(); await d.copyBridge(); });
+    await d.setPeriod('week');
+    await d.gotoScreen('history');
+    await d.openEnikki();
+    await take('絵日記：この月をAIへ', ()=>d.shareEnikki());
+    await d.openEnikki();
+    await d.deleteImage('shitae');   // 今月の下絵を消すと、願いの欄が出る
+    await take('下絵：この願いをAIへ（今月・その月宛の文つき）', ()=>d.shareShitaeWish('ops：今月の残りはゆっくり'));
+    await d.gotoMonth(YM(D(25)));
+    await d.openEnikki();
+    await take('下絵：この願いをAIへ（来月・宛てた文なし）', ()=>d.shareShitaeWish('ops：来月はゆっくり'));
+    await ctx.close();
+  }
+  fs.writeFileSync(path.join(outDir,'ops-ai.json'), JSON.stringify(ai,null,1)+'\n');
 
   fs.writeFileSync(path.join(outDir,'ops-trace.json'), JSON.stringify(trace,null,1)+'\n');
   fs.writeFileSync(path.join(outDir,'ops-toasts.json'), JSON.stringify(toasts,null,1)+'\n');

@@ -4,7 +4,8 @@
    1. check-shell          … SW の SHELL と配信ファイルの突き合わせ
    2. harness dump + compat … 起動時の移行・掃除・補完が golden（改修前の版）と同じ
    3. ops + compat          … 操作シナリオ後の IndexedDB と手順ごとの差分が golden と同じ
-                              お知らせ（トースト）の文言も比べる。文言を意図して変えた段は --skip=toasts
+                              AI へ渡す文面（ops-ai.json）と、お知らせ（トースト）の文言も比べる。
+                              お知らせの文言を意図して変えた段は --skip=toasts
    4. sync-check + compat   … 偽の Firebase での同期の流れが golden と同じ
    5. validate-dump         … 形の検査（ERROR 0）
    6. forward（--baseline を付けたとき）… この版で操作した後の dump を改修前の版に読ませて起動し、値が変わらない
@@ -44,6 +45,7 @@ if(!skip.has('ops')){
     run('compat ops-dump.json', [T('compat.js'), G('ops-dump.json'), O('ops','ops-dump.json')]);
     run('compat ops-trace.json（手順ごとの差分・書き出し・復元・まっさらに）', [T('compat.js'), G('ops-trace.json'), O('ops','ops-trace.json')]);
     if(!skip.has('toasts')) run('compat ops-toasts.json（手順ごとに出たお知らせの文言）', [T('compat.js'), G('ops-toasts.json'), O('ops','ops-toasts.json')]);
+    run('compat ops-ai.json（AI へ渡す文面）', [T('compat.js'), G('ops-ai.json'), O('ops','ops-ai.json')]);
     run('validate ops-dump.json', [T('validate-dump.js'), O('ops','ops-dump.json')]);
     run('validate ops-backup.json', [T('validate-dump.js'), O('ops','ops-backup.json')]);
     if(opt.baseline && !skip.has('forward')){
