@@ -75,8 +75,14 @@ const dayKey = ds => 'journal:day:'+ds;
 
 /* ============ date helpers ============ */
 function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+// 'YYYY-MM-DD' → その日のローカル0時の Date
+function parseKey(ds){ const [y,m,d]=ds.split('-').map(Number); return new Date(y,m-1,d); }
+// 'YYYY-MM-DD' を n 日ずらした 'YYYY-MM-DD'
+function addDays(ds,n){ const d=parseKey(ds); d.setDate(d.getDate()+n); return fmtKey(d); }
+// Date → 'HH:MM'
+function fmtHM(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function jpDate(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 ('+WD[d.getDay()]+')'; }
-function jpDateShort(ds){ const [y,m,day]=ds.split('-').map(Number); const dt=new Date(y,m-1,day); return m+'月'+day+'日 ('+WD[dt.getDay()]+')'; }
+function jpDateShort(ds){ const dt=parseKey(ds); return (dt.getMonth()+1)+'月'+dt.getDate()+'日 ('+WD[dt.getDay()]+')'; }
 const today = new Date();
 const todayKey = fmtKey(today);
 function dayOfYear(d){ const s=new Date(d.getFullYear(),0,0); return Math.floor((d-s)/86400000); }
@@ -121,11 +127,8 @@ function updatePostBtn(){
 /* ============ murmur day bar ============ */
 function murmurDayLabel(){
   if(murmurDay===todayKey) return 'きょう';
-  const y=new Date(today); y.setDate(y.getDate()-1);
-  if(murmurDay===fmtKey(y)) return 'きのう';
-  const [yy,mm,dd]=murmurDay.split('-').map(Number);
-  const dt=new Date(yy,mm-1,dd);
-  return mm+'月'+dd+'日 ('+WD[dt.getDay()]+')';
+  if(murmurDay===addDays(todayKey,-1)) return 'きのう';
+  return jpDateShort(murmurDay);
 }
 // 選択日を表す2つの日付バー（呟き画面・振り返り画面）を同じ日にそろえる。
 function syncDaybar(labelId, nextId, pickerId){
@@ -174,9 +177,7 @@ function updateReflectDayUI(){
   if(dgWrap) dgWrap.style.display=isToday?'block':'none';
 }
 function shiftMurmurDay(n){
-  const [y,m,d]=murmurDay.split('-').map(Number);
-  const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n);
-  setMurmurDay(fmtKey(dt));
+  setMurmurDay(addDays(murmurDay,n));
 }
 
 /* ============ render: murmur feed ============ */
@@ -202,8 +203,7 @@ function clearFeedSelection(){
 // 追伸/結果の書いた時刻（HH:MM）。古いデータで ts が無ければ空。
 function echoTime(e){
   if(!e.ts) return '';
-  const d=new Date(e.ts);
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return fmtHM(new Date(e.ts));
 }
 // 追伸/結果のメタ表示。同日は「追伸・14:22」、後日は「追伸・3日後 14:22」。
 function echoMeta(e, baseDs){
@@ -319,8 +319,7 @@ function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 // 呟きの時刻ピッカー初期値（HH:MM）。既に HH:MM ならそれ、そうでなければ ts から。
 function timeValue(m){
   if(typeof m.time==='string' && /^\d{2}:\d{2}$/.test(m.time)) return m.time;
-  const d=new Date(m.ts||Date.now());
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return fmtHM(new Date(m.ts||Date.now()));
 }
 // 登録済みの呟きの時刻を変更（表示時刻と並び順の ts を更新）。
 async function editMurmurTime(id, value){
@@ -545,7 +544,7 @@ async function postMurmur(){
   const now=new Date();
   const day=await getDay(murmurDay);
   const isToday=murmurDay===todayKey;
-  const entry={id:'m'+Date.now(), text:txt, ts:Date.now(), time:isToday?String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'):'✎'};
+  const entry={id:'m'+Date.now(), text:txt, ts:Date.now(), time:isToday?fmtHM(now):'✎'};
   if(!isToday){ entry.late=true; entry.ts=new Date(murmurDay+'T12:00:00').getTime(); }
   day.murmurs.push(entry);
   await setDay(murmurDay,day);
@@ -572,8 +571,7 @@ async function absorbToTomorrow(){
     const day=await Store.get(k);
     if(day && day.toTomorrow && day.toTomorrow.text){
       const ds=k.slice('journal:day:'.length);
-      const [y,m,d]=ds.split('-').map(Number);
-      const to=fmtKey(new Date(y,m-1,d+1));
+      const to=addDays(ds,1);
       if(!LETTERS.some(l=>l.to===to)){
         const e={from:ds, to, text:day.toTomorrow.text, ts:day.toTomorrow.ts||0};
         if(day.toTomorrow.readAt) e.readAt=day.toTomorrow.readAt;
@@ -586,7 +584,7 @@ async function absorbToTomorrow(){
   }
   if(changed) await saveLetters();
 }
-function tomorrowKey(){ const d=new Date(today); d.setDate(d.getDate()+1); return fmtKey(d); }
+function tomorrowKey(){ return addDays(todayKey,1); }
 function destKey(){ return dengonDest==='tomorrow'?tomorrowKey():dengonDest; }
 function jpMD(ds){ const [y,m,d]=ds.split('-').map(Number); return m+'月'+d+'日'; }
 // 書いた日から見た「◯前のわたし」ラベル
@@ -1017,9 +1015,7 @@ async function openDetail(ds){
 // 詳細シートを左右スワイプで前後の日に切り替える（未来日は表示しない）。
 function shiftDetailDay(n){
   if(!detailDay) return;
-  const [y,m,d]=detailDay.split('-').map(Number);
-  const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n);
-  const ds=fmtKey(dt);
+  const ds=addDays(detailDay,n);
   if(ds>todayKey) return;
   // PCの履歴で月をまたいだら、カレンダーもその月へ（再描画の最後に openDetail が呼ばれる）
   if(matchMedia('(min-width:900px)').matches && document.getElementById('screen-history').classList.contains('active')){
@@ -1333,9 +1329,7 @@ function renderAngleList(){
 
 /* ============ export ============ */
 async function buildExportMd(fromDs,toDs){
-  const [fy,fm,fd]=fromDs.split('-').map(Number);
-  const [ty,tm,td]=toDs.split('-').map(Number);
-  let d=new Date(fy,fm-1,fd); const end=new Date(ty,tm-1,td);
+  let d=parseKey(fromDs); const end=parseKey(toDs);
   let out=`# 文（ふみ）エクスポート\n\n期間: ${fromDs} 〜 ${toDs}\n`;
   let has=false;
   while(d<=end){
@@ -1472,7 +1466,7 @@ function convertLegacyBackup(obj){
     if(!text) return;
     const ts=Number(m&&m.timestamp)||Date.now();
     const dt=new Date(ts);
-    const time=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+    const time=fmtHM(dt);
     const id=(m&&m.id!=null)?String(m.id):('leg'+ts+'-'+i);
     dayOf(fmtKey(dt)).murmurs.push({id, text, ts, time, source:'import'});
     mCount++;
@@ -1889,9 +1883,7 @@ async function gatherPeriod(days, offset){
   return arr;
 }
 async function gatherRange(fromDs,toDs){
-  const [fy,fm,fd]=fromDs.split('-').map(Number);
-  const [ty,tm,td]=toDs.split('-').map(Number);
-  let d=new Date(fy,fm-1,fd); const end=new Date(ty,tm-1,td);
+  let d=parseKey(fromDs); const end=parseKey(toDs);
   const arr=[];
   while(d<=end){
     arr.push({ds:fmtKey(d), date:new Date(d), day:await getDay(fmtKey(d))});
