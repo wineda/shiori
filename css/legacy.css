@@ -563,9 +563,10 @@
 .fb-save{margin-top:var(--sp-4)}
 .ek-empty .btn{margin-bottom:10px}
 .pf-hint--lead{margin:0 0 var(--sp-3);line-height:1.7}
+.time-input{width:auto;min-width:120px}
+.reset-data{margin-top:var(--sp-6)}
 .set-row--stack{flex-direction:column;align-items:stretch;gap:var(--sp-3)}
 .acc-body .btn--block{margin-top:var(--sp-2)}
-#resetData{margin-top:var(--sp-6)}
 .cal-legend .cl-scale{display:flex;align-items:center;gap:7px;margin-left:auto}
 .ek-img:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .murmur:focus-visible,.echo:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-sm)}

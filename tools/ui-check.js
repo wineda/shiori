@@ -1,0 +1,348 @@
+/* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,theme]
+
+   tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
+              設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
+   midnight … 23:59 → 00:01：ヘッダーの日付・「›」・日付ピッカーの上限・伝言あて先の下限・呟きの保存先が追従する。
+              過去日を見ているときは日を動かさない。書きかけ（振り返り）があるときは追従せず、お知らせから「きょうへ」。
+   undo     … 消す → もとに戻す で IndexedDB が消す前と完全に一致（呟き・追伸・文箱・結びを解く・下絵・角度・プロンプト既定戻し）。
+              「まっさらに」「プロンプトを既定に戻す」の確認を「やめる」で閉じると何も変わらない。
+   draft    … 書きかけ（振り返り・呟き・伝言・行内の追伸）が、タブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る。
+              保存すると控えが消える。控えは localStorage の fumi:draft:* だけ（IndexedDB には書かない）。
+   keys     … ← → / N / / / Esc / Ctrl+Enter、IME 変換中の Enter で送信しない。
+   theme    … 見た目の切替が効き、再読み込み後も保たれる。
+   結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
+const fs=require('fs'), path=require('path');
+const L=require('./lib.js');
+const {buildSeed}=require('./seed.js');
+const createDriver=require('./drivers/new.js');
+
+const {pos,opt}=L.parseArgs(process.argv.slice(2));
+const appDir=path.resolve(pos[0]||path.join(__dirname,'..'));
+const outDir=path.resolve(pos[1]||'out-ui-check');
+const only=opt.only?new Set(String(opt.only).split(',')):null;
+const results=[], errors=[];
+const check=(group,name,ok,detail)=>{ results.push({group,name,ok:!!ok,detail}); console.log((ok?'[ OK ] ':'[ NG ] ')+group+': '+name+(detail!==undefined?' … '+(typeof detail==='string'?detail:JSON.stringify(detail)):'')); };
+const D=n=>L.shiftDay(L.TODAY,n);
+const seed=buildSeed(L.TODAY);
+const raw=x=>JSON.stringify(x);   // キーの並びまで含めた比較
+
+async function open(browser, base, o){
+  o=o||{};
+  const ctx=await L.newContext(browser,{view:o.view||'phone',dsf:1});
+  if(o.now){ ctx.__now=o.now; await ctx.clock.setFixedTime(o.now); }
+  const page=await ctx.newPage();
+  L.collectErrors(page, o.label||'ui-check', errors);
+  await L.seedPage(page, base, o.seed||seed);
+  await page.goto(base+'/index.html');
+  const d=createDriver(page);
+  await d.waitReady();
+  return {ctx,page,d};
+}
+const settled=page=>page.evaluate(()=>window.__fumi.shell.settled());
+const focusInfo=page=>page.evaluate(()=>{
+  const a=document.activeElement, app=document.querySelector('.app');
+  const closed=a&&a.closest?a.closest('dialog:not([open])'):null;
+  return {tag:a?a.tagName+(a.id?'#'+a.id:''):'', inClosedSheet:!!closed, visible:!!(a&&(a===document.body||a.getClientRects().length)),
+    inOpenDialog:!!(a&&a.closest&&a.closest('dialog[open]')), appTop:app.scrollTop, appLeft:app.scrollLeft, docTop:document.documentElement.scrollTop, bodyTop:document.body.scrollTop};
+});
+
+async function runTab(browser, base){
+  for(const view of ['phone','tablet','pc']){
+    const {ctx,page}=await open(browser, base, {view, label:'tab-'+view});
+    const closedRendered=await page.evaluate(()=>[...document.querySelectorAll('dialog')].filter(d=>!d.open&&d.getClientRects().length).map(d=>d.id));
+    check('tab', view+': 閉じているシートは描画されていない', closedRendered.length===0, closedRendered);
+    let bad=[], stops=new Set();
+    for(let i=0;i<80;i++){
+      await page.keyboard.press('Tab');
+      const f=await focusInfo(page);
+      stops.add(f.tag);
+      if(f.inClosedSheet||!f.visible||f.appTop||f.appLeft||f.docTop||f.bodyTop) bad.push({i,...f});
+    }
+    check('tab', view+': Tab 80 回（.app はずれず、閉じたシートに入らない）', bad.length===0, bad.length?bad.slice(0,3):'止まった所 '+stops.size+' 種');
+    // 設定シートを開いて Tab 80 回：フォーカスはシートの中
+    await page.evaluate(()=>window.__fumi.shell.openSettings());
+    await page.waitForSelector('#settingsSheet[open]'); await page.waitForTimeout(400);
+    bad=[];
+    for(let i=0;i<80;i++){
+      await page.keyboard.press('Tab');
+      const f=await focusInfo(page);
+      // シートの端まで行くと、いったんブラウザの枠（body）へ出てから戻る。背面の要素に入らなければよい。
+      if((!f.inOpenDialog&&f.tag!=='BODY')||f.appTop||f.docTop) bad.push({i,...f});
+    }
+    check('tab', view+': 設定シートを開いて Tab 80 回（背面に出ない・.app はずれない）', bad.length===0, bad.slice(0,3));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+    const back=await focusInfo(page);
+    check('tab', view+': Esc で閉じ、フォーカスが開いた側へ戻る', !back.inClosedSheet&&back.appTop===0, back.tag);
+    await ctx.close();
+  }
+}
+
+async function runMidnight(browser, base){
+  const at=(d,h,m)=>new Date(d+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00+09:00').getTime();
+  const head=page=>page.evaluate(()=>({date:document.querySelector('#dayDate').textContent, rel:document.querySelector('#dayRel').textContent,
+    nextDisabled:document.querySelector('#dayNext').disabled, todayHidden:document.querySelector('#dayToday').hidden, pickerMax:document.querySelector('#dayPicker').max,
+    destMin:document.querySelector('#destDate').min, day:window.__fumi.shell.getDay(), todayKey:window.__fumi.todayKey, feedLabel:document.querySelector('#feedLabel').textContent}));
+  const tomorrow=D(1), dayAfter=D(2);
+  // 1) きょうを見ている：戻ってきたとき（focus）に追従。書きかけの呟きは付いていき、保存先は新しい「きょう」
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-1'});
+    const before=await head(page);
+    check('midnight','23:59 の表示', before.rel==='きょう'&&before.nextDisabled&&before.pickerMax===L.TODAY, before);
+    await page.locator('#murmurInput').fill('日付をまたぐ呟き');
+    await L.advance(ctx, 2*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await settled(page);
+    const after=await head(page);
+    check('midnight','00:01：ヘッダーが新しい「きょう」に追従', after.day===tomorrow&&after.todayKey===tomorrow&&after.rel==='きょう'&&after.nextDisabled&&after.todayHidden, after);
+    check('midnight','00:01：日付ピッカーの上限・伝言あて先の下限', after.pickerMax===tomorrow&&after.destMin===dayAfter, {pickerMax:after.pickerMax, destMin:after.destMin});
+    check('midnight','書きかけの呟きは残る', (await page.locator('#murmurInput').inputValue())==='日付をまたぐ呟き');
+    await page.locator('#postBtn').click();
+    const dump=await L.waitIdle(page);
+    const m=((dump['journal:day:'+tomorrow]||{}).murmurs||[]).find(x=>x.text==='日付をまたぐ呟き');
+    const inOld=((dump['journal:day:'+L.TODAY]||{}).murmurs||[]).some(x=>x.text==='日付をまたぐ呟き');
+    check('midnight','呟きは新しい「きょう」に、いまの時刻で入る', !!m&&m.time==='00:01'&&!m.late&&!inOld, m);
+    await ctx.close();
+  }
+  // 2) 時計だけ進んで、なにも起きないうちに「のこす」：押した瞬間の日付で決まる
+  {
+    const {ctx,page}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-2'});
+    await page.locator('#murmurInput').fill('押した瞬間の呟き');
+    await L.advance(ctx, 2*60000);
+    await page.locator('#postBtn').click();
+    const dump=await L.waitIdle(page);
+    const m=((dump['journal:day:'+tomorrow]||{}).murmurs||[]).find(x=>x.text==='押した瞬間の呟き');
+    const h=await head(page);
+    check('midnight','追従の前に「のこす」：新しい「きょう」に入り、表示も追従', !!m&&m.time==='00:01'&&!m.late&&h.day===tomorrow, {m, day:h.day});
+    await ctx.close();
+  }
+  // 3) なにもしなくても、一定間隔の数え直しで追従する
+  {
+    const {ctx,page}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-3'});
+    await L.advance(ctx, 2*60000);
+    await page.waitForFunction(t=>window.__fumi.shell.getDay()===t, tomorrow, {timeout:20000}).catch(()=>{});
+    const h=await head(page);
+    check('midnight','タイマーだけで追従（20 秒以内）', h.day===tomorrow&&h.rel==='きょう', h);
+    await ctx.close();
+  }
+  // 4) 過去日を見ている：日は動かさず、相対の表示と「›」だけ更新
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-4'});
+    await d.gotoDay(D(-1));
+    const b=await head(page);
+    await L.advance(ctx, 2*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await settled(page);
+    const a=await head(page);
+    check('midnight','過去日を見ているときは日を動かさない', b.rel==='きのう'&&a.day===D(-1)&&a.rel==='2日前'&&!a.nextDisabled&&!a.todayHidden&&a.pickerMax===tomorrow, {before:b.rel, after:a});
+    await ctx.close();
+  }
+  // 5) 振り返りを書いている途中：追従せず知らせる。「きょうへ」で移り、書きかけは元の日に残る
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-5'});
+    await d.gotoScreen('reflect');
+    await page.locator('#reflectInput').fill('またぐ前に書いていた振り返り');
+    await L.advance(ctx, 2*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await settled(page);
+    const a=await head(page);
+    const toast=await d.toastText();
+    check('midnight','書きかけがあるときは追従せず、知らせる', a.day===L.TODAY&&a.rel==='きのう'&&toast==='日付が変わりました', {day:a.day, rel:a.rel, toast});
+    check('midnight','書きかけの振り返りはそのまま', (await page.locator('#reflectInput').inputValue())==='またぐ前に書いていた振り返り');
+    await d.undo();   // お知らせの操作（ここでは「きょうへ」）を押す
+    await settled(page);
+    const c=await head(page);
+    check('midnight','「きょうへ」で新しい「きょう」へ', c.day===tomorrow&&c.rel==='きょう', c.day);
+    await d.gotoDay(L.TODAY);
+    check('midnight','元の日に戻ると、書きかけが残っている', (await page.locator('#reflectInput').inputValue())==='またぐ前に書いていた振り返り');
+    await ctx.close();
+  }
+}
+
+async function runUndo(browser, base){
+  const {ctx,page,d}=await open(browser, base, {label:'undo'});
+  const todayMurmurs=[...seed['journal:day:'+L.TODAY].murmurs];
+  const withEcho=todayMurmurs.find(m=>(m.echoes||[]).length);
+  const plain=todayMurmurs.find(m=>!(m.echoes||[]).length&&!m.kokoromi);
+  const pending=seed['journal:letters'].filter(l=>l.to>L.TODAY).sort((a,b)=>a.to<b.to?-1:1)[0];
+  async function roundTrip(name, del, prep){
+    if(prep) await prep();
+    const before=await L.waitIdle(page);
+    await del();
+    const mid=await L.waitIdle(page);
+    const changed=raw(mid)!==raw(before);
+    await d.undo();
+    const after=await L.waitIdle(page);
+    check('undo', name+'：消す → もとに戻す で完全に一致', changed&&raw(after)===raw(before), changed?(raw(after)===raw(before)?'消えたことも確認':L.diff(before,after,5)):'消えていない');
+  }
+  await roundTrip('呟き（追伸つき）', ()=>d.deleteMurmur(withEcho.id));
+  await roundTrip('呟き', ()=>d.deleteMurmur(plain.id));
+  await roundTrip('追伸', ()=>d.deleteEcho(withEcho.id, withEcho.echoes[0].id));
+  await roundTrip('結びを解く', ()=>d.untieLetter(pending.to), async()=>{ await d.gotoScreen('reflect'); await d.scrollToBottom(); });
+  await roundTrip('文箱の便り', ()=>d.deleteFubako('f1'), ()=>d.gotoScreen('fubako'));
+  await roundTrip('下絵', ()=>d.deleteImage('shitae'), async()=>{ await d.gotoScreen('history'); await d.openEnikki(); });
+  await d.closeSheets();
+  await d.openSettings();
+  await roundTrip('読み解きの角度', ()=>d.deleteAngle('d1'));
+  await roundTrip('プロンプトを既定に戻す', ()=>d.resetPrompts(), ()=>d.setPrompt('week','書き換えたお願い文'));
+  // 確認ダイアログを「やめる」で閉じると、何も変わらない
+  {
+    const before=await L.waitIdle(page);
+    await page.evaluate(()=>window.__fumi.kit.dismissToast());
+    await page.locator('#resetData').click();
+    const body=await page.locator('dialog.dialog .dialog-body').textContent();
+    const btn=await page.locator('dialog.dialog .dialog-actions button[data-i="1"]').textContent();
+    await d.cancelConfirm();
+    const after=await L.waitIdle(page);
+    const days=Object.keys(before).filter(k=>k.startsWith('journal:day:')).length;
+    check('undo','「まっさらに」は確認を挟み、消える量を示す', body.includes(days+' 日分')&&btn.includes(days+' 日分'), btn);
+    check('undo','「まっさらに」を「やめる」と何も変わらない', raw(after)===raw(before));
+    await page.locator('#resetData').click();
+    await page.waitForSelector('dialog.dialog[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('dialog.dialog'));
+    check('undo','「まっさらに」の確認を Esc で閉じても何も変わらない', raw(await L.waitIdle(page))===raw(before));
+  }
+  await ctx.close();
+}
+
+async function runDraft(browser, base){
+  const {ctx,page,d}=await open(browser, base, {label:'draft'});
+  const idb0=await L.waitIdle(page);
+  const R='書きかけの振り返り。まだ出していない。', M='書きかけの呟き', G='書きかけの伝言', T='書きかけの追伸';
+  const val=sel=>page.locator(sel).inputValue();
+  const refresh=async()=>{ await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(100); };
+  const todayMurmurs=[...seed['journal:day:'+L.TODAY].murmurs].sort((a,b)=>b.ts-a.ts);
+  // 呟き（入力欄）と行内の追伸
+  await page.locator('#murmurInput').fill(M);
+  await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[0].id}"] .track`).click();
+  await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[0].id}"] .act.tsn`).click();
+  await page.locator('#murmurFeed .tsn-box .tsn-input').fill(T);
+  await refresh();
+  check('draft','同期受信の描き直し：行内の追伸（入力中）が残る', (await page.locator('#murmurFeed .tsn-box .tsn-input').count())===1&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  check('draft','同期受信の描き直し：呟きの入力欄が残る', (await val('#murmurInput'))===M);
+  // 振り返りと伝言
+  await d.gotoScreen('reflect');
+  await page.locator('#reflectInput').fill(R);
+  await d.setDengonDest(D(5));
+  await page.locator('#dengonInput').fill(G);
+  await refresh();
+  check('draft','同期受信の描き直し：振り返り・伝言（入力中）が残る', (await val('#reflectInput'))===R&&(await val('#dengonInput'))===G);
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+  await refresh();
+  check('draft','同期受信の描き直し：フォーカスを外していても残る', (await val('#reflectInput'))===R&&(await val('#dengonInput'))===G);
+  await d.gotoScreen('history'); await d.gotoScreen('reflect');
+  check('draft','タブ移動のあとも残る（振り返り・伝言）', (await val('#reflectInput'))===R&&(await val('#dengonInput'))===G);
+  await d.gotoDay(D(-1));
+  const other=await val('#reflectInput');
+  await d.gotoDay(L.TODAY);
+  check('draft','日付移動：別の日には紛れず、戻ると残っている', other!==R&&(await val('#reflectInput'))===R&&(await val('#dengonInput'))===G, {otherDay:other.slice(0,12)});
+  await d.gotoScreen('murmur');
+  check('draft','タブ移動のあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  const ls=await L.dumpLS(page);
+  const draftKeys=Object.keys(ls).filter(k=>k.startsWith('fumi:draft:')).sort();
+  check('draft','控えは localStorage の fumi:draft:* だけ（IndexedDB は変わらない）', draftKeys.length>=4&&raw(await L.waitIdle(page))===raw(idb0), draftKeys);
+  // 再読み込み
+  await page.reload();
+  await d.waitReady();
+  check('draft','再読み込みのあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await page.locator('#murmurFeed .tsn-box .tsn-input').count())===1&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  await d.gotoScreen('reflect');
+  check('draft','再読み込みのあとも残る（振り返り・伝言とあて先）', (await val('#reflectInput'))===R&&(await val('#dengonInput'))===G&&(await page.evaluate(()=>window.__fumi.state.dengonDest))===D(5));
+  // 保存すると控えが消える
+  await d.saveReflection();
+  await L.waitIdle(page);
+  await d.gotoScreen('murmur');
+  await page.locator('#murmurFeed .tsn-box .edit-save').click();
+  await L.waitIdle(page);
+  await page.locator('#postBtn').click();
+  const dump=await L.waitIdle(page);
+  const left=Object.keys(await L.dumpLS(page)).filter(k=>k.startsWith('fumi:draft:'));
+  const day=dump['journal:day:'+L.TODAY];
+  check('draft','保存すると控えが消え、内容は記録に入る', left.length===0&&day.reflection.text===R&&day.murmurs.some(m=>m.text===M)&&day.murmurs.some(m=>(m.echoes||[]).some(e=>e.text===T))&&dump['journal:letters'].some(l=>l.to===D(5)&&l.text===G), left);
+  await ctx.close();
+}
+
+async function runKeys(browser, base){
+  const {ctx,page,d}=await open(browser, base, {view:'pc', label:'keys'});
+  const day=()=>page.evaluate(()=>window.__fumi.shell.getDay());
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+  await page.keyboard.press('ArrowLeft'); await settled(page);
+  const d1=await day();
+  await page.keyboard.press('ArrowRight'); await settled(page);
+  const d2=await day();
+  await page.keyboard.press('ArrowRight'); await settled(page);
+  check('keys','← → で日をめくる（きょうより先へは行かない）', d1===D(-1)&&d2===L.TODAY&&(await day())===L.TODAY, {d1,d2});
+  await page.locator('#murmurInput').fill('やじるしは文字の移動');
+  await page.keyboard.press('ArrowLeft'); await settled(page);
+  check('keys','入力中は ← → で日をめくらない', (await day())===L.TODAY);
+  await page.locator('#murmurInput').fill('');
+  await d.gotoScreen('utsuroi');
+  await page.keyboard.press('n'); await settled(page); await page.waitForTimeout(100);
+  check('keys','N：どの画面からでも呟きの入力欄へ', await page.evaluate(()=>window.__fumi.shell.getScreen()==='murmur'&&document.activeElement.id==='murmurInput'));
+  await page.keyboard.type('キーでのこす');
+  // IME の変換中の Enter では送信しない
+  await page.evaluate(()=>document.querySelector('#murmurInput').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true,bubbles:true,cancelable:true})));
+  const mid=await L.waitIdle(page);
+  const sentEarly=mid['journal:day:'+L.TODAY].murmurs.some(m=>m.text==='キーでのこす');
+  await page.keyboard.press('Control+Enter');
+  const dump=await L.waitIdle(page);
+  check('keys','Ctrl+Enter でのこす（IME の変換中は送信しない）', !sentEarly&&dump['journal:day:'+L.TODAY].murmurs.some(m=>m.text==='キーでのこす'));
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+  await d.gotoScreen('history');
+  await page.keyboard.press('/'); await settled(page); await page.waitForTimeout(100);
+  const s1=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), open:window.__fumi.state.msearchOpen, active:document.activeElement.id}));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  const s2=await page.evaluate(()=>window.__fumi.state.msearchOpen);
+  check('keys','/ で検索をひらき、Esc で閉じる', s1.screen==='murmur'&&s1.open&&s1.active==='msearchInput'&&!s2, s1);
+  // 行は Tab で届き、Enter で選べる
+  const first=page.locator('#murmurFeed .murmur').first();
+  await first.focus(); await page.keyboard.press('Enter');
+  const sel=await first.evaluate(el=>el.classList.contains('selected'));
+  await page.keyboard.press('Escape');
+  check('keys','呟きの行：Enter で選び、Esc で解く', sel&&!(await first.evaluate(el=>el.classList.contains('selected'))));
+  await d.gotoScreen('history');
+  const cell=page.locator(`#calGrid .cell[data-ds="${D(-1)}"]`);
+  await cell.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  check('keys','カレンダーの日：Enter でひらく', (await page.locator('#histDate').textContent()).startsWith((Number(D(-1).slice(5,7)))+'月'), await page.locator('#histDate').textContent());
+  await ctx.close();
+}
+
+async function runTheme(browser, base){
+  const {ctx,page,d}=await open(browser, base, {label:'theme'});
+  const read=()=>page.evaluate(()=>({attr:document.documentElement.dataset.theme||'', ls:localStorage.getItem('fumi:theme'), paper:getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+    meta:[...document.querySelectorAll('meta[name="theme-color"]')].map(m=>m.content), pressed:[...document.querySelectorAll('#themeSeg button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.themeValue)}));
+  const a=await read();
+  await d.openSettings();
+  await d.setTheme('dark');
+  const b=await read();
+  check('theme','「暗い」：色と theme-color が切り替わり、fumi:theme に控える', b.attr==='dark'&&b.ls==='dark'&&b.paper!==a.paper&&b.meta.every(c=>c===b.meta[0])&&b.pressed.join()==='dark', b);
+  await page.reload(); await d.waitReady();
+  const c=await read();
+  check('theme','再読み込みのあとも保たれる', c.attr==='dark'&&c.paper===b.paper&&c.pressed.join()==='dark', c);
+  await d.openSettings();
+  await d.setTheme('auto');
+  const e=await read();
+  check('theme','「端末に合わせる」で控えを消す', e.attr===''&&e.ls===null&&e.paper===a.paper, e);
+  await ctx.close();
+}
+
+(async()=>{
+  fs.mkdirSync(outDir,{recursive:true});
+  const server=await L.serve(appDir);
+  const base='http://127.0.0.1:'+server.address().port;
+  const browser=await L.launch();
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, theme:runTheme};
+  try{
+    for(const [name,fn] of Object.entries(jobs)){
+      if(only&&!only.has(name)) continue;
+      try{ await fn(browser, base); }
+      catch(e){ check(name,'実行中のエラー',false,String(e&&e.message||e).split('\n')[0]); }
+    }
+  } finally { await browser.close(); server.close(); }
+  fs.writeFileSync(path.join(outDir,'ui-check.json'), JSON.stringify({results,errors},null,1)+'\n');
+  const bad=results.filter(r=>!r.ok);
+  if(errors.length) console.log('ERRORS ('+errors.length+'):\n'+errors.join('\n')); else console.log('no page errors');
+  console.log(bad.length?'NG: '+bad.length+' / '+results.length+' 件':'OK: ui-check '+results.length+' 件');
+  process.exit(bad.length||errors.length?1:0);
+})().catch(e=>{ console.error(e); process.exit(1); });
