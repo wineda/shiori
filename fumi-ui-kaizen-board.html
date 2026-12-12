@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文（ふみ）｜UI 改善案と画面比較</title>
+<style id="faces">
+/* ---------- self-hosted fonts (offline対応・全字サブセット woff2) ----------
+   実際に使う太さのみ同梱：ペン字（Klee One）400/600、ゴシック 400/500/700。
+   UI と呟きはゴシック、「読む側」（振り返り・届いた文・見出し・ロゴ）はペン字。
+   Google Fonts CDN は撤去し、Service Worker がこの woff2 をプリキャッシュする。 */
+@font-face{
+  font-family:'Klee One';font-style:normal;font-weight:400;font-display:swap;
+  src:url('fonts/KleeOne-400.woff2') format('woff2');
+}
+@font-face{
+  font-family:'Klee One';font-style:normal;font-weight:600;font-display:swap;
+  src:url('fonts/KleeOne-600.woff2') format('woff2');
+}
+@font-face{
+  font-family:'Zen Kaku Gothic New';font-style:normal;font-weight:400;font-display:swap;
+  src:url('fonts/ZenKakuGothicNew-400.woff2') format('woff2');
+}
+@font-face{
+  font-family:'Zen Kaku Gothic New';font-style:normal;font-weight:500;font-display:swap;
+  src:url('fonts/ZenKakuGothicNew-500.woff2') format('woff2');
+}
+@font-face{
+  font-family:'Zen Kaku Gothic New';font-style:normal;font-weight:700;font-display:swap;
+  src:url('fonts/ZenKakuGothicNew-700.woff2') format('woff2');
+}
+
+</style>
+<style>
+:root{--red:#9C4A50;--ink:#34322E;--soft:#66625B;--line:#D9D4C9;--paper:#F7F5F0;--hand:'Klee One',sans-serif}
+*{box-sizing:border-box}
+html{scroll-padding-top:18px}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 15px/1.8 'Zen Kaku Gothic New',sans-serif;overflow-wrap:anywhere}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--hand);font-weight:600;line-height:1.4;letter-spacing:.05em}
+h1{font-size:clamp(30px,4.2vw,46px)}
+h2{font-size:clamp(22px,2.6vw,29px)}
+h3{font-size:clamp(20px,2.5vw,26px)}
+header,main,footer{width:min(1184px,92%);margin:auto}
+header{padding:44px 0 24px}
+.mast,.sectionhead,figcaption,.bar,.viewtools,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mast{font-size:14px;letter-spacing:.09em;color:var(--soft);border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:28px}
+.mast b{font:600 22px var(--hand);color:var(--red)}
+header p,.intro{color:var(--soft);max-width:49em;margin-top:12px}
+a{color:var(--red);text-decoration-thickness:1px;text-underline-offset:4px}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:30px;padding:6px 15px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+button:hover,button[aria-pressed=true]{background:#fffefb;color:var(--red);border-color:var(--red)}
+.sectionhead{margin:24px 0 14px;align-items:baseline}
+.detail,.sectionhead small,.eyebrow,footer,figcaption{color:var(--soft);font-size:14px}
+table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;line-height:1.75}
+th,td{padding:16px clamp(7px,1vw,12px);border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{background:#EDEAE2;padding:10px 12px;font-weight:500}
+tbody th a{display:block;text-decoration:none;color:inherit}
+tbody th a:hover{text-decoration:underline}
+tbody th span,.eyebrow,.new b,.high,summary{color:var(--red)}
+tbody th span{display:block;font-weight:500;letter-spacing:.07em}
+tbody tr:target{background:#fffefb}
+td small{display:block;color:var(--soft);font-size:13px}
+td:last-child,th:last-child{text-align:center}
+.note{margin:18px 0 44px;color:var(--soft);font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;padding:16px 0}
+nav a{white-space:nowrap}
+article{padding:36px 0 46px;border-top:1px solid var(--line);max-width:940px;margin:auto}
+article.wide{max-width:none}
+article .intro{margin:10px 0 18px}
+.eyebrow{letter-spacing:.12em;margin-bottom:6px}
+.bar{align-items:baseline}
+.bar a{color:var(--soft);font-size:13px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,28px);align-items:start}
+figcaption{min-height:46px;gap:4px 8px;align-content:center}
+figcaption b{font-size:17px}
+.refs{display:flex;flex-wrap:wrap;gap:5px 10px;font-variant-numeric:tabular-nums}
+.mount{padding:clamp(4px,1.4vw,20px);background:#ECE9E2;border:1px solid #E7E3DA;border-radius:10px}
+.wide .mount{padding:0}
+.paper{position:relative;margin:auto;overflow:hidden;outline:1px solid #D9D4C9}
+iframe{position:absolute;inset:0;border:0;transform-origin:top left;pointer-events:none}
+.viewtools{justify-content:flex-end;margin:14px 0 6px;font-size:14px;gap:6px}
+.viewtools button{min-height:40px}
+.viewtools span{margin-right:5px;color:var(--soft)}
+.pair[data-view=old] .new,.pair[data-view=new] .old{display:none}
+.pair:not([data-view=both]){grid-template-columns:minmax(0,1fr)}
+.decision{margin:18px auto 0;padding:16px 20px;border-left:2px solid var(--red);background:#fbfaf6;font-size:14px}
+.decision b{color:var(--red)}
+footer{border-top:1px solid var(--line);padding:24px 0 54px}
+@media(max-width:900px){
+  header{padding-top:20px}
+  .mast{margin-bottom:20px}
+  table,tbody,td,th,tr{display:block}
+  thead,colgroup{display:none}
+  tbody tr{display:grid;grid-template-columns:1fr auto;gap:10px;padding:18px 0;border-top:1px solid var(--line)}
+  td,th{padding:0;border:0}
+  tbody th{font-size:17px}
+  tbody th span{display:inline;margin-right:10px;font-size:15px}
+  td{grid-column:1/-1;display:grid;grid-template-columns:48px 1fr;gap:8px;font-size:15px}
+  td:before{content:attr(data-label);color:var(--soft);font-size:13px;padding-top:2px}
+  td:nth-child(5){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  td:nth-child(5):before{width:48px}
+  td:last-child{grid-area:1/2;display:block;font-size:14px}
+  td:last-child:before{margin-right:5px}
+  article{padding:24px 0 32px}
+}
+@media(max-width:600px){
+  .mast,.detail,.bar a{font-size:13px}
+  .mast b{font-size:19px}
+  figcaption{display:block;align-content:start;min-height:62px}
+  .refs{font-size:13px;gap:8px}
+  .viewtools{justify-content:center}
+  .viewtools button{font-size:14px;min-height:44px;padding:4px 12px}
+  .viewtools span{display:none}
+  .mount{border-radius:5px}
+  .decision{padding:12px}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="mast"><b>文（ふみ）</b><span>検討用　／　現状と改善後</span></div>
+  <h1>書くとき、読み返すとき</h1>
+  <p>「文」の UI 改善案を、日々の読み書きへの影響が大きい順に並べました。まずは補助文字の濃さと大きさ、文を出す位置を見直します。5つのタブ、ことば、書体はそのままです。</p>
+</header>
+<main>
+<section id="list">
+  <div class="sectionhead"><h2>改善点の一覧</h2><a href="#compare">画面を見比べる ↓</a></div>
+  <table aria-label="改善点10件、効果の大きい順">
+    <colgroup><col style="width:13%"><col style="width:24%"><col style="width:28%"><col style="width:18%"><col style="width:11%"><col style="width:6%"></colgroup>
+    <thead><tr><th>改善点</th><th>いまの問題</th><th>改善案</th><th>期待できる効果</th><th>手間・対象</th><th>優先</th></tr></thead>
+    <tbody>
+      <tr id="p01">
+        <th scope="row"><a href="#empty"><span>01</span>補助文字の濃さ</a></th>
+        <td data-label="現状">入力のヒント、空の説明、曜日、設定の注記は #A19B92。生成り #F7F5F0 上で 2.53:1。</td>
+        <td data-label="提案">--muted を #746E66 に。生成りで 4.63:1、カード #FFFEFB で 5.00:1。</td>
+        <td data-label="効果">本文の墨色を保ち、次の操作を案内する文も読める。</td>
+        <td data-label="手間">小 <small>styles.css</small></td>
+        <td data-label="優先" class="high">高</td>
+      </tr>
+      <tr id="p02">
+        <th scope="row"><a href="#letter"><span>02</span>文字の段階</a></th>
+        <td data-label="現状">CSS に 9〜23px の22種類。170指定のうち58件が11px以下。下タブは10px、文箱の日付は10.5px。</td>
+        <td data-label="提案">文字は補足12、操作13・14、本文15・16、見出し18・20、PCロゴ22pxの8段階へ。記号は別扱い。</td>
+        <td data-label="効果">時刻とラベルを揃え、書く文と補足を見分けやすくする。</td>
+        <td data-label="手間">中 <small>styles.css</small></td>
+        <td data-label="優先" class="high">高</td>
+      </tr>
+      <tr id="p03">
+        <th scope="row"><a href="#reflect"><span>03</span>文を出す位置</a></th>
+        <td data-label="現状">390×844の振り返りで呟き4件と改行1つの本文を入力後、先頭へ戻すとボタン上端は906px。下タブ上端は770px。</td>
+        <td data-label="提案">幅600px未満・高さ600px以上で、下タブの上に高さ52pxのボタンと上下12pxの余白を確保。入力中は末尾に戻す。</td>
+        <td data-label="効果">読み直した位置から文を出せる。入力時は便箋の高さを優先できる。</td>
+        <td data-label="手間">中 <small>styles.css</small></td>
+        <td data-label="優先" class="high">高</td>
+      </tr>
+      <tr id="p04">
+        <th scope="row"><a href="#letter"><span>04</span>指で押す範囲</a></th>
+        <td data-label="現状">日送り・検索32px、設定・同期・月送り34px。届いた文の「たたむ」は高さ24px、設定スイッチは27px。</td>
+        <td data-label="提案">丸い操作は44px角に。文字ボタン、期間、設定時刻は高さ44px以上。スイッチは上下9pxずつ押せる範囲を広げる。</td>
+        <td data-label="効果">小さな絵柄はそのままに、狙い直しを減らす。</td>
+        <td data-label="手間">小 <small>styles.css</small></td>
+        <td data-label="優先" class="high">高</td>
+      </tr>
+      <tr id="p05">
+        <th scope="row"><a href="#history"><span>05</span>日付と濃淡</a></th>
+        <td data-label="現状">履歴の2〜3件は #66625B で3.51:1。4〜5件は白で2.96:1。補助色を変えても直らない。</td>
+        <td data-label="提案">2〜5件は墨 #34322E に。4〜5件の地と凡例を #B98A8E から #C09296 へ。6件以上は白を維持。</td>
+        <td data-label="効果">2〜3件、4〜5件、6件以上の対比は順に7.41:1、4.75:1、7.05:1。件数の順も保つ。</td>
+        <td data-label="手間">小 <small>styles.css<br>app.js</small></td>
+        <td data-label="優先" class="high">高</td>
+      </tr>
+      <tr id="p06">
+        <th scope="row"><a href="#fubako"><span>06</span>入力中の目印</a></th>
+        <td data-label="現状">文箱の検索、呟き、振り返りは個別の outline: none が共通のフォーカス枠を上書きする。</td>
+        <td data-label="提案">欄の外枠に :focus-within で栞紅2px、間隔2pxの輪郭を出す。</td>
+        <td data-label="効果">キー操作で入力先を追える。入力中だけ表示し、通常時の罫線は保つ。</td>
+        <td data-label="手間">小 <small>styles.css</small></td>
+        <td data-label="優先" class="rank">中</td>
+      </tr>
+      <tr id="p07">
+        <th scope="row"><a href="#tablet"><span>07</span>中間幅の余白</a></th>
+        <td data-label="現状">幅768pxでもアプリは430px。外側は左右169pxずつ。400px以下と900px以上に調整が偏る。</td>
+        <td data-label="提案">431〜899pxは幅100%、上限640px。600pxから本文左右32px。履歴は月表示を最大480pxに抑える。</td>
+        <td data-label="効果">768pxで本文幅386→576px。下タブと1列のまま、短い折り返しを減らす。</td>
+        <td data-label="手間">小 <small>styles.css</small></td>
+        <td data-label="優先" class="rank">中</td>
+      </tr>
+      <tr id="p08">
+        <th scope="row"><a href="#desktop"><span>08</span>選択日と今日</a></th>
+        <td data-label="現状">PC履歴の選択枠は栞紅2px。6件以上の地 #8A4348 とは1.18:1。今日の枠と重なる場合もある。</td>
+        <td data-label="提案">選択は白2pxを挟んだ墨2pxの内枠に。今日の印は下辺中央の幅12px・高さ2pxの線に分ける。</td>
+        <td data-label="効果">右欄に開いた日を、今日や記録の多い日と区別できる。</td>
+        <td data-label="手間">小 <small>styles.css</small></td>
+        <td data-label="優先" class="rank">中</td>
+      </tr>
+      <tr id="p09">
+        <th scope="row"><a href="#empty"><span>09</span>初日の連続日数</a></th>
+        <td data-label="現状">未記録でも「つづけて 0 日」に枠・背景・太字が付き、日付より数字が強く見える。</td>
+        <td data-label="提案">0日のときだけ枠と背景を外し、12px・400の補助色へ。日数更新時にクラスを切り替える。</td>
+        <td data-label="効果">初日は入力欄に目を向けやすい。1日以上の表示は残る。</td>
+        <td data-label="手間">小 <small>app.js<br>styles.css</small></td>
+        <td data-label="優先" class="rank">低</td>
+      </tr>
+      <tr id="p10">
+        <th scope="row"><span>10</span>直書きの整理</th>
+        <td data-label="現状">index.html の23行に style 属性が25個。CSSでも白や栞紅の半透明色が各所に直書きされている。</td>
+        <td data-label="提案">初期の非表示、余白、色をクラスと変数へ。白は #FFF、栞紅は RGB 156 74 80 を共有し、透過率は用途別に残す。</td>
+        <td data-label="効果">色や余白を調整するときの変更漏れを防ぐ。見た目は維持。</td>
+        <td data-label="手間">中 <small>index.html<br>styles.css</small></td>
+        <td data-label="優先" class="rank">低</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">手間と対象は採用した場合の見積もりです。対比は文字色と地色の相対輝度から計算し、通常の文字は4.5:1以上を目安にしました。44pxはこの案での操作領域の目標です。10は整理のみで、比較図はありません。</p>
+</section>
+<section id="compare">
+  <div class="sectionhead"><h2>画面を見比べる</h2><small>スマホ 8組　／　タブレット・PC 各1組</small></div>
+  <p class="intro">左右は同じ日付、同じ架空の記録です。改善後の番号から一覧に戻れます。小さい画面では各組の「現状」「改善後」を選ぶと片側を大きく読めます。</p>
+  <nav aria-label="画面を選ぶ">
+    <a href="#empty">呟き</a>
+    <a href="#letter">届いた文</a>
+    <a href="#reflect">振り返り</a>
+    <a href="#history">履歴</a>
+    <a href="#detail">日の詳細</a>
+    <a href="#utsuroi">うつろい</a>
+    <a href="#fubako">文箱</a>
+    <a href="#settings">設定</a>
+    <a href="#tablet">タブレット</a>
+    <a href="#desktop">PC</a>
+  </nav>
+  <article id="empty" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">呟き　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>まだ何も書いていない日</h3>
+    <p class="intro">初日のヘッダー、入力のヒント、下の5タブを見比べてください。無効な「のこす」は淡いままです。</p>
+    <div class="viewtools" role="group" aria-label="まだ何も書いていない日の表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p09" title="初日の連続日数">09</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="letter" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">呟き　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>届いた文をひらく</h3>
+    <p class="intro">本文はペン字のまま。差出人と時刻を12pxに揃え、「返事を書く」と「たたむ」の高さを確保します。</p>
+    <div class="viewtools" role="group" aria-label="届いた文をひらくの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="reflect" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">振り返り　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>書いた文を読み返す</h3>
+    <p class="intro">左右とも呟き4件、同じ本文です。入力欄から離れ、先頭に戻ったところです。改善後は下タブの上に「あしたへ文を出す」が見えます。</p>
+    <div class="viewtools" role="group" aria-label="書いた文を読み返すの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p03" title="文を出す位置">03</a><a href="#p04" title="指で押す範囲">04</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+    <p class="decision"><b>推奨は下タブの上に置く案です。</b> 幅600px未満・高さ600px以上では上下の余白を含む76pxを確保し、本文だけをスクロールします。任意の伝言欄は下へ続きます。もう一案は本文のすぐ下、伝言欄の前に置く方法です。表示領域を広く使えますが、呟きの多い日は再び画面外へ出るため、読み返す位置に左右されない前者を勧めます。</p>
+  </article>
+  <article id="history" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">履歴　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>記録のある日を探す</h3>
+    <p class="intro">14〜17日は順に1・2・4・6件。15日と16日の数字に注目してください。下の凡例も同じ濃淡に揃えます。</p>
+    <div class="viewtools" role="group" aria-label="記録のある日を探すの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p05" title="日付と濃淡">05</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="detail" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">履歴　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>6月17日の詳細</h3>
+    <p class="intro">同じ日を開いたところ。件数、伝言のあて先、時刻を12pxに揃えます。時刻欄も36pxから44pxに広げます。</p>
+    <div class="viewtools" role="group" aria-label="6月17日の詳細の表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p05" title="日付と濃淡">05</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="utsuroi" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">うつろい　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>今週の読み解きを頼む</h3>
+    <p class="intro">期間の高さを39pxから44pxへ。角度のラベルと、AIに渡す前に読む説明の濃さを揃えます。</p>
+    <div class="viewtools" role="group" aria-label="今週の読み解きを頼むの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="fubako" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">文箱　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>ことばで探す</h3>
+    <p class="intro">検索欄にフォーカスした状態。現状どおり入力中は下タブが隠れます。題、出典、日付の大きさも見比べられます。</p>
+    <div class="viewtools" role="group" aria-label="ことばで探すの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p06" title="入力中の目印">06</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="settings" data-width="390" data-height="844" class="phone">
+    <div class="bar"><div class="eyebrow">設定　／　スマホ 390 × 844</div><a href="#compare">目次へ ↑</a></div>
+    <h3>リマインドを確かめる</h3>
+    <p class="intro">スイッチ自体は46×27px。上下に透明な操作領域を足し、時刻欄は110×41pxから132×44pxに。下の説明は12pxに揃えます。</p>
+    <div class="viewtools" role="group" aria-label="リマインドを確かめるの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p05" title="日付と濃淡">05</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="tablet" data-width="768" data-height="1024" class="wide">
+    <div class="bar"><div class="eyebrow">呟き　／　タブレット 768 × 1024</div><a href="#compare">目次へ ↑</a></div>
+    <h3>タブレットで届いた文を読む</h3>
+    <p class="intro">同じ一通と呟き4件。外側の余白を片側169pxから64pxにし、読める幅に上限を設けます。</p>
+    <div class="viewtools" role="group" aria-label="タブレットで届いた文を読むの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p07" title="中間幅の余白">07</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+  <article id="desktop" data-width="1280" data-height="800" class="wide">
+    <div class="bar"><div class="eyebrow">履歴　／　PC 1280 × 800</div><a href="#compare">目次へ ↑</a></div>
+    <h3>PCで選んだ日をたどる</h3>
+    <p class="intro">左の17日が右欄に開いている日、18日が今日です。濃いマスでも選択枠が埋もれないようにします。</p>
+    <div class="viewtools" role="group" aria-label="PCで選んだ日をたどるの表示">
+      <span>表示</span>
+      <button value="both" aria-pressed="true">並べる</button>
+      <button value="old" aria-pressed="false">現状</button>
+      <button value="new" aria-pressed="false">改善後</button>
+    </div>
+    <div class="pair" data-view="both">
+      <figure class="old"><figcaption><b>現状</b></figcaption><div class="mount"><div class="paper"></div></div></figure>
+      <figure class="new"><figcaption><b>改善後</b><span class="refs"><a href="#p01" title="補助文字の濃さ">01</a><a href="#p02" title="文字の段階">02</a><a href="#p04" title="指で押す範囲">04</a><a href="#p05" title="日付と濃淡">05</a><a href="#p08" title="選択日と今日">08</a></span></figcaption><div class="mount"><div class="paper"></div></div></figure>
+    </div>
+  </article>
+</section>
+<p class="note">確認環境　／　main 6a5e0bd・ローカルの Chromium。2026年6月18日を基準に、14〜18日の架空の記録を使用。同期はオフライン表示です。比較は静止状態で、実機のソフトキーボード、通知や同期の動作は検証対象に含めていません。</p>
+</main>
+<footer><span>文（ふみ）　UI 改善案</span><a href="#top">先頭に戻る ↑</a></footer>
+<!-- 現状側の表示に使う styles.css の抜粋。画面の動きだけを止める。 -->
+<style id="current" media="not all">
+:root{--paper:#F7F5F0;
+  --surface:#FBFAF6;
+  --surface-2:#FFFEFB;
+  --ink:#34322E;
+  --ink-soft:#66625B;
+  --muted:#A19B92;
+  --hairline:#E7E3DA;
+  --hairline-strong:#D9D4C9;
+  --rule:#ECE7DC;
+  --accent:#9C4A50;
+  --accent-soft:#B9797D;
+  --sans:'Zen Kaku Gothic New', system-ui, sans-serif;
+  --hand:'Klee One', 'Zen Kaku Gothic New', sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+html{overscroll-behavior-x:none}
+body{font-family:var(--sans);
+  background:#ECE9E2;
+  color:var(--ink);
+  display:flex;justify-content:center;align-items:stretch;
+  font-weight:400;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior-x:none;}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+textarea,input{font-family:inherit}
+.app{width:100%;max-width:430px;background:var(--paper);
+  display:flex;flex-direction:column;position:relative;
+  min-height:100vh;height:100vh;
+  min-height:100dvh;height:100dvh;
+  min-height:var(--app-h,100dvh);height:var(--app-h,100dvh);
+  overflow:hidden;
+  box-shadow:0 0 60px rgba(0,0,0,.06);}
+.topbar{padding:20px 18px 14px 22px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;
+  border-bottom:1px solid var(--hairline);flex-shrink:0;background:var(--paper);}
+.topbar>div:first-child{min-width:0}
+.topbar .date{font-size:13px;color:var(--ink-soft);letter-spacing:.02em;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .date>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.topbar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+@media (max-width: 400px){
+.topbar .date{font-size:11.5px}
+.topbar .date .dy{display:none}
+.topbar .streak{font-size:11px;padding:4px 9px;gap:4px}
+.topbar .streak b{font-size:12px}
+.topbar-actions{gap:4px}
+}
+.logo-mark{font-family:var(--hand);font-weight:600;font-size:15px;color:var(--ink);letter-spacing:.1em;
+  position:relative;display:inline-block;padding-bottom:4px;line-height:1.2;}
+.logo-mark::after{content:"";position:absolute;left:0;bottom:0;
+  width:11px;height:2px;border-radius:2px;background:var(--accent);}
+.logo-mark::before{content:"";position:absolute;right:0;bottom:-1px;
+  width:4px;height:4px;border-radius:50%;background:var(--accent);}
+.topbar .title{font-family:var(--hand);font-size:21px;font-weight:500;letter-spacing:.08em;margin-top:2px}
+.topbar .streak{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);
+  border:1px solid var(--hairline-strong);border-radius:999px;padding:5px 11px;background:var(--surface);
+  white-space:nowrap;flex-shrink:0;}
+.topbar .streak b{font-weight:700;color:var(--ink);font-size:13px}
+.icon-btn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--ink-soft)}
+.sync-badge{color:var(--muted)}
+.sync-badge.on{color:var(--accent)}
+.sync-badge.off .sb-slash{display:inline !important}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.screen{display:none}
+.screen.active{display:block;animation:fade .32s ease}
+.pad{padding:20px 22px 120px}
+.compose{background:var(--surface-2);border:1px solid var(--hairline);border-radius:14px;
+  padding:16px 16px 12px;box-shadow:0 1px 2px rgba(0,0,0,.02);}
+.compose textarea{width:100%;border:none;resize:none;font-size:16px;line-height:1.7;color:var(--ink);
+  background:transparent;min-height:26px;max-height:160px;outline:none;}
+.compose textarea::placeholder{color:var(--muted)}
+.compose .row{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:10px}
+.post-btn{background:var(--accent);color:#fff;font-size:13px;font-weight:500;letter-spacing:.06em;
+  padding:9px 18px;border-radius:999px;transition:opacity .2s;flex-shrink:0;}
+.post-btn:disabled{opacity:.28;cursor:default}
+.daybar{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:14px;position:relative}
+.db-nav{width:32px;height:32px;border-radius:50%;color:var(--ink-soft);font-size:17px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.db-nav:disabled{opacity:.25;cursor:default}
+.db-label{font-family:var(--hand);font-size:15px;letter-spacing:.06em;color:var(--ink);padding:6px 14px;border-radius:999px;position:relative}
+.db-picker{position:absolute;inset:0;opacity:0;pointer-events:none}
+.feed-label{font-size:11px;letter-spacing:.16em;color:var(--muted);margin:30px 4px 12px;
+  text-transform:none;display:flex;align-items:center;gap:10px;}
+.feed-label::after{content:"";flex:1;height:1px;background:var(--hairline)}
+.murmur{display:flex;gap:14px;padding:14px 8px;position:relative;animation:fade .3s ease;
+  border-radius:14px;transition:background .2s;cursor:pointer;}
+.murmur .time{font-size:11px;color:var(--muted);width:38px;flex-shrink:0;padding-top:3px;letter-spacing:.02em}
+.murmur .time-wrap{position:relative;display:inline-block}
+.murmur .time-text{border-bottom:1px dotted var(--hairline-strong)}
+.murmur .time-picker{position:absolute;top:-4px;left:-6px;width:50px;height:26px;opacity:0;margin:0;padding:0;border:0;background:none;font-size:16px;cursor:pointer}
+.murmur .track{width:2px;background:var(--hairline);border-radius:2px;flex-shrink:0;position:relative;align-self:stretch}
+.murmur .mark-wrap{position:absolute;top:2px;left:50%;transform:translateX(-50%);width:20px;height:20px;
+  display:flex;align-items:center;justify-content:center;background:var(--paper);border-radius:50%;color:var(--accent)}
+.murmur .mark-wrap svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.murmur .body{flex:1;font-size:15px;line-height:1.72;color:var(--ink);padding-bottom:2px;min-width:0}
+.dg-letter{margin-bottom:16px}
+.dg-note{display:none;background:var(--surface-2);border:1px solid var(--hairline-strong);border-radius:14px;padding:16px 18px 12px}
+.dg-letter.open .dg-note{display:block;animation:fade .5s cubic-bezier(.22,.61,.36,1)}
+.dg-meta{font-size:10px;color:var(--accent);letter-spacing:.08em;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.dg-meta::after{content:"";flex:1;height:1px;background:var(--hairline)}
+.dg-text{font-family:var(--hand);font-size:14.5px;line-height:1.95;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.note-foot{display:flex;align-items:center;margin-top:10px}
+.henji-btn{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:5px 14px;letter-spacing:.05em}
+.dg-fold{margin-left:auto;font-size:11px;color:var(--muted);padding:4px 8px}
+.dengon{margin:16px 0 2px}
+.dengon .d-label{font-size:12px;color:var(--ink-soft);letter-spacing:.05em;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.dengon .d-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block}
+.dengon textarea{width:100%;box-sizing:border-box;resize:none;border:1px solid var(--hairline-strong);background:var(--surface-2);border-radius:14px;padding:12px 14px;font-family:var(--hand);font-size:14.5px;line-height:1.85;min-height:52px;color:var(--ink);outline:none}
+.dengon textarea::placeholder{color:var(--muted)}
+.dengon .d-hint{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.6}
+.dest-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.dest-cap{font-size:11px;color:var(--muted)}
+.dest-chip{font-size:12px;color:var(--ink-soft);background:var(--surface);border:1px solid var(--hairline-strong);border-radius:999px;padding:7px 15px;letter-spacing:.04em;position:relative;cursor:pointer}
+.dest-chip.sel{color:var(--accent);border-color:var(--accent);background:var(--surface-2)}
+.dest-chip input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0;margin:0;pointer-events:none}
+.chip-kokoromi{display:inline-flex;align-items:center;gap:7px}
+.chip-kokoromi .mark{width:11px;height:11px;border-radius:50%;border:1.6px solid var(--muted);flex-shrink:0;transition:all .18s}
+.chip-kokoromi.sel .mark{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--surface-2)}
+.dengon .d-hint em{font-style:normal;color:var(--ink-soft)}
+.sb-dengon{font-family:var(--hand);font-size:14.5px;line-height:1.9;color:var(--ink-soft);white-space:pre-wrap;word-break:break-word;margin-bottom:8px}
+.sb-dengon-to{display:block;font-size:10px;color:var(--accent);letter-spacing:.06em}
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:44px 20px;line-height:1.9}
+.empty .big{font-family:var(--hand);font-size:16px;color:var(--ink-soft);display:block;margin-bottom:6px}
+.reflect-gathered{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:15px 17px;margin-bottom:22px;}
+.reflect-gathered .g-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.reflect-gathered .g-title{font-size:12px;letter-spacing:.1em;color:var(--ink-soft)}
+.reflect-gathered .g-count{font-size:11px;color:var(--muted)}
+.g-list{display:flex;flex-direction:column;gap:8px}
+.g-item{font-size:13px;color:var(--ink-soft);display:flex;gap:10px;line-height:1.6}
+.g-item .gd{flex-shrink:0;margin-top:3px;width:14px;height:14px;color:var(--accent)}
+.g-item .gd svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.reflect-box{background:var(--surface-2);border:1px solid var(--hairline);border-radius:14px;padding:18px;}
+.reflect-box textarea{width:100%;border:none;resize:none;outline:none;
+  font-family:var(--hand);font-size:16px;line-height:33px;letter-spacing:.02em;color:var(--ink);min-height:165px;
+
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 32px,var(--rule) 32px,var(--rule) 33px);
+  background-attachment:local;}
+.reflect-box textarea::placeholder{color:var(--muted);font-family:var(--hand)}
+.save-btn{width:100%;margin-top:26px;background:var(--accent);color:#fff;font-family:var(--hand);
+  font-size:15px;letter-spacing:.14em;padding:15px;border-radius:12px;transition:opacity .2s;}
+.save-btn:disabled{opacity:.3}
+.saved-note{text-align:center;font-size:12px;color:var(--muted);margin-top:14px;letter-spacing:.05em}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 18px}
+.cal-head .cal-title{font-family:var(--hand);font-size:19px;letter-spacing:.1em}
+.cal-nav{display:flex;gap:6px}
+.cal-nav button{width:34px;height:34px;border-radius:50%;color:var(--ink-soft);font-size:16px;display:flex;align-items:center;justify-content:center}
+.weekrow{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:8px}
+.weekrow div{text-align:center;font-size:11px;color:var(--muted);letter-spacing:.05em}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cell{aspect-ratio:1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;background:transparent;border:1px solid transparent}
+.cell.has{border-color:var(--hairline)}
+.cell.blank{visibility:hidden}
+.cell .num{font-size:12px;color:var(--ink-soft);position:relative;z-index:1}
+.cell.lv3 .num,.cell.lv4 .num{color:#fff}
+.cell.today{outline:1.5px solid var(--ink);outline-offset:-1.5px}
+.cell.today .num{font-weight:700}
+.cal-legend{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-top:16px;font-size:10px;color:var(--muted)}
+.cal-legend .cl-cells{display:flex;gap:3px}
+.cal-legend .cl-cells i{width:14px;height:14px;border-radius:4px;display:block;border:1px solid var(--hairline)}
+.nav{position:absolute;bottom:0;left:0;right:0;height:74px;background:rgba(251,250,246,.92);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--hairline);display:flex;padding-bottom:env(safe-area-inset-bottom);}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--muted);transition:color .2s}
+.nav button.active{color:var(--accent)}
+.nav .n-ico{width:22px;height:22px}
+.nav .n-lbl{font-size:10px;letter-spacing:.08em}
+.app.kb-open .nav{display:none}
+.overlay{position:absolute;inset:0;background:rgba(30,32,30,.32);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+.overlay.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:22px 22px 0 0;
+  transform:translateY(100%);transition:transform .34s cubic-bezier(.22,.61,.36,1);z-index:21;
+  max-height:82%;display:flex;flex-direction:column;}
+.sheet.show{transform:translateY(0)}
+.sheet .grip{width:38px;height:4px;background:var(--hairline-strong);border-radius:3px;margin:12px auto 4px}
+.sheet-head{padding:8px 24px 16px;border-bottom:1px solid var(--hairline)}
+.sheet-head .sh-date{font-family:var(--hand);font-size:19px;letter-spacing:.08em}
+.sheet-head .sh-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.sheet-body{padding:18px 24px 34px;overflow-y:auto}
+.sb-section-label{font-size:11px;letter-spacing:.14em;color:var(--muted);margin:6px 0 12px}
+.sb-murmur{display:flex;gap:12px;padding:9px 0;font-size:14px;color:var(--ink-soft);line-height:1.6}
+.sb-murmur .t{font-size:11px;color:var(--muted);width:36px;flex-shrink:0;padding-top:3px}
+.sb-murmur .d{flex-shrink:0;margin-top:3px;width:14px;height:14px;color:var(--accent)}
+.sb-murmur .d svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sb-reflect{font-family:var(--hand);font-size:15.5px;line-height:2;letter-spacing:.02em;color:var(--ink);white-space:pre-wrap;margin-top:6px}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--hairline)}
+.set-row .sr-l .sr-t{font-size:15px;color:var(--ink)}
+.set-row .sr-l .sr-d{font-size:12px;color:var(--muted);margin-top:3px}
+.toggle{width:46px;height:27px;border-radius:999px;background:var(--hairline-strong);position:relative;transition:background .25s;flex-shrink:0}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle.on::after{transform:translateX(19px)}
+.time-input{border:1px solid var(--hairline-strong);border-radius:10px;padding:8px 12px;font-size:15px;color:var(--ink);background:var(--surface-2);width:110px;text-align:center}
+.reset-btn{font-size:13px;color:var(--m-ame);padding:14px 0;letter-spacing:.04em}
+.set-foot{font-size:11px;color:var(--muted);line-height:1.8;margin-top:20px}
+.acc{border-bottom:1px solid var(--hairline)}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:16px 2px;font-size:13px;color:var(--ink);letter-spacing:.06em;user-select:none;-webkit-user-select:none}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary::after{content:"";width:7px;height:7px;margin-left:auto;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex-shrink:0}
+.acc[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.acc-sub{font-size:11px;color:var(--muted);letter-spacing:.04em}
+.ex-l{font-size:11px;color:var(--muted);margin-bottom:6px}
+.ai-note{font-size:11px;color:var(--muted);margin:0 2px 16px;letter-spacing:.03em;min-height:14px;line-height:1.6}
+.reflect-actions{display:flex;gap:10px;margin:2px 0 8px}
+.r-action{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:14px;padding:13px 10px;font-size:12.5px;color:var(--ink);letter-spacing:.02em;line-height:1.35;text-align:center;transition:background .2s}
+.r-action:disabled{opacity:.4;cursor:default}
+.r-action .sp{width:15px;height:15px;flex-shrink:0}
+.u-seg{display:flex;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:3px;gap:3px;margin-bottom:22px}
+.u-seg button{flex:1;padding:10px;border-radius:9px;font-size:13px;color:var(--ink-soft);transition:all .18s}
+.u-seg button.sel{background:var(--surface-2);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.06);font-weight:500}
+.u-angle{display:flex;align-items:center;gap:12px;margin:-8px 2px 18px}
+.u-angle .ex-l{margin-bottom:0;flex-shrink:0}
+.u-angle-sel{flex:1;font-family:inherit;font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--hairline-strong);border-radius:10px;padding:9px 10px;outline:none}
+.u-gen{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--accent);color:#fff;border-radius:14px;padding:16px;font-size:14px;letter-spacing:.06em;transition:opacity .2s}
+.u-gen:disabled{opacity:.45}
+.u-gen .sp{width:16px;height:16px}
+@media (prefers-reduced-motion: reduce){
+*{animation:none !important;transition:none !important}
+}
+.nav-logo,.nav-foot{display:none}
+.hist-detail{display:none}
+@media (min-width:900px){
+.app{max-width:none;box-shadow:none;
+    display:grid;grid-template-columns:196px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);}
+.topbar{grid-column:2;grid-row:1;padding:14px 26px 12px}
+.topbar .title{display:none}
+.topbar .logo-mark,.topbar .date-sep{display:none}
+.nav{grid-column:1;grid-row:1/3;position:static;height:auto;
+    flex-direction:column;align-items:stretch;gap:2px;padding:18px 12px 14px;
+    background:var(--paper);border-top:none;border-right:1px solid var(--hairline);
+    backdrop-filter:none;-webkit-backdrop-filter:none;}
+.app.kb-open .nav{display:flex}
+.nav-logo{display:inline-block;font-size:23px;margin:2px 0 18px 10px;align-self:flex-start;padding-bottom:6px}
+.nav-logo::after{width:17px;height:2.5px}
+.nav-logo::before{width:5px;height:5px}
+.nav button{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 12px;border-radius:10px;color:var(--ink-soft)}
+.nav button.active{background:var(--surface-2);color:var(--accent)}
+.nav .n-ico{width:17px;height:17px}
+.nav .n-lbl{font-size:13px;letter-spacing:.06em}
+.nav-foot{display:block;margin-top:auto;padding:8px 10px;font-size:10.5px;color:var(--muted);line-height:1.9;letter-spacing:.02em}
+.nav-foot b{font-weight:500;color:var(--ink-soft);border:1px solid var(--hairline-strong);border-radius:4px;padding:0 5px;background:var(--surface);font-size:10px;margin:0 2px}
+.screen{grid-column:2;grid-row:2}
+.screen .pad{max-width:760px;margin:0 auto;padding:22px 26px 48px}
+#screen-history{overflow:hidden}
+#screen-history .pad{max-width:1120px;height:100%;display:flex;align-items:stretch;padding-bottom:0}
+.hist-cal{flex:0 0 400px;min-width:0;overflow-y:auto;padding:0 32px 32px 0}
+.hist-detail{display:block;flex:1 1 auto;min-width:0;overflow-y:auto;border-left:1px solid var(--hairline);padding:0 6px 44px 32px}
+.hd-date{font-family:var(--hand);font-size:18px;letter-spacing:.08em}
+.hd-sub{font-size:12px;color:var(--muted);margin:4px 0 16px}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.sheet{width:min(560px,94%);margin:0 auto}
+}
+.enikki-entry{display:flex;align-items:center;gap:12px;width:100%;background:var(--surface);
+  border:1px solid var(--hairline);border-radius:14px;padding:13px 16px;margin-top:18px;text-align:left}
+.enikki-entry .ico{color:var(--accent);flex-shrink:0;width:20px;height:20px}
+.enikki-entry .ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.enikki-entry .et{min-width:0}
+.enikki-entry .t{font-size:13.5px;display:block}
+.enikki-entry .s{font-size:11px;color:var(--muted);display:block;margin-top:1px}
+.enikki-entry .go{margin-left:auto;color:var(--muted);font-size:16px}
+.fb-tools{display:flex;gap:10px;margin-bottom:16px}
+.fb-search{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--hairline-strong);border-radius:999px;background:var(--surface-2);padding:0 14px;color:var(--muted);min-width:0}
+.fb-search svg{width:15px;height:15px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.fb-search input{flex:1;min-width:0;border:none;background:none;outline:none;font-size:13px;padding:10px 0;color:var(--ink)}
+.fb-search input::placeholder{color:var(--muted)}
+.fb-add{width:40px;height:40px;border-radius:50%;background:var(--accent);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.fb-card{background:var(--surface-2);border:1px solid var(--hairline);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer;animation:fade .3s ease}
+.fb-top{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+.fb-title{font-family:var(--hand);font-size:14.5px;font-weight:500;letter-spacing:.04em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-date{font-size:10.5px;color:var(--muted);flex-shrink:0}
+.fb-from{display:inline-block;font-size:10px;color:var(--accent);border:1px solid rgba(156,74,80,.35);border-radius:999px;padding:1px 8px;margin-bottom:6px}
+.fb-body{font-size:12.5px;color:var(--ink-soft);line-height:1.8;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.db-search{position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;color:var(--ink-soft);display:flex;align-items:center;justify-content:center;z-index:1}
+.db-search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+mark{background:rgba(156,74,80,.16);color:inherit;border-radius:3px;padding:0 1px}
+*{animation:none!important;transition:none!important}
+</style>
+<style id="changes" media="not all">
+/* 改善案。現状とまったく同じマークアップに重ねる。 */
+:root{--muted:#746E66}
+
+/* 02　補足・操作・本文・見出し。矢印や＋の記号は元の寸法。 */
+.topbar .date,.nav .n-lbl,.feed-label,.murmur .time,.dg-meta,.dg-fold,
+.reflect-gathered .g-count,.dest-cap,.dengon .d-hint,.weekrow div,.cal-legend,
+.enikki-entry .s,.sb-section-label,.sb-dengon-to,.sb-murmur .t,.ex-l,.ai-note,
+.fb-date,.fb-from,.acc-sub,.set-foot,.nav-foot,.nav-foot b{font-size:12px}
+.murmur .time,.sb-murmur .t{width:44px}
+.topbar .title{font-size:20px}
+.cal-head .cal-title,.sheet-head .sh-date{font-size:18px}
+.henji-btn,.r-action,.fb-body,.cell .num{font-size:13px}
+.enikki-entry .t,.acc>summary{font-size:14px}
+.dg-text,.dengon textarea,.sb-dengon,.fb-title{font-size:15px}
+.sb-reflect,.fb-search input{font-size:16px}
+@media(min-width:401px){.topbar .date{font-size:13px}}
+@media(min-width:900px){.nav .n-lbl{font-size:13px}.nav-logo{font-size:22px}}
+
+/* 03　入力中は従来の文末。下タブと操作欄の分だけスクロール領域を縮める。 */
+@media(max-width:599px) and (min-height:600px){
+  .app:not(.kb-open) #screen-reflect{margin-bottom:150px}
+  .app:not(.kb-open) #screen-reflect .pad{padding-bottom:24px}
+  .app:not(.kb-open) #reflectBody{animation:none}
+  .app:not(.kb-open) #saveReflect{
+    position:absolute;bottom:86px;left:22px;width:calc(100% - 44px);
+    height:52px;margin:0;
+  }
+}
+
+/* 04　アイコンの線は拡大しない。 */
+.icon-btn,.db-nav,.db-search,.cal-nav button,.fb-add{width:44px;height:44px}
+.db-label,.post-btn,.henji-btn,.dg-fold,.dest-chip,.u-seg button,.u-angle-sel,
+.time-input,.fb-search,.nav button{min-height:44px}
+.toggle::before{content:"";position:absolute;inset:-9px 0}
+.time-input{width:132px}
+@media(max-width:400px){.topbar-actions{gap:4px}.topbar .streak{padding-inline:6px}}
+
+/* 05　実装時は heatColor(3) を変える。ここでは現状のインライン色に重ねる。 */
+.cell.lv2 .num,.cell.lv3 .num{color:var(--ink)}
+.cell.lv3,.cl-cells i:nth-child(4){background:#C09296 !important}
+
+/* 06　見本は静止画なので、検索欄を選んだ状態もクラスで再現。 */
+.compose:focus-within,.reflect-box:focus-within,.fb-search:focus-within,.fb-search.focused{
+  outline:2px solid var(--accent);outline-offset:2px
+}
+
+/* 07　下タブと1列を維持。 */
+@media(min-width:431px) and (max-width:899px){
+  .app{max-width:640px}
+  .hist-cal{max-width:480px;margin-inline:auto}
+}
+@media(min-width:600px) and (max-width:899px){
+  .pad,.topbar,.sheet-body,.sheet-head{padding-inline:32px}
+}
+
+/* 08　PCだけ選択日と今日を分ける。 */
+@media(min-width:900px){
+  .cell.sel{box-shadow:inset 0 0 0 2px white,inset 0 0 0 4px var(--ink)}
+  .cell.today{outline:0}
+  .cell.today::after{content:"";position:absolute;bottom:7px;width:12px;height:2px;background:var(--ink)}
+  .cell.today.lv4::after{background:white}
+}
+
+/* 09　0日だけ表示を弱める。 */
+.topbar .streak.zero{padding:0;border:0;background:none}
+.topbar .streak.zero,.topbar .streak.zero b{font-size:12px;font-weight:400;color:var(--muted)}
+</style>
+<!-- 共通部と記録。左右で同じテンプレートを使う。 -->
+<template id="heading">
+<div class="topbar">
+    <div>
+      <div class="date"><span class="logo-mark">文</span><span class="date-sep" style="margin:0 8px;color:var(--hairline-strong)">|</span><span id="todayDate"><span class="dy">2026年</span>6月18日 (木)</span></div>
+      <div class="title" id="screenTitle"></div>
+    </div>
+    <div class="topbar-actions">
+      <div class="streak">つづけて <b id="streakNum">5</b> 日</div>
+      <button class="icon-btn sync-badge off" id="syncBadge" aria-label="同期を準備できません" title="同期を準備できません">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.5 18.5H7a4 4 0 1 1 .64-7.95A5.5 5.5 0 0 1 18.4 9.7 4.4 4.4 0 0 1 17.5 18.5z"></path>
+          <path class="sb-slash" d="M5.5 20L19 5.5" style="display:none"></path>
+        </svg>
+      </button>
+      <button class="icon-btn" id="openSettings" aria-label="設定">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </div>
+  </div>
+</template>
+<template id="tabs">
+<div class="nav">
+    <span class="logo-mark nav-logo" aria-hidden="true">文</span>
+    <button data-screen="murmur">
+      <svg class="n-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+      <span class="n-lbl">呟き</span>
+    </button>
+    <button data-screen="reflect">
+      <svg class="n-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
+      <span class="n-lbl">振り返り</span>
+    </button>
+    <button data-screen="history">
+      <svg class="n-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="18" rx="3"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+      <span class="n-lbl">履歴</span>
+    </button>
+    <button data-screen="utsuroi">
+      <svg class="n-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 15l4-4 3.5 3L18 8"></path><circle cx="18" cy="8" r="1.3" fill="currentColor" stroke="none"></circle><path d="M3 20h18"></path></svg>
+      <span class="n-lbl">うつろい</span>
+    </button>
+    <button data-screen="fubako">
+      <svg class="n-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l9-4.5L21 8v9.5A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"></path><path d="M3 8h18"></path><path d="M9 12h6"></path></svg>
+      <span class="n-lbl">文箱</span>
+    </button>
+    <div class="nav-foot" aria-hidden="true"><b>←</b><b>→</b> 日をめくる ・ <b>N</b> 呟く</div>
+  </div>
+</template>
+<template id="page-empty">
+<div class="screen active" id="screen-murmur">
+    <div class="pad">
+      <div class="daybar">
+        <button class="db-nav" id="dayPrev" aria-label="前の日">‹</button>
+        <button class="db-label" id="dayLabel">きょう</button>
+        <button class="db-nav" id="dayNext" aria-label="次の日" disabled>›</button>
+        <input type="date" id="dayPicker" class="db-picker" max="2026-06-18">
+        <button class="db-search" id="murmurSearchBtn" type="button" aria-label="呟きを探す" title="呟きを探す">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
+        </button>
+      </div>
+
+
+      <div class="day-body" id="murmurBody">
+
+      <div class="compose">
+        <textarea id="murmurInput" placeholder="いま、なにを思ってる?" rows="1"></textarea>
+        <div class="row">
+          <div></div>
+          <button class="post-btn" id="postBtn" disabled>のこす</button>
+        </div>
+      </div>
+      <div class="feed-label" id="feedLabel">きょうの呟き</div>
+      <div id="murmurFeed"><div class="empty"><span class="big">まだ、しずかです</span>ひとことの呟きから、今日をはじめましょう。</div></div>
+      </div>
+    </div>
+  </div>
+</template>
+<template id="page-letter">
+<div class="screen active" id="screen-murmur">
+    <div class="pad">
+      <div class="daybar">
+        <button class="db-nav" id="dayPrev" aria-label="前の日">‹</button>
+        <button class="db-label" id="dayLabel">きょう</button>
+        <button class="db-nav" id="dayNext" aria-label="次の日" disabled>›</button>
+        <input type="date" id="dayPicker" class="db-picker" max="2026-06-18">
+        <button class="db-search" id="murmurSearchBtn" type="button" aria-label="呟きを探す" title="呟きを探す">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
+        </button>
+      </div>
+
+
+      <div class="day-body" id="murmurBody">
+      <div class="dg-letter open" id="dengonLetter" style="display: block;">
+        <div class="dg-note">
+          <div class="dg-meta" id="dgFrom"><span>きのうのわたしから</span></div>
+          <div class="dg-text" id="dgText">急がなくていいよ。帰りに川沿いを歩いてみて。</div>
+
+
+
+          <div class="note-foot">
+            <button class="henji-btn" id="henjiBtn" type="button" style="display: inline-block;">返事を書く</button>
+            <button class="dg-fold" id="dgFold" type="button">たたむ</button>
+          </div>
+        </div>
+      </div>
+      <div class="compose">
+        <textarea id="murmurInput" placeholder="いま、なにを思ってる?" rows="1"></textarea>
+        <div class="row">
+          <div></div>
+          <button class="post-btn" id="postBtn" disabled>のこす</button>
+        </div>
+      </div>
+      <div class="feed-label" id="feedLabel">きょうの呟き</div>
+      <div id="murmurFeed"><div class="murmur" data-id="m00">
+      <span class="time time-wrap"><span class="time-text">18:24</span><input type="time" class="time-picker" value="18:24" aria-label="時刻を変更"></span>
+      <div class="track"><span class="mark-wrap"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span></div>
+      <div class="body">帰り道、紫陽花の色が昨日より濃い。
+      </div></div><div class="murmur" data-id="m01">
+      <span class="time time-wrap"><span class="time-text">14:10</span><input type="time" class="time-picker" value="14:10" aria-label="時刻を変更"></span>
+      <div class="track"><span class="mark-wrap"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span></div>
+      <div class="body">図書館の窓際で、読みかけの本をひらく。
+      </div></div><div class="murmur" data-id="m02">
+      <span class="time time-wrap"><span class="time-text">11:42</span><input type="time" class="time-picker" value="11:42" aria-label="時刻を変更"></span>
+      <div class="track"><span class="mark-wrap"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span></div>
+      <div class="body">雨があがった。少し遠回りしよう。
+      </div></div><div class="murmur" data-id="m03">
+      <span class="time time-wrap"><span class="time-text">08:05</span><input type="time" class="time-picker" value="08:05" aria-label="時刻を変更"></span>
+      <div class="track"><span class="mark-wrap"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span></div>
+      <div class="body">朝の珈琲をゆっくり淹れた。
+      </div></div></div>
+      </div>
+    </div>
+  </div>
+</template>
+<template id="page-reflect">
+<div class="screen active" id="screen-reflect">
+    <div class="pad">
+      <div class="daybar">
+        <button class="db-nav" id="dayPrevR" aria-label="前の日">‹</button>
+        <button class="db-label" id="dayLabelR">きょう</button>
+        <button class="db-nav" id="dayNextR" aria-label="次の日" disabled>›</button>
+        <input type="date" id="dayPickerR" class="db-picker" max="2026-06-18">
+      </div>
+      <div class="day-body" id="reflectBody">
+      <div class="reflect-gathered">
+        <div class="g-top">
+          <div class="g-title" id="gTitle">きょう集めた呟き</div>
+          <div class="g-count" id="gCount">4 件</div>
+        </div>
+        <div class="g-list" id="gList"><div class="g-item"><span class="gd"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>朝の珈琲をゆっくり淹れた。</span></div><div class="g-item"><span class="gd"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>雨があがった。少し遠回りしよう。</span></div><div class="g-item"><span class="gd"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>図書館の窓際で、読みかけの本をひらく。</span></div><div class="g-item"><span class="gd"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>帰り道、紫陽花の色が昨日より濃い。</span></div></div>
+      </div>
+      <div class="reflect-actions">
+        <button class="r-action" id="aiDraftBtn">
+          <svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>
+          <span>呟きからAI下書き</span>
+        </button>
+      </div>
+      <div class="ai-note" id="aiNote"></div>
+      <div class="reflect-box">
+        <textarea id="reflectInput" placeholder="ゆっくり、書きたいことを。">雨のあとの道を歩いた。
+立ち止まる時間も、今日は心地よかった。</textarea>
+      </div>
+      <div class="dengon" id="dengonWrap" style="display: block;">
+        <div class="d-label"><span class="d-dot"></span><span id="dengonLabel">未来のわたしへ、ひとこと</span></div>
+        <div class="dest-row">
+          <span class="dest-cap">あて先：</span>
+          <button class="dest-chip sel" id="destTomorrow" type="button">あした</button>
+          <button class="dest-chip" id="destPick" type="button">日付をえらぶ<input type="date" id="destDate" aria-label="あて先の日付" tabindex="-1" min="2026-06-19"></button>
+        </div>
+        <div class="dest-row">
+          <button class="dest-chip chip-kokoromi" id="destKokoromi" type="button" aria-pressed="false"><span class="mark"></span>こころみにする</button>
+        </div>
+        <textarea id="dengonInput" rows="2" placeholder="その日のわたしに、伝えておきたいこと" style="height: 78px;"></textarea>
+        <div class="d-hint" id="dengonHint">えらんだ日の朝、呟き画面に結んで届きます。書かなくても文は出せます。</div>
+      </div>
+      <button class="save-btn" id="saveReflect">あしたへ文を出す</button>
+      <div class="saved-note" id="savedNote"></div>
+      </div>
+    </div>
+  </div>
+</template>
+<template id="page-history">
+<div class="screen active" id="screen-history">
+    <div class="pad">
+      <div class="hist-cal">
+        <div class="cal-head">
+          <div class="cal-title" id="calTitle">2026年 6月</div>
+          <div class="cal-nav">
+            <button id="prevMonth" aria-label="前の月">‹</button>
+            <button id="nextMonth" aria-label="次の月">›</button>
+          </div>
+        </div>
+        <div class="weekrow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>
+        <div class="calgrid" id="calGrid">
+          <div class="cell blank"></div>
+          <div class="cell" data-ds="2026-06-01"><div class="num">1</div></div>
+          <div class="cell" data-ds="2026-06-02"><div class="num">2</div></div>
+          <div class="cell" data-ds="2026-06-03"><div class="num">3</div></div>
+          <div class="cell" data-ds="2026-06-04"><div class="num">4</div></div>
+          <div class="cell" data-ds="2026-06-05"><div class="num">5</div></div>
+          <div class="cell" data-ds="2026-06-06"><div class="num">6</div></div>
+          <div class="cell" data-ds="2026-06-07"><div class="num">7</div></div>
+          <div class="cell" data-ds="2026-06-08"><div class="num">8</div></div>
+          <div class="cell" data-ds="2026-06-09"><div class="num">9</div></div>
+          <div class="cell" data-ds="2026-06-10"><div class="num">10</div></div>
+          <div class="cell" data-ds="2026-06-11"><div class="num">11</div></div>
+          <div class="cell" data-ds="2026-06-12"><div class="num">12</div></div>
+          <div class="cell" data-ds="2026-06-13"><div class="num">13</div></div>
+          <div class="cell has lv1" data-ds="2026-06-14" style="background: rgb(237, 227, 227);"><div class="num">14</div></div>
+          <div class="cell has lv2" data-ds="2026-06-15" style="background: rgb(217, 191, 193);"><div class="num">15</div></div>
+          <div class="cell has lv3" data-ds="2026-06-16" style="background: rgb(185, 138, 142);"><div class="num">16</div></div>
+          <div class="cell has lv4" data-ds="2026-06-17" style="background: rgb(138, 67, 72);"><div class="num">17</div></div>
+          <div class="cell has lv3 today" data-ds="2026-06-18" style="background: rgb(185, 138, 142);"><div class="num">18</div></div>
+          <div class="cell" data-ds="2026-06-19"><div class="num">19</div></div>
+          <div class="cell" data-ds="2026-06-20"><div class="num">20</div></div>
+          <div class="cell" data-ds="2026-06-21"><div class="num">21</div></div>
+          <div class="cell" data-ds="2026-06-22"><div class="num">22</div></div>
+          <div class="cell" data-ds="2026-06-23"><div class="num">23</div></div>
+          <div class="cell" data-ds="2026-06-24"><div class="num">24</div></div>
+          <div class="cell" data-ds="2026-06-25"><div class="num">25</div></div>
+          <div class="cell" data-ds="2026-06-26"><div class="num">26</div></div>
+          <div class="cell" data-ds="2026-06-27"><div class="num">27</div></div>
+          <div class="cell" data-ds="2026-06-28"><div class="num">28</div></div>
+          <div class="cell" data-ds="2026-06-29"><div class="num">29</div></div>
+          <div class="cell" data-ds="2026-06-30"><div class="num">30</div></div></div>
+        <div class="cal-legend" id="calLegend" data-built="1"><span>少ない</span><div class="cl-cells"><i style="background:transparent"></i><i style="background:#EDE3E3"></i><i style="background:#D9BFC1"></i><i style="background:#B98A8E"></i><i style="background:#8A4348"></i></div><span>多い</span></div>
+        <button class="enikki-entry" id="enikkiEntry" type="button">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 19.5V6a2 2 0 0 1 2-2h5v17H6a2 2 0 0 1-2-2z"></path><path d="M20 19.5V6a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 0 2-2z"></path></svg></span>
+          <span class="et"><span class="t">この月の絵日記</span><span class="s" id="enikkiSub">6月はまだ白紙です</span></span>
+          <span class="go">›</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+</template>
+<template id="page-utsuroi">
+<div class="screen active" id="screen-utsuroi">
+    <div class="pad">
+      <div class="u-seg" id="uSeg">
+        <button data-p="week" class="sel">今週</button>
+        <button data-p="month">今月</button>
+        <button data-p="custom">期間を選ぶ</button>
+      </div>
+      <div class="u-angle" id="uAngleRow" style="display: flex;">
+        <div class="ex-l">読み解きの角度</div>
+        <select class="u-angle-sel" id="uAngle" aria-label="読み解きの角度"><option value="base">きほんの読み解き</option><option value="d1">感情の波</option><option value="d2">大切にしているもの</option><option value="d3">エネルギーの出入り</option><option value="d4">人との関わり</option><option value="d5">捉え直しの癖（追伸）</option><option value="d6">願いの粒</option><option value="d7">親友からの手紙</option><option value="d8">問いだけ返す</option><option value="d9">カーネギーの視点</option></select>
+      </div>
+      <div id="uReviewArea"><button class="u-gen" id="uGen">
+    <svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>
+    <span>今週をAIに読み解いてもらう</span></button>
+    <div class="ai-note" style="margin-top:12px;text-align:center">記録をAIアプリに送り、返ってきた読み解きを貼り付けて保存します。</div></div>
+    </div>
+  </div>
+</template>
+<template id="page-fubako">
+<div class="screen active" id="screen-fubako">
+    <div class="pad">
+      <div class="fb-tools">
+        <div class="fb-search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
+          <input id="fbSearch" type="search" placeholder="ことばで探す" aria-label="文箱をことばで探す">
+        </div>
+        <button class="fb-add" id="fbAdd" type="button" aria-label="文箱に仕舞う">＋</button>
+      </div>
+      <div id="fbList">
+    <div class="fb-card" data-id="a" role="button" tabindex="0">
+      <div class="fb-top"><span class="fb-title">雨の切れ間に</span><span class="fb-date">6月18日</span></div>
+      <span class="fb-from">今週の読み解き</span>
+      <div class="fb-body">川沿いの散歩、窓際の読書。予定を決めずに過ごした時間が、今週は何度も登場しました。</div>
+    </div>
+    <div class="fb-card" data-id="b" role="button" tabindex="0">
+      <div class="fb-top"><span class="fb-title">朝のひとり時間</span><span class="fb-date">6月8日</span></div>
+      <span class="fb-from">今月の読み解き</span>
+      <div class="fb-body">珈琲の香りで始まる朝。短い記録の中に、気持ちがほどける瞬間が残っています。</div>
+    </div></div>
+    </div>
+  </div>
+</template>
+<template id="sheet-settings">
+<div class="overlay show"></div>
+<div class="sheet show" id="settingsSheet">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <div class="sh-date">設定</div>
+    </div>
+    <div class="sheet-body">
+      <div class="set-row">
+        <div class="sr-l">
+          <div class="sr-t">書く時間のリマインド</div>
+          <div class="sr-d">毎日この時刻にそっとお知らせ</div>
+        </div>
+        <div class="toggle on" id="remToggle" role="switch" tabindex="0" aria-label="書く時間のリマインド" aria-checked="true"></div>
+      </div>
+      <div class="set-row" id="remTimeRow" style="opacity: 1;">
+        <div class="sr-l"><div class="sr-t">リマインド時刻</div></div>
+        <input type="time" class="time-input" id="remTime" value="21:00">
+      </div>
+
+      <details class="acc">
+        <summary>同期（複数端末）<span class="acc-sub" id="accSyncSub"></span></summary>
+      </details>
+      <details class="acc">
+        <summary>AIへのお願い（プロンプト）</summary>
+      </details>
+      <details class="acc">
+        <summary>読み解きの角度<span class="acc-sub" id="accAngleSub">9件</span></summary>
+      </details>
+      <details class="acc">
+        <summary>エクスポート</summary>
+      </details>
+      <details class="acc">
+        <summary>バックアップ（丸ごと・復元用）</summary>
+      </details>
+      <button class="reset-btn" id="resetData">すべての記録を消して、まっさらに</button>
+      <div class="set-foot">「文（ふみ）」は、きのうのわたしから届いた便りを今日のわたしが読み、あしたのわたしへ短い文を出す日記です。その場の呟きと一日の振り返りをゆるやかに束ね、出した文は履歴やうつろいでいつでも読み返せます。書かなかった日も、物語が途切れたのではなく、しばらく便りが無かっただけ。差し色の朱は、手紙に封をする封蝋の色です。</div>
+    </div>
+  </div>
+</template>
+<template id="sheet-detail">
+<div class="overlay show"></div>
+<div class="sheet show" id="detailSheet">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <div class="sh-date" id="detailDate">6月17日 (水)</div>
+      <div class="sh-sub" id="detailSub">5 件の呟き ・ 振り返りあり</div>
+    </div>
+    <div class="sheet-body" id="detailBody"><div class="sb-section-label">振り返り</div><div class="sb-reflect">傘を閉じると、鳥の声がよく聞こえた。</div><div class="sb-section-label" style="margin-top:22px">伝言</div><div class="sb-dengon"><span class="sb-dengon-to">6月18日のわたしへ</span>急がなくていいよ。帰りに川沿いを歩いてみて。</div><div class="sb-section-label" style="margin-top:22px">呟き</div><div class="sb-murmur"><span class="t">06:30</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>早起きして、窓を開けた。</span></div><div class="sb-murmur"><span class="t">08:05</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>朝の珈琲をゆっくり淹れた。</span></div><div class="sb-murmur"><span class="t">11:42</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>雨があがった。少し遠回りしよう。</span></div><div class="sb-murmur"><span class="t">14:10</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>図書館の窓際で、読みかけの本をひらく。</span></div><div class="sb-murmur"><span class="t">18:24</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>帰り道、紫陽花の色が昨日より濃い。</span></div></div>
+  </div>
+</template>
+<template id="side">
+<div class="hist-detail" id="histDetail">
+        <div class="hd-date" id="histDate">6月17日 (水)</div>
+        <div class="hd-sub" id="histSub">5 件の呟き ・ 振り返りあり</div>
+        <div class="hd-body" id="histBody"><div class="sb-section-label">振り返り</div><div class="sb-reflect">傘を閉じると、鳥の声がよく聞こえた。</div><div class="sb-section-label" style="margin-top:22px">伝言</div><div class="sb-dengon"><span class="sb-dengon-to">6月18日のわたしへ</span>急がなくていいよ。帰りに川沿いを歩いてみて。</div><div class="sb-section-label" style="margin-top:22px">呟き</div><div class="sb-murmur"><span class="t">06:30</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>早起きして、窓を開けた。</span></div><div class="sb-murmur"><span class="t">08:05</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>朝の珈琲をゆっくり淹れた。</span></div><div class="sb-murmur"><span class="t">11:42</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>雨があがった。少し遠回りしよう。</span></div><div class="sb-murmur"><span class="t">14:10</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>図書館の窓際で、読みかけの本をひらく。</span></div><div class="sb-murmur"><span class="t">18:24</span><span class="d"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></span><span>帰り道、紫陽花の色が昨日より濃い。</span></div></div>
+      </div>
+</template>
+<script>
+// 各画面を一度だけ組み立て、左右に同じ静止状態を渡す。
+// iframe は実寸のメディアクエリ・vh・フォントを保つために使う。
+const part = id => document.getElementById(id).content.cloneNode(true);
+const css = id => document.getElementById(id).textContent;
+const fit = new ResizeObserver(entries => {
+  for(const {target,contentRect} of entries){
+    const frame = target.firstElementChild;
+    frame.style.transform = 'scale(' + contentRect.width / Number(frame.width) + ')';
+  }
+});
+function snapshot(key){
+  const app = document.createElement('div');
+  app.className = 'app';
+  const page = {tablet:'letter',desktop:'history',settings:'history',detail:'history'}[key] || key;
+  const tab = ['empty','letter'].includes(page) ? 'murmur' : page;
+  app.append(part('heading'), part('page-'+page), part('tabs'));
+  const active = app.querySelector('[data-screen="'+tab+'"]');
+  active.classList.add('active');
+  app.querySelector('#screenTitle').textContent = active.textContent.trim();
+  if(key==='empty'){
+    app.querySelector('#streakNum').textContent = '0';
+    app.querySelector('.streak').classList.add('zero');
+  }
+  if(key==='settings'||key==='detail') app.append(part('sheet-'+key));
+  if(key==='desktop'){
+    app.querySelector('[data-ds="2026-06-17"]').classList.add('sel');
+    app.querySelector('.pad').append(part('side'));
+  }
+  if(key==='fubako'){
+    app.classList.add('kb-open');
+    app.querySelector('.fb-search').classList.add('focused');
+  }
+  return app.outerHTML;
+}
+for(const article of document.querySelectorAll('article')){
+  const {width,height}=article.dataset;
+  const markup=snapshot(article.id);
+  const pair=article.querySelector('.pair');
+  for(const figure of pair.querySelectorAll('figure')){
+    const paper=figure.querySelector('.paper');
+    paper.style.maxWidth=width+'px';
+    paper.style.aspectRatio=width+'/'+height;
+    const frame=document.createElement('iframe');
+    frame.width=width;
+    frame.height=height;
+    frame.tabIndex=-1;
+    frame.inert=true;
+    frame.title=article.querySelector('h3').textContent+'・'+figure.querySelector('b').textContent;
+    const rules=css('faces')+css('current')+(figure.classList.contains('new')?css('changes'):'');
+    frame.srcdoc='<!doctype html><html lang="ja"><meta charset="utf-8"><style>'+rules+'</style><body>'+markup+'</body></html>';
+    paper.append(frame);
+    fit.observe(paper);
+  }
+  const buttons=article.querySelectorAll('.viewtools button');
+  for(const button of buttons) button.addEventListener('click',()=>{
+    const top=pair.getBoundingClientRect().top;
+    pair.dataset.view=button.value;
+    for(const other of buttons)other.setAttribute('aria-pressed',other===button);
+    if(top<0)pair.scrollIntoView({block:'start'});
+  });
+}
+</script>
+</body>
+</html>
