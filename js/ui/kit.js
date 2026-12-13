@@ -20,8 +20,9 @@
      openSheet(el または id, {focus, onClose})   同時に開くシートは 1 枚（別のシートは先に閉じる）。
      closeSheet() → Promise                       Esc・背面タップ・[data-sheet-close]・下スワイプ（スマホ）でも閉じる。
      sheetOpen(id?)                               開いているか。閉じると、開いた要素へフォーカスが戻る。
-     confirmDialog({title, body, note, actions:[{label, value, kind}], cancelLabel}) → Promise<value | null>
+     confirmDialog({title, body, note, actions:[{label, value, kind, run}], cancelLabel}) → Promise<value | null>
                                                   不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
+                                                  run を持つボタンは閉じずに run({setNote}) を呼ぶ（注記の差し替え用）。
      openViewer(src, alt)                         画像を画面いっぱいに。
      openMenu(anchor, [{label, value, checked}]) → Promise<value | undefined>
    ■ お知らせと取り消し
@@ -283,7 +284,8 @@ function wireSheet(el){
 }
 
 /* 確認ダイアログ。actions:[{label, value, kind:'primary'|'secondary'|'quiet', run}]
-   run を持つボタンは押してもダイアログを閉じない（例：「先にバックアップを書き出す」）。 */
+   run を持つボタンは押してもダイアログを閉じない（例：「先にバックアップを書き出す」）。
+   run には {setNote(文)} が渡る（済んだことを注記に反映する。注記は aria-live で読まれる）。 */
 export function confirmDialog(opts){
   return new Promise(resolve=>{
     const opener=document.activeElement;
@@ -296,7 +298,7 @@ export function confirmDialog(opts){
     d.innerHTML=html`
       <h2 class="dialog-title" id="${uid}t">${opts.title||''}</h2>
       ${opts.body?html`<p class="dialog-body" id="${uid}b">${opts.body}</p>`:''}
-      ${opts.note?html`<p class="dialog-note">${opts.note}</p>`:''}
+      <p class="dialog-note" aria-live="polite" ${opts.note?'':raw('hidden')}>${opts.note||''}</p>
       <div class="dialog-actions">
         ${(opts.actions||[]).map((a,i)=>html`<button type="button" class="btn btn--${a.kind||'secondary'}" data-i="${i}">${a.label}</button>`)}
         <button type="button" class="btn btn--quiet" data-cancel>${opts.cancelLabel||'やめる'}</button>
@@ -318,7 +320,11 @@ export function confirmDialog(opts){
       const b=e.target.closest&&e.target.closest('button'); if(!b) return;
       if(b.hasAttribute('data-cancel')) return finish(null);
       const a=(opts.actions||[])[Number(b.dataset.i)]; if(!a) return;
-      if(typeof a.run==='function'){ safely('confirm action', ()=>a.run()); return; }
+      if(typeof a.run==='function'){
+        const setNote=t=>{ const n=d.querySelector('.dialog-note'); if(n){ n.textContent=t||''; n.hidden=!t; } };
+        safely('confirm action', ()=>a.run({setNote}));
+        return;
+      }
       finish(a.value===undefined?true:a.value);
     });
     (topModal()||document.body).appendChild(d);

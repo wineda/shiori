@@ -15,7 +15,7 @@
    ■ バッジ  .badge（墨）／.badge--accent（紅の輪郭：こころみ）
    ■ チップ  <button class="chip" aria-pressed="false">（選べる小さな札。選択中は aria-pressed="true"）
    ■ セグメント  <div class="segmented" role="group" aria-label="…"><button aria-pressed="true">今週</button>…</div>
-                 項目の長さがまちまちなら .segmented--fit（幅を文字数に合わせる）
+                 項目の長さがまちまちなら .segmented--fit（幅を文字数に合わせる。入り切らないときだけ段を分ける）
    ■ スイッチ  <button class="switch" role="switch" aria-checked="false" aria-label="…"></button>
    ■ シート  <dialog class="sheet" id="…" aria-labelledby="…">
                <div class="sheet-grip" aria-hidden="true"></div>
@@ -28,6 +28,8 @@
    ■ 確認ダイアログ  kit.confirmDialog({title, body, actions}) が <dialog class="dialog"> を組み立てる（不可逆で稀な操作だけ）。
    ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。
    ■ トースト  kit.toast(msg) / kit.toast(msg, {action:{label, run}})。要素は kit が作る（.toast）。
+               置き場所は枠が決める：--toast-bottom（下からの高さ。下端に固定の帯がある画面はそのぶん上げる）と
+               --toast-shift（本文の列の中央へ寄せる横ずれ。css/shell.css）。シート・確認の上では窓の中央。
    ■ メニュー  kit.openMenu(anchor, items)。要素は kit が作る（.menu / .menu-item）。
    ■ 空状態  <div class="empty"><p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから…</p></div> */
 
@@ -162,7 +164,8 @@ button.list-row:active,a.list-row:active{background:var(--press)}
 .segmented>button:is([aria-pressed="true"],[aria-checked="true"],.sel){
   background:var(--card);color:var(--accent);font-weight:500;border-color:var(--line-strong);box-shadow:var(--shadow-1);
 }
-/* 項目の長さがまちまちのとき：幅を文字数に合わせる（狭い画面で折り返さない） */
+/* 項目の長さがまちまちのとき：幅を文字数に合わせる（項目の中では折り返さない。入り切らないときだけ段を分ける） */
+.segmented--fit{flex-wrap:wrap}
 .segmented--fit>button{flex:1 1 auto;white-space:nowrap}
 
 /* ---------- スイッチ ---------- */
@@ -286,7 +289,7 @@ dialog.viewer .icon-btn{position:fixed;top:calc(var(--sp-2) + var(--safe-t));rig
 
 /* ---------- トースト ---------- */
 .toast{
-  position:fixed;left:50%;z-index:60;
+  position:fixed;left:calc(50% + var(--toast-shift, 0px));z-index:60;
   bottom:calc(var(--toast-bottom, var(--sp-6)) + var(--safe-b));
   translate:-50% 0;
   display:flex;align-items:center;gap:var(--sp-2);
@@ -297,6 +300,7 @@ dialog.viewer .icon-btn{position:fixed;top:calc(var(--sp-2) + var(--safe-t));rig
   opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity var(--dur-2) var(--ease-out),translate var(--dur-2) var(--ease-out),visibility 0s linear var(--dur-2);
 }
+dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上では、窓の中央 */
 .toast.is-on{opacity:1;visibility:visible;pointer-events:auto;translate:-50% 0;transition-delay:0s}
 .toast:not(.is-on){translate:-50% 8px}
 .toast.has-action{padding-right:var(--sp-2)}

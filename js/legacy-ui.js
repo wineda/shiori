@@ -11,7 +11,7 @@
    - 保存先の日は、編集を始めたときの日（行内の入力欄は開いたときの ds を持つ）。 */
 import * as kit from './ui/kit.js';
 import * as shell from './ui/shell.js';
-import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, agoLabel, aheadLabel} from './core/dates.js';
+import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, nextDayKey, agoLabel, aheadLabel} from './core/dates.js';
 import {escapeHtml, mdToHtml, mdStrip, msHighlight} from './core/markdown.js';
 import {DEFAULT_PROMPTS, digestArr, draftContext, insightPrompt, enikkiRequest, shitaeRequest} from './core/ai.js';
 import {getDay, echoMeta, timeValue,
@@ -55,6 +55,7 @@ let growCompose=()=>{}, growReflect=()=>{}, growDengon=()=>{}, growHenji=()=>{};
 // passive＝日は同じ（同期の受信・復元・日付またぎのあとの描き直し）。入力中の欄は上書きしない。
 async function renderDay(passive){
   murmurDay=shell.getDay();
+  if(heldDay&&murmurDay!==heldDay) releaseHold();   // 書きつづけていた日を離れた
   const isToday=murmurDay===todayKey;
   $id('feedLabel').textContent=(isToday?'きょう':murmurDayLabel())+'の呟き';
   const inp=$id('murmurInput');
@@ -76,9 +77,9 @@ function updateReflectDayUI(){
   if(gt) gt.textContent=(isToday?'きょう':murmurDayLabel())+'集めた呟き';
   const sb=$id('saveReflect');
   if(sb) sb.textContent=isToday?'あしたへ文を出す':'この日から文を出す';
-  // あしたへの伝言は今日だけ（過去日には出さない）
+  // あしたへの伝言は今日だけ（過去日には出さない。日付をまたいでも書きつづけている日は別）
   const dgWrap=$id('dengonWrap');
-  if(dgWrap) dgWrap.style.display=isToday?'block':'none';
+  if(dgWrap) dgWrap.style.display=isWritingDay()?'block':'none';
 }
 // 日の記録を書き換えたあと、その日を映している所を描き直す
 async function refreshDayViews(ds){
@@ -415,7 +416,31 @@ let dengonDest='tomorrow'; // 書く側のあて先（'tomorrow' | 'YYYY-MM-DD'�
 let dengonKokoromi=false;  // 書く側の「こころみ」印（やってみることを託す文）
 let henjiOpenTo=null;      // 返事の入力欄を開いている文（宛先日）。書きかけは kit.draft の 'henji:'+宛先日
 let reflectSaved='';       // 表示中の日の、保存済みの振り返り（書きかけとの見分けに使う）
-function destKey(){ return dengonDest==='tomorrow'?tomorrowKey():dengonDest; }
+/* 日付をまたいでも書きつづけている日（＝またぐ前の「きょう」）。書きかけがあって「きょう」へ追従しなかったとき、
+   この日を映している間は、振り返りの画面を書き始めたときのまま保つ（伝言の欄・あて先・保存先）。
+   文を出す・ほかの日へ移る・さらに日が進む、で解ける。 */
+let heldDay=null;
+const isWritingDay=()=>murmurDay===todayKey||(!!heldDay&&murmurDay===heldDay);
+// 書く側から見た「あした」（書きつづけている日があれば、その翌日＝書き始めたときの「あした」）
+const writeTomorrowKey=()=>(heldDay&&murmurDay===heldDay)?nextDayKey(heldDay):tomorrowKey();
+function destKey(){ return dengonDest==='tomorrow'?writeTomorrowKey():dengonDest; }
+/* 過ぎた日あてになった書きかけの伝言を片づける。文面は捨てず、「あした」あての書きかけが無ければそこへ移す
+   （いちばん新しいあて先のものを 1 つ。こころみの印も一緒に）。 */
+function carryStaleDengonDrafts(){
+  const limit=(heldDay&&murmurDay===heldDay)?heldDay:todayKey;
+  const stale=kit.draft.keys().filter(k=>k.startsWith('dengon:')&&k.slice(7)<=limit).sort();
+  const t=writeTomorrowKey();
+  const keep=stale.length&&kit.draft.get('dengon:'+t)===null ? stale[stale.length-1].slice(7) : null;
+  if(keep){ kit.draft.move('dengon:'+keep, 'dengon:'+t); kit.draft.move('dengonkk:'+keep, 'dengonkk:'+t); }
+  kit.draft.keys().filter(k=>/^dengon(kk)?:/.test(k)&&k.slice(k.indexOf(':')+1)<=limit).forEach(k=>kit.draft.clear(k));
+}
+function releaseHold(){
+  if(!heldDay) return;
+  heldDay=null;
+  carryStaleDengonDrafts();
+  if(dengonDest!=='tomorrow'&&dengonDest<=todayKey) dengonDest='tomorrow';
+  setDateLimits();
+}
 // 呟き画面（今日）の伝言カードを描画。
 // 宛先日が来た未読の文（複数あれば宛先の新しい順に1通ずつ）→ 水引。今日読んだ文 → 畳んだ一行。
 function renderDengon(opts){
@@ -557,7 +582,9 @@ function setDengonDest(v, opts){
   chipT.classList.toggle('sel',isT); chipT.setAttribute('aria-pressed',isT?'true':'false');
   chipP.classList.toggle('sel',!isT); chipP.setAttribute('aria-pressed',isT?'false':'true');
   chipP.firstChild.textContent=isT?'日付をえらぶ':jpMD(v);
-  if(isT){ note.style.display='none'; }
+  const held=!!heldDay&&murmurDay===heldDay;
+  if(held){ const to=destKey(); note.textContent=jpMD(to)+'のわたしへ（日付が変わったので、'+(to===todayKey?'きょう':aheadLabel(to))+'届きます）'; note.style.display='block'; }
+  else if(isT){ note.style.display='none'; }
   else { note.textContent=jpMD(v)+'（'+aheadLabel(v)+'）のわたしへ'; note.style.display='block'; }
   // あて先の日の書きかけ → 無ければ、その日に結ばれている文を呼び出す（こころみの印も一緒に戻す）
   const dgEl=document.getElementById('dengonInput');
@@ -629,7 +656,7 @@ function updateSaveBtn(){
   const txt=document.getElementById('reflectInput').value.trim();
   // 今日なら「あしたへの伝言」だけでも文を出せる
   const dgEl=document.getElementById('dengonInput');
-  const dgTxt=(murmurDay===todayKey && dgEl)?dgEl.value.trim():'';
+  const dgTxt=(isWritingDay() && dgEl)?dgEl.value.trim():'';
   document.getElementById('saveReflect').disabled=!txt.length && !dgTxt.length;
 }
 async function renderGathered(){
@@ -668,15 +695,15 @@ async function loadReflection(opts){
   const val=dv!==null?dv:reflectSaved;
   if(inp.value!==val && (enter||document.activeElement!==inp)){ inp.value=val; growReflect(); }
   note.textContent=(dv!==null&&dv!==reflectSaved)?'書きかけがあります — まだ出していません':(day.reflection?'保存済み — いつでも書き直せます':'');
-  if(ds===todayKey && document.getElementById('dengonInput')){
+  if(isWritingDay() && document.getElementById('dengonInput')){
     if(enter){
-      // 過ぎた日あての書きかけは片づける
-      kit.draft.keys().filter(k=>/^dengon(kk)?:/.test(k)&&k.slice(k.indexOf(':')+1)<=todayKey).forEach(k=>kit.draft.clear(k));
+      // 過ぎた日あての書きかけは片づける（文面は「あした」あてへ移して残す）
+      carryStaleDengonDrafts();
       // 画面に入るたび、あて先と印はまっさらから（結んだ文を選べば復元される）。
       // ただし書きかけの伝言があれば、そのあて先をひらく。
       if(!kit.draft.get('dengon:'+destKey())){
         const pend=kit.draft.keys().filter(k=>k.startsWith('dengon:')).map(k=>k.slice(7)).sort()[0];
-        if(pend) dengonDest=(pend===tomorrowKey())?'tomorrow':pend;
+        if(pend) dengonDest=(pend===writeTomorrowKey())?'tomorrow':pend;
         else { dengonKokoromi=false; dengonDest='tomorrow'; }
       }
     }
@@ -688,21 +715,23 @@ async function loadReflection(opts){
 async function saveReflection(){
   const ds=murmurDay;   // 保存先は、いま映している日
   const txt=document.getElementById('reflectInput').value.trim();
+  const held=!!heldDay&&ds===heldDay;   // 日付をまたいでも書きつづけていた日（書き始めたときのあて先へ出す）
   const isToday=ds===todayKey;
+  const writing=isToday||held;
   const dgEl=document.getElementById('dengonInput');
-  const dgTxt=(isToday && dgEl)?dgEl.value.trim():'';
+  const dgTxt=(writing && dgEl)?dgEl.value.trim():'';
   if(!txt && !dgTxt) return;
   // 未来のわたしへの伝言（今日のみ・宛先日ごとに1通・上書き。空にして保存すると取り消し）
   const to=destKey(), kk=dengonKokoromi;
-  await saveReflectionData(ds, txt, (isToday && dgEl)?{to, text:dgTxt, kokoromi:kk}:null);
+  await saveReflectionData(ds, txt, (writing && dgEl)?{to, text:dgTxt, kokoromi:kk}:null, {held});
   kit.draft.clear('reflect:'+ds);
   if(txt) reflectSaved=txt;
   let dgToast='';
-  if(isToday && dgEl){
+  if(writing && dgEl){
     kit.draft.clear('dengon:'+to); kit.draft.clear('dengonkk:'+to);
     if(dgTxt){
       dgToast = kk ? jpMD(to)+'のわたしへ、こころみを結びました'
-              : to===tomorrowKey() ? 'あしたへ伝言を結びました'
+              : (!held && to===tomorrowKey()) ? 'あしたへ伝言を結びました'
               : jpMD(to)+'のわたしへ、文を結びました';
     }
     renderPending();
@@ -710,6 +739,13 @@ async function saveReflection(){
   if(txt) document.getElementById('savedNote').textContent='保存済み — いつでも書き直せます';
   refreshMeta();
   toast(txt ? (isToday?'あしたへ文を出しました':dayLabel(ds)+'から文を出しました') : dgToast||'あしたへ文を出しました');
+  if(held){
+    // 出し終えたら、この日はふつうの過去日に戻る
+    releaseHold();
+    updateReflectDayUI();
+    await loadReflection({enter:true});
+    renderDengon({keep:true});
+  }
 }
 
 /* ============ ai reflection draft (share bridge) ============ */
@@ -1157,6 +1193,7 @@ async function saveBackup(){
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     try{ localStorage.setItem('fumi:lastBackupAt', String(Date.now())); }catch(e){}   // 「まっさらに」の確認で見せる（端末の中だけの控え）
     toast('バックアップを保存しました');
+    return true;
   }catch(e){
     try{ await navigator.clipboard.writeText(json); toast('保存できない環境のためコピーしました'); }
     catch(e2){ toast('バックアップに失敗しました'); }
@@ -1218,7 +1255,7 @@ async function confirmResetData(){
     body:n+' 日分の呟きと振り返りが消えます。もとに戻せません。\n届いた文・文箱・読み解き・絵日記・設定は残ります。',
     note:last?('この端末で最後にバックアップを保存したのは '+last+' です。'):'この端末では、まだバックアップを保存していません。',
     actions:[
-      {label:'先にバックアップを保存する', kind:'secondary', run:()=>saveBackup()},
+      {label:'先にバックアップを保存する', kind:'secondary', run:async({setNote})=>{ if(await saveBackup()) setNote('いま、バックアップを保存しました。'); }},
       {label:n+' 日分をすべて消す', value:'reset', kind:'secondary'}
     ]
   });
@@ -1546,12 +1583,16 @@ kit.bus.on('day:changed', ({passive})=>renderDay(!!passive));
 kit.bus.on('today:changed', async({today:now, prev, follow})=>{
   // 書きかけの呟きは「きょう」に付いていく（保存は押した瞬間の日付）
   if(follow) kit.draft.move('murmur:'+prev, 'murmur:'+now);
-  // 「あした」あての書きかけの伝言は、新しい「あした」へ（あて先が過ぎた日にならないように）
-  if(kit.draft.get('dengon:'+now)!==null&&kit.draft.get('dengon:'+tomorrowKey())===null){
-    kit.draft.move('dengon:'+now, 'dengon:'+tomorrowKey());
-    kit.draft.move('dengonkk:'+now, 'dengonkk:'+tomorrowKey());
+  if(heldDay&&nextDayKey(heldDay)<now) releaseHold();   // 書きつづけている間に、さらに日が進んだ
+  if(!follow&&!heldDay&&murmurDay===prev&&shell.getDay()===prev){
+    // 「きょう」を書いている途中で日付が変わった：この日を映している間は、書き始めたときのまま保つ
+    // （伝言の欄・あて先・控えを付け替えない。文を出せば、この日から、書いたときのあて先へ出る）
+    heldDay=prev;
+  } else if(!heldDay){
+    // 書きかけの伝言のうち、過ぎた日あてになったものは、新しい「あした」あてへ
+    carryStaleDengonDrafts();
+    if(dengonDest!=='tomorrow'&&dengonDest<=todayKey) dengonDest='tomorrow';
   }
-  if(dengonDest!=='tomorrow'&&dengonDest<=todayKey) dengonDest='tomorrow';
   setDateLimits();
   await refreshMeta();
   if(shell.getScreen()==='history') await renderCalendar();
@@ -1572,8 +1613,7 @@ kit.bus.on('key:escape', ()=>{
 kit.bus.on('key:arrow', ({dir})=>{ if(shell.getScreen()==='history'&&isWide()) shiftDetailDay(dir); });
 // 日付に上限・下限のある入力欄を、いまの「きょう」に合わせる
 function setDateLimits(){
-  const dMin=new Date(today); dMin.setDate(dMin.getDate()+1);
-  $id('destDate').min=fmtKey(dMin);
+  $id('destDate').min=writeTomorrowKey();
   ['uFrom','uTo','exFrom','exTo'].forEach(id=>{ $id(id).max=todayKey; });
 }
 // 書きかけがあるか（日付をまたいだとき、「きょう」へ自動で追従してよいかの判断に使う）
@@ -1622,7 +1662,7 @@ export async function mount(){
   $id('destTomorrow').onclick=()=>setDengonDest('tomorrow');
   const destDate=$id('destDate');
   $id('destPick').onclick=()=>{ try{ destDate.showPicker?destDate.showPicker():destDate.click(); }catch(e){ destDate.click(); } };
-  destDate.onchange=()=>{ if(destDate.value && destDate.value>todayKey) setDengonDest(destDate.value); };
+  destDate.onchange=()=>{ if(destDate.value && destDate.value>=writeTomorrowKey()) setDengonDest(destDate.value); };
   // こころみの印
   $id('destKokoromi').onclick=()=>{ setDengonKokoromi(!dengonKokoromi); saveDengonDraft(); };
   // こころみのリレー（つづきを結ぶ）
@@ -1824,7 +1864,7 @@ export function wireSyncUI(){
 
 /* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
 export function getState(){
-  return {murmurDay, calMonth, detailDay, utsuroiPeriod, utsuroiAngle, dengonState, dengonDest, dengonKokoromi,
+  return {murmurDay, heldDay, calMonth, detailDay, utsuroiPeriod, utsuroiAngle, dengonState, dengonDest, dengonKokoromi,
     enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen, fubakoQuery};
 }
 export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar, renderUtsuroi, renderFubako,

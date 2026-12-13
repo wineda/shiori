@@ -26,7 +26,8 @@
    ■ マークアップの約束
      ナビ：<button class="nav-item" data-action="nav" data-screen="…">。選択中は aria-current="page"。
      画面：<section class="screen" id="screen-…">。日付ナビを使う画面は .screen--day。
-     主ボタン：data-primary を付けると Ctrl/⌘+Enter で押される（入力欄から近い順に探す）。 */
+     主ボタン：data-primary を付けると Ctrl/⌘+Enter で押される（入力欄から近い順に探す。
+               シート・確認ダイアログが開いている間は、その dialog の中だけを探す）。 */
 import * as kit from './kit.js';
 import {fmtKey, todayKey, refreshToday, jpDateShort, agoLabel} from '../core/dates.js';
 
@@ -34,7 +35,7 @@ const {bus}=kit;
 const SCREENS=['murmur','reflect','history','utsuroi','fubako'];
 const TITLES={murmur:'呟き',reflect:'振り返り',history:'履歴',utsuroi:'うつろい',fubako:'文箱'};
 const DAY_SCREENS=new Set(['murmur','reflect']);
-const SEARCH_SCREENS=new Set(['murmur','reflect','history']);
+const SEARCH_SCREENS=new Set(['murmur','history']);
 const $=id=>document.getElementById(id);
 
 const app=kit.createStore({screen:'murmur', day:todayKey});
@@ -197,7 +198,8 @@ function updateScrolled(){
 /* ============ ビューポート ============
    --app-h：実測の可視高さ（インストール版で 100dvh がずれる端末・iOS のキーボード対策）。
    ピンチで拡大している間は触らない（拡大中の値を入れると枠が縮んで壊れる）。
-   .kb-open：ソフトキーボードが出ている間だけ（タッチ端末で、文字の入力欄にフォーカスがあり、可視高さが大きく縮んだとき）。 */
+   .kb-open：ソフトキーボードが出ている間だけ（タッチ端末で、文字の入力欄にフォーカスがあり、可視高さが大きく縮んだとき）。
+             欄からフォーカスが外れても、押している最中は外さない（指が離れて少し経ってから。下端の主ボタンを下タブに奪わせない）。 */
 let baseH=0, baseW=0;
 function measureViewport(){
   const vv=window.visualViewport;
@@ -210,14 +212,27 @@ function measureViewport(){
   else if(h>baseH) baseH=h;
   updateKeyboard(h);
 }
-function updateKeyboard(h){
+let kbTimer=0, pressing=false;
+function updateKeyboard(h, lazy){
   const el=$('app'); if(!el) return;
+  clearTimeout(kbTimer);
+  const vv=window.visualViewport;
+  // ピンチで拡大している間は付けない（可視高さが縮むのは拡大のせいで、キーボードではない）
+  if(vv&&vv.scale>1.01){ el.classList.remove('kb-open'); return; }
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
   const typing=kit.isTextField(document.activeElement);
   let open=false;
   if(touch&&typing){
-    if(window.visualViewport) open=(baseH-(h||Math.round(window.visualViewport.height)))>120;
+    if(vv) open=(baseH-(h||Math.round(vv.height)))>120;
     else open=true;   // 可視高さを測れない古い環境では、入力中は畳む（従来どおり）
+  }
+  /* フォーカスが動いただけ（lazy）では、すぐには下タブを戻さない。画面の下端にある主ボタンを押すと、
+     押している最中に欄からフォーカスが外れて下タブが割り込み、押したものを奪うため。
+     指が離れて少し経ってから戻す（キーボードが下りて可視高さが戻れば、resize ですぐ戻る）。 */
+  if(!open&&lazy&&el.classList.contains('kb-open')){
+    const later=()=>{ if(pressing) kbTimer=setTimeout(later, 150); else updateKeyboard(); };
+    kbTimer=setTimeout(later, 350);
+    return;
   }
   el.classList.toggle('kb-open', open);
 }
@@ -225,14 +240,21 @@ measureViewport();
 window.addEventListener('resize', measureViewport);
 window.addEventListener('orientationchange', ()=>setTimeout(measureViewport, 200));
 if(window.visualViewport) window.visualViewport.addEventListener('resize', measureViewport);
-document.addEventListener('focusin', ()=>updateKeyboard());
-document.addEventListener('focusout', ()=>setTimeout(()=>updateKeyboard(), 0));
+document.addEventListener('focusin', ()=>updateKeyboard(0, true));
+document.addEventListener('focusout', ()=>setTimeout(()=>updateKeyboard(0, true), 0));
+document.addEventListener('pointerdown', ()=>{ pressing=true; }, true);
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t, ()=>{ pressing=false; }, true));
 
 /* ============ キー操作 ============
    ← →：日をめくる（入力中・シートが開いている間は無効）／N：呟き入力へ／/：ことばで探す／
    Esc：検索を閉じる・選択を解く（シートは <dialog> が閉じる）／Ctrl・⌘+Enter：近くの主ボタン（data-primary）を押す。 */
 function pressPrimary(from){
-  for(let n=from; n&&n!==document.documentElement; n=n.parentElement){
+  // シート・確認ダイアログが開いている間は、その中だけを探す（背面の画面の主ボタンを押さない）
+  const modal=kit.anyModalOpen();
+  const scope=from.closest('dialog[open]');
+  if(modal&&!scope) return false;
+  const stop=scope?scope.parentElement:document.documentElement;
+  for(let n=from; n&&n!==stop; n=n.parentElement){
     const b=[...n.querySelectorAll('[data-primary]')].find(x=>!x.disabled&&x.getClientRects().length);
     if(b){ b.click(); return true; }
   }

@@ -538,9 +538,13 @@
 /* 「つづけて◯日」：カレンダーの脇に小さく（仮置き。履歴を作り直す段で決める） */
 .cal-streak{margin-right:auto;font-size:var(--fs-12);color:var(--ink-mute)}
 .cal-streak b{font-weight:500;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+/* 強制カラー：濃さが消えるので、枠の太さで 4 段階を示す（凡例も同じ表現。空のマスは枠なし／凡例では点線） */
 @media (forced-colors:active){
-  .cell.has{border:1px solid CanvasText}
-  .cell.lv3,.cell.lv4{border-width:3px}
+  .cell.has,.cal-legend .cl-cells i{border:1px solid CanvasText}
+  .cal-legend .cl-cells i.l0{border-style:dotted}
+  .cell.lv2,.cal-legend .cl-cells i.l2{border-width:2px}
+  .cell.lv3,.cal-legend .cl-cells i.l3{border-width:3px}
+  .cell.lv4,.cal-legend .cl-cells i.l4{border-width:5px}
   .cell.sel{outline:2px solid Highlight}
 }
 .hist-detail{display:none}   /* 日の詳細欄は広い画面だけ。それ以外はシート */
@@ -554,6 +558,20 @@
   .hd-date{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:.08em}
   .hd-sub{font-size:var(--fs-12);color:var(--ink-mute);margin:var(--sp-1) 0 var(--sp-4)}
 }
+
+/* ---------- 狭い幅・大きな文字でも切れないように ---------- */
+/* 開始 / 終了の日付の組：入り切らなければ縦に積む */
+.u-range,.ex-dates{flex-wrap:wrap}
+.u-range>div,.ex-dates>div{flex:1 1 9.5em;min-width:0}
+.ex-date{min-width:0;max-width:100%}
+/* 読み解きの角度：ラベルと select が入り切らなければ select を次の段へ。select は幅に収める */
+.u-angle{flex-wrap:wrap}
+.u-angle-sel{flex:1 1 10em;min-width:0;max-width:100%}
+/* 当たり判定の幅も 44px に（文字だけの小さなボタン）・期間の切替は高さ 44px */
+.p-undo,.ek-act,#fbDel{min-width:var(--tap)}
+.u-seg button{min-height:var(--tap)}
+/* 促し「どうだった?」：薄めず、トークンの色で読めるように */
+.ask-btn{opacity:1}
 
 /* ---- この段で JS のインライン style を置き換えたもの ---- */
 .sb-section-label--next{margin-top:22px}

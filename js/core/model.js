@@ -5,7 +5,7 @@
      loadLetters() より前に saveLetters() を呼ぶと、空の配列で全伝言を上書きする。
    - 値の形・id の採番・ts / time / late の付け方は互換の核心。変えないこと。 */
 import {Store, dayKey} from './store.js';
-import {fmtKey, today, todayKey, elapsedLabel, echoTime} from './dates.js';
+import {fmtKey, today, todayKey, nextDayKey, elapsedLabel, echoTime} from './dates.js';
 import {DEFAULT_PROMPTS, DEFAULT_ANGLES} from './ai.js';
 import {mdStrip} from './markdown.js';
 
@@ -125,8 +125,11 @@ export async function saveTsuishin(ds, id, text){
    dengon を渡すと、その宛先日 to の既存の文はいったん取り除かれ、text があれば
    {from:今日, to, text, ts:いま, kokoromi?} として作り直される。
    返り値：何もしなかったら null、そうでなければ {tied: 結んだ文 か null}。 */
-export async function saveReflectionData(ds, txt, dengon){
-  const isToday=ds===todayKey;
+export async function saveReflectionData(ds, txt, dengon, opts){
+  /* 伝言を出せるのは「きょう」から。opts.held は、日付をまたいでも書きつづけていた日（ds が「きのう」のときだけ有効）：
+     その日に書いたものとして扱う（late を付けない・伝言はその日から、書いたときのあて先へ出す）。 */
+  const held=!!(opts&&opts.held)&&nextDayKey(ds)===todayKey;
+  const isToday=ds===todayKey||held;
   const dgTxt=(isToday && dengon)?dengon.text:'';
   if(!txt && !dgTxt) return null;
   const day=await getDay(ds);
@@ -138,12 +141,13 @@ export async function saveReflectionData(ds, txt, dengon){
   }
   await setDay(ds,day);
   let tied=null;
-  if(isToday && dengon){
+  // あて先は、書いた日より後の正しい日付だけ（それ以外は伝言に手を付けない）
+  if(isToday && dengon && /^\d{4}-\d{2}-\d{2}$/.test(dengon.to||'') && dengon.to>ds){
     const to=dengon.to;
     const had=LETTERS.some(l=>l.to===to);
     LETTERS=LETTERS.filter(l=>l.to!==to);
     if(dgTxt){
-      const entry={from:todayKey, to, text:dgTxt, ts:Date.now()};
+      const entry={from:ds, to, text:dgTxt, ts:Date.now()};
       if(dengon.kokoromi) entry.kokoromi=true;
       LETTERS.push(entry);
       tied=entry;

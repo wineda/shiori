@@ -23,6 +23,7 @@ export function dayLabel(ds){
 }
 
 export function tomorrowKey(){ const d=new Date(today); d.setDate(d.getDate()+1); return fmtKey(d); }
+export function nextDayKey(ds){ const [y,m,d]=ds.split('-').map(Number); return fmtKey(new Date(y,m-1,d+1)); }
 export function jpMD(ds){ const [y,m,d]=ds.split('-').map(Number); return m+'月'+d+'日'; }
 // 書いた日から見た「◯前のわたし」ラベル
 export function agoLabel(fromDs){

@@ -10,7 +10,7 @@
 @layer shell{
 html,body{height:100%}
 body{overflow:hidden}
-:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3)); }
+:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3)); --toast-shift:0px; }
 
 .app{
   height:100vh;
@@ -30,7 +30,7 @@ body{overflow:hidden}
 .topbar{
   grid-area:header;position:relative;z-index:2;
   display:flex;align-items:center;gap:var(--sp-1);
-  height:calc(var(--header-h) + var(--safe-t));
+  min-height:calc(var(--header-h) + var(--safe-t));   /* 文字を大きくしている端末では、中身に合わせて伸びる */
   padding:var(--safe-t) var(--sp-1) 0 var(--sp-4);
   background:var(--paper);
   border-bottom:1px solid transparent;
@@ -65,15 +65,24 @@ body{overflow:hidden}
 /* 過去の日を見ているしるし：紅の点をひとつ */
 .daynav.is-past .daynav-rel::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .daynav-picker{position:absolute;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
-/* 「きょうへ」：スマホはヘッダーの下に下がる札、600px 以上はヘッダーの中 */
+/* 「きょうへ」：スマホはヘッダーの 2 行目（過去の日を見ている間だけヘッダーが 1 行ぶん伸びる。本文には重ねない）、
+   600px 以上は日付ナビの並びの中 */
 .daynav-today{
-  position:absolute;top:calc(100% + var(--sp-2));left:50%;translate:-50% 0;z-index:3;
-  background:var(--card);box-shadow:var(--shadow-1);white-space:nowrap;
+  position:absolute;top:100%;left:50%;translate:-50% 0;z-index:3;
+  background:var(--card);white-space:nowrap;
 }
 @media (max-width:599px){
-  .app.is-past .screen--day>.pad{padding-top:calc(var(--sp-4) + var(--h-sm) + var(--sp-3))}
+  .app.is-past .topbar{padding-bottom:calc(var(--h-sm) + var(--sp-2))}
 }
 @media (hover:hover){ .daynav-label:hover{background:var(--hover)} }
+/* 文字を大きくしている端末（ヘッダーの幅が 19.5 文字ぶんに満たないとき）：ロゴを畳み、日付は曜日の前で折り返してよい。
+   アイコンは大きくならないので、日付が ‹ › に重ならないように場所を空ける。 */
+.topbar{container-type:inline-size;container-name:topbar}
+@container topbar (max-width:19.5em){
+  .logo-mark{display:none}
+  .daynav-label{padding:var(--sp-1) 0}
+  .daynav-date{white-space:normal;text-align:center}
+}
 
 /* 同期の雲：異常時・同期中だけ出る（shell.js が hidden を外す） */
 .sync-badge .sb-check,.sync-badge .sb-slash{display:none}
@@ -139,7 +148,8 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
 
 /* ---------- 600px 以上：左にアイコンレール ---------- */
 @media (min-width:600px){
-  :root{ --toast-bottom:var(--sp-6); }
+  /* トーストは窓の中央ではなく、本文の列の中央へ（レールの幅の半分だけ右へ） */
+  :root{ --toast-bottom:var(--sp-6); --toast-shift:calc((var(--rail-w) + var(--safe-l)) / 2); }
   .app{
     grid-template-columns:calc(var(--rail-w) + var(--safe-l)) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);
@@ -153,7 +163,7 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
   .daynav{margin-left:calc(var(--sp-3) * -1)}
   .daynav-label{flex-direction:row;gap:var(--sp-2);padding:0 var(--sp-3)}
   .daynav-rel{font-size:var(--fs-13)}
-  .daynav-today{position:relative;top:auto;left:auto;translate:none;margin-left:var(--sp-2);box-shadow:none}
+  .daynav-today{position:relative;top:auto;left:auto;translate:none;margin-left:var(--sp-2)}
   .nav{
     flex-direction:column;align-items:stretch;gap:var(--sp-1);
     height:auto;padding:calc(var(--sp-3) + var(--safe-t)) var(--sp-2) calc(var(--sp-3) + var(--safe-b)) calc(var(--sp-2) + var(--safe-l));
@@ -180,9 +190,10 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
 
 /* ---------- 900px 以上：左レール ---------- */
 @media (min-width:900px){
+  :root{ --toast-shift:calc(var(--rail-w-wide) / 2); }
   .app{grid-template-columns:var(--rail-w-wide) minmax(0,1fr)}
   .nav{padding:var(--sp-5) var(--sp-3) var(--sp-4);gap:2px}
-  .nav-logo{align-self:flex-start;font-size:calc(var(--fs-22) * 1.1);margin:0 0 var(--sp-5) var(--sp-3);padding-bottom:6px}
+  .nav-logo{align-self:flex-start;font-size:var(--fs-22);margin:0 0 var(--sp-5) var(--sp-3);padding-bottom:6px}
   .nav-logo::after{width:17px;height:2.5px}
   .nav-logo::before{width:5px;height:5px}
   .nav-item{flex-direction:row;justify-content:flex-start;gap:var(--sp-3);min-height:var(--tap);padding:0 var(--sp-3);border-radius:var(--r-sm);color:var(--ink-soft)}
