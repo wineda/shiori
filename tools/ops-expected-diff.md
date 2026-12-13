@@ -154,6 +154,30 @@
 ~ .steps.9.result.arrived.text: "受信した、きょう届く文" -> null
 ```
 
+- 設定の同期欄：改修前は、畳んだ見出しの添え書き（`#accSyncSub`。ログイン中だけ「同期中」）があった。設定の巨大なアコーディオンをやめたので、
+  この添え書きは無い（同期欄はいつも見えていて、状態は `#syncStatus` の印「ログイン中／未ログイン」と `#syncDetail` が示す。こちらは改修前と同じ値）。
+  表示だけの差で、保存される値・Firebase の呼び出しに差は無い。
+
+```
+~ .steps.0.ui.sub: "" -> null
+~ .steps.1.ui.sub: "" -> null
+~ .steps.2.ui.sub: "同期中" -> null
+~ .steps.3.ui.sub: "同期中" -> null
+~ .steps.4.ui.sub: "同期中" -> null
+~ .steps.5.ui.sub: "同期中" -> null
+~ .steps.6.ui.sub: "同期中" -> null
+~ .steps.7.ui.sub: "同期中" -> null
+~ .steps.8.ui.sub: "同期中" -> null
+~ .steps.9.ui.sub: "同期中" -> null
+~ .steps.10.ui.sub: "同期中" -> null
+~ .steps.11.ui.sub: "同期中" -> null
+~ .steps.12.ui.sub: "同期中" -> null
+~ .steps.13.ui.sub: "同期中" -> null
+~ .steps.14.ui.sub: "同期中" -> null
+~ .steps.15.ui.sub: "" -> null
+~ .steps.16.ui.sub: "" -> null
+```
+
 ## nav-trace.json
 
 - 「/」でことばで探すをひらく：新しく足したキー操作（改修前は何も起きない）。検索がひらき、入力欄にフォーカスが入る。
@@ -169,4 +193,11 @@
 ~ .sessions.PC：キー操作.13.ui.search: false -> true
 ~ .sessions.PC：キー操作.13.ui.typing: null -> "search"
 ~ .sessions.PC：キー操作.15.ui.sheet: "fubako" -> null
+```
+
+- 設定の自動保存（ops-toasts.json の節と同じ理由）：角度のお願いを書き換えて欄を離れたときのお知らせ「角度を保存しました」を出さない
+  （ひらいている行の下に「保存しました」と出る）。保存される値は同じ。
+
+```
+- .sessions.スマホ：断る分岐.8.toasts.0 (was "角度を保存しました")
 ```
