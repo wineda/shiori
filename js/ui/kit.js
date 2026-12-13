@@ -6,6 +6,8 @@
      raw(str)                  信頼できる HTML をそのまま入れる（mdToHtml の結果・アイコンの SVG など）。
      esc(str)                  文字列を 1 つエスケープ（属性にも使える。' も置換する）。
      el.innerHTML=html`…`      そのまま代入できる。利用者の文字列は必ず html`` か textContent を通す。
+     highlight(text, q)        text の中の q（大文字小文字は区別しない）を <mark> で囲む。文字はすべてエスケープ（検索の一致の印）。
+     excerpt(text, q, max)     長い文から、q に一致した所の前後を max 文字ほど抜き出す（先頭から遠いときは「…」を前に付ける）。
    ■ イベント
      actions(root, {name(el, ev){…}})   root の中の [data-action="name"] のクリックを 1 か所で受ける。
      on(root, type, selector, fn)        委譲。
@@ -65,6 +67,29 @@ export function html(strings,...vals){
   let out='';
   for(let i=0;i<strings.length;i++){ out+=strings[i]; if(i<vals.length) out+=renderValue(vals[i]); }
   return raw(out);
+}
+
+// 検索の一致に印を付ける（text・q とも利用者の文字列。エスケープしてから <mark> で囲む）
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+export function highlight(text, q){
+  text=(text===null||text===undefined)?'':String(text);
+  if(!q) return html`${text}`;
+  const out=[]; let i=0;
+  for(const m of text.matchAll(new RegExp(reEsc(String(q)),'gi'))){
+    if(!m[0]) break;
+    out.push(html`${text.slice(i,m.index)}<mark>${m[0]}</mark>`);
+    i=m.index+m[0].length;
+  }
+  out.push(html`${text.slice(i)}`);
+  return html`${out}`;
+}
+export function excerpt(text, q, max){
+  text=(text===null||text===undefined)?'':String(text); max=max||160;
+  const i=q?text.toLowerCase().indexOf(String(q).toLowerCase()):-1;
+  const lead=Math.floor(max/4);
+  if(i<=lead) return text.length>max?text.slice(0,max)+'…':text;
+  const cut=text.slice(i-lead, i-lead+max);
+  return '…'+cut+(i-lead+max<text.length?'…':'');
 }
 
 /* ============ イベント ============ */

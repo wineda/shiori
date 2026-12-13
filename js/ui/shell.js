@@ -20,7 +20,7 @@
      'screen:changed' {screen, prev}      画面が切り替わった（受け手は自分の画面なら描く。Promise を返せば待つ）
      'day:changed'    {day, prev, dir, passive}   選択日が変わった／描き直しが要る（passive＝日は同じ）
      'today:changed'  {today, prev, follow}       「きょう」が変わった（'day:changed' の前に届く）
-     'search:open'                        ヘッダーの虫めがね・「/」キー
+     'search:open'                        ヘッダーの虫めがね・「/」キー（ことばで探す＝js/ui/search.js。文箱では文箱の検索欄）
      'key:arrow' {dir}                    日付ナビの無い画面での ← →
      'key:escape'                         Esc（シートが開いていないとき。検索を閉じる・選択を解く）
    ■ マークアップの約束
@@ -38,7 +38,8 @@ const DAY_SCREENS=new Set(['murmur','reflect']);
 const SEARCH_SCREENS=new Set(['murmur','history']);
 /* レールの下に出すキー操作の手引き。その画面で実際に効くものだけを書く（[キー, 効きめ, 出す条件のクラス]）。
    ← →：呟き・振り返り＝日をめくる／履歴＝右の欄の日を前後へ（2 分割の幅のときだけ）。
-   /：呟き・振り返り・履歴・うつろい＝呟きの横断検索／文箱＝文箱の検索欄。N：どの画面からでも呟きの入力欄へ。 */
+   /：呟き・振り返り・履歴・うつろい＝ことばで探す（横断検索のシート。js/ui/search.js）／文箱＝文箱の検索欄。N：どの画面からでも呟きの入力欄へ。
+   履歴のカレンダーの中では、矢印キーは日の移動（js/ui/history.js。手引きには書かない＝フォーカスが中にあるときだけ効くので）。 */
 const K_DAY=[['←','→'],'日をめくる'], K_NEW=[['N'],'呟く'], K_FIND=[['/'],'探す'];
 const KEY_HINTS={
   murmur:[K_DAY, K_NEW, K_FIND],

@@ -140,4 +140,202 @@
   .share-prompt{max-height:5.5em}
   .steps{gap:var(--sp-4)}
 }
+/* ================================================================
+   履歴：カレンダー（ヒートマップ）・凡例・日の詳細（js/ui/history.js）
+   ================================================================ */
+/* カレンダーの塊は幅に上限（マスが大きくなりすぎない：1 マス最大 60px） */
+.hist-cal{max-width:420px;margin-inline:auto}
+.cal-head{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-bottom:var(--sp-2)}
+.cal-title{flex:1;min-width:0;font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight);padding-left:var(--sp-1)}
+.cal-nav{display:flex;margin-right:calc(var(--sp-2) * -1)}
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:var(--sp-1)}
+.cal-week>span{text-align:center;font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+/* 日：当たり判定はマスいっぱい（すき間なし・44px 以上）。見た目の箱は内側に 2px 引いて描く */
+.cal-day{display:flex;min-width:0;min-height:var(--tap);aspect-ratio:1;padding:2px;border-radius:var(--r-md)}
+.cal-day-box{
+  flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;
+  border:1px solid transparent;border-radius:calc(var(--r-md) - 2px);color:var(--ink-soft);
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out),transform var(--dur-1) var(--ease-out);
+}
+.cal-num{font-size:var(--fs-13);line-height:1}
+/* 濃さ 4 段階と数字の色（コントラストの計算値。明／暗）
+     記録なし：紙 × ink-soft 6.3 / 8.7      未来：紙 × ink-mute 5.1 / 6.1
+     lv1：heat-1 × ink 9.7 / 10.0    lv2：heat-2 × ink 7.4 / 7.0    lv3：heat-3 × ink 4.9 / 5.1    lv4：heat-4 × on-accent 5.5 / 6.0
+   色だけに頼らないよう、記録のある日は紅の細い輪郭を持つ（いちばん薄い段階でも紙と見分けられる） */
+.cal-day.lv1 .cal-day-box{background:var(--heat-1);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv2 .cal-day-box{background:var(--heat-2);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv3 .cal-day-box{background:var(--heat-3);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv4 .cal-day-box{background:var(--heat-4);border-color:var(--heat-4);color:var(--on-accent)}
+.cal-day:disabled .cal-day-box{color:var(--ink-mute)}
+/* 振り返りのある日：数字の下の点（数字と同じ色） */
+.cal-dot{position:absolute;left:50%;bottom:14%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+/* きょう＝墨の輪、えらんだ日＝紅の輪。どの段階の上でも見えるよう、内側に紙色の細い線を挟む */
+.cal-day.is-today .cal-day-box{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 3px var(--paper)}
+.cal-day.is-today .cal-num{font-weight:700}
+.cal-day.is-sel .cal-day-box{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3.5px var(--paper)}
+.cal-day.is-sel.is-today .cal-day-box{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--ink),inset 0 0 0 6px var(--paper)}
+.cal-day:active:not(:disabled) .cal-day-box{transform:scale(.94)}
+.cal-day:focus-visible{outline-offset:0}
+@media (hover:hover){
+  .cal-day:hover:not(:disabled) .cal-day-box{border-color:var(--control)}
+  .cal-day.lv0:hover:not(:disabled) .cal-day-box{background:var(--hover)}
+}
+.cal-blank{min-width:0}
+/* 「つづけて◯日」は小さく。右に凡例 */
+.cal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);margin-top:var(--sp-3);padding-inline:var(--sp-1);font-size:var(--fs-12);color:var(--ink-mute)}
+.cal-streak b{font-weight:500;color:var(--ink-soft)}
+.cal-legend{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto}
+.cal-legend-cells{display:flex;gap:3px}
+.cal-legend-cells i{display:block;width:14px;height:14px;border-radius:var(--r-xs);border:1px solid var(--accent-line)}
+.cal-legend-cells .lv0{border-color:var(--line-strong)}
+.cal-legend-cells .lv1{background:var(--heat-1)}
+.cal-legend-cells .lv2{background:var(--heat-2)}
+.cal-legend-cells .lv3{background:var(--heat-3)}
+.cal-legend-cells .lv4{background:var(--heat-4);border-color:var(--heat-4)}
+.cal-legend-dot{display:inline-flex;align-items:center;gap:var(--sp-1);margin-left:var(--sp-2)}
+.cal-legend-dot i{display:block;width:4px;height:4px;border-radius:50%;background:var(--ink-soft)}
+/* 月の絵日記の入口 */
+.enikki-entry{margin-top:var(--sp-5)}
+.enikki-entry>.ico:first-child{color:var(--accent)}
+.enikki-entry-go{width:20px;height:20px;color:var(--ink-mute)}
+.enikki-entry .list-row-title,.enikki-entry .list-row-sub{display:block}
+/* 狭い画面：マスの当たり判定を 44px に保つため、カレンダーだけ左右の余白を詰める */
+@media (max-width:359px){ .cal-box{margin-inline:calc(6px - var(--gutter))} }
+/* 背の低い画面（横向きのスマホ）：マスを低くして、ひと月を一目に */
+@media (max-height:500px){
+  .cal-day{aspect-ratio:auto;height:var(--tap)}
+  .cal-head{margin-bottom:0}
+}
+/* 強制カラー：濃さが消えるので、枠の線で段階を示す（凡例も同じ表現）。記録の無い日は点線、ある日は実線の太さで 4 段階 */
+@media (forced-colors:active){
+  .cal-day-box,.cal-legend-cells .lv0{border:1px dotted CanvasText}
+  .cal-day:is(.lv1,.lv2,.lv3,.lv4) .cal-day-box,.cal-legend-cells i{border:1px solid CanvasText}
+  .cal-legend-cells .lv0{border-style:dotted}
+  .cal-day.lv2 .cal-day-box,.cal-legend-cells .lv2{border-width:2px}
+  .cal-day.lv3 .cal-day-box,.cal-legend-cells .lv3{border-width:3px}
+  .cal-day.lv4 .cal-day-box,.cal-legend-cells .lv4{border-width:5px}
+  .cal-day.is-today .cal-num{text-decoration:underline}
+  .cal-day.is-sel{outline:2px solid Highlight;outline-offset:-2px}
+  .cal-dot,.cal-legend-dot i{background:CanvasText}
+}
+
+/* 日の詳細（シートと右の欄で同じ中身） */
+.hist-pane{display:none}   /* 右の欄は広い画面だけ。それ以外はシート */
+.hd-sec+.hd-sec{margin-top:var(--sp-6)}
+.hd-sec>.section-label,.hd-sec-head{margin-bottom:var(--sp-2)}
+.hd-sec-head{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--h-sm)}
+.hd-sec-head .section-label{flex:1;min-width:0}
+.hd-sec-head .btn{margin-right:calc(var(--sp-3) * -1)}
+.hd-sec .section-label .badge{letter-spacing:0}
+/* ペン字で読む（振り返り・文・返事・追伸） */
+.hd-pen{font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+.hd-reflect{font-size:var(--fs-16);line-height:var(--lh-letter)}
+.hd-meta{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.hd-letter+.hd-letter{margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--line)}
+.hd-reply,.hd-echo{margin-top:var(--sp-2);padding-left:var(--sp-3);border-left:2px solid var(--accent-line)}
+.hd-reply .hd-pen,.hd-echo .hd-pen{color:var(--ink-soft)}
+.hd-unread{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui)}
+.hd-murmurs{list-style:none}
+.hd-murmur{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-2) 0}
+.hd-time{flex:0 0 2.9em;font-size:var(--fs-12);color:var(--ink-mute);line-height:calc(var(--fs-15) * 1.6)}
+.hd-mark{flex-shrink:0;display:flex;align-items:center;height:calc(var(--fs-15) * 1.6);color:var(--accent)}
+.hd-mark .ico{width:16px;height:16px}
+.hd-main{flex:1;min-width:0}
+.hd-text{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.hd-text .badge{margin-left:var(--sp-2);white-space:nowrap}
+.hd-orig{
+  display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--tap);padding-right:var(--sp-2);
+  font-size:var(--fs-13);color:var(--ink-soft);border-radius:var(--r-sm);
+}
+.hd-orig .ico{width:18px;height:18px}
+.hd-orig span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.hd-empty{padding-block:var(--sp-10)}
+.hd-actions{flex-wrap:nowrap}
+.hd-actions .icon-btn:first-child{margin-left:calc(var(--sp-2) * -1)}
+@media (min-width:600px){ #detailSheet,#enikkiSheet{width:min(640px, calc(100vw - var(--sp-12)))} }
+@media (min-width:600px){ #detailSheet{height:min(86dvh, 780px)} }   /* 日を送っても窓の大きさが変わらないように */
+
+/* 広い画面（1100px 以上）：カレンダー｜日の詳細 の 2 分割。左右は別々にスクロールする（js/ui/history.js の WIDE と対） */
+@media (min-width:1100px){
+  #screen-history{overflow:hidden}
+  .hist{max-width:1120px;height:100%;display:flex;align-items:stretch;padding-bottom:0}
+  .hist-cal{flex:0 0 clamp(340px, 36%, 400px);max-width:none;margin:0;min-width:0;overflow-y:auto;padding:0 var(--sp-8) var(--sp-8) 0}
+  .hist-pane{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;border-left:1px solid var(--line);padding-left:var(--sp-8)}
+  .hist-pane-head{flex-shrink:0;display:flex;align-items:flex-start;gap:var(--sp-3);min-height:var(--tap);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line)}
+  .hist-pane-titles{flex:1;min-width:0}
+  .hist-pane-title{font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight)}
+  .hist-pane-sub{font-size:var(--fs-12);color:var(--ink-mute);margin-top:var(--sp-1)}
+  .hist-pane-sub:empty{display:none}
+  .hist-pane-actions{flex-shrink:0;display:flex;align-items:center;gap:var(--sp-1)}
+  .hist-pane-actions:empty,.hist-pane-actions .sheet-actions-gap{display:none}
+  .hist-pane-actions .btn{margin-left:var(--sp-2)}
+  .hist-pane-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--sp-5) var(--sp-3) var(--sp-10) 0}
+}
+
+/* ================================================================
+   月の絵日記・下絵（js/ui/enikki.js）：シート（#enikkiSheet）と、広い画面の履歴の右の欄
+   ================================================================ */
+.ek{container-type:inline-size}
+.ek-tabs{margin-bottom:var(--sp-4)}
+.ek-img{display:block;width:100%;padding:0;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;background:var(--sunken);cursor:zoom-in}
+.ek-img img{display:block;width:100%;height:auto}
+.ek-img:active{opacity:.9}
+.ek-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-1);min-height:var(--tap);margin-top:var(--sp-1)}
+.ek-meta{font-size:var(--fs-12);color:var(--ink-mute)}
+.ek-gap{flex:1 1 auto}
+.ek-foot .btn:last-child{margin-right:calc(var(--sp-3) * -1)}
+.ek-wish{margin-top:var(--sp-3);font-family:var(--hand);font-size:var(--fs-15);line-height:var(--lh-body);color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
+.ek-wish-label{display:block;font-family:var(--sans);font-size:var(--fs-12);color:var(--ink-mute)}
+/* まだ白紙の頁 */
+.ek-empty{padding:var(--sp-6) var(--sp-5) var(--sp-5);text-align:center}
+.ek-empty .empty-title{font-weight:400;text-wrap:balance}
+.ek-note{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);text-wrap:pretty}
+.ek-flow{list-style:none;counter-reset:ek;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-3) 0 var(--sp-5);font-size:var(--fs-12);color:var(--ink-soft)}
+.ek-flow li{counter-increment:ek;display:flex;align-items:center;gap:var(--sp-1)}
+.ek-flow li::before{content:counter(ek);display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--control);border-radius:50%;line-height:1;font-variant-numeric:tabular-nums}
+.ek-flow li:not(:last-child)::after{content:"";width:var(--sp-3);height:1px;margin-left:var(--sp-1);background:var(--line-strong)}
+.ek-actions{display:flex;flex-direction:column;gap:var(--sp-2)}
+.ek-empty .field-hint{text-align:left;margin-top:var(--sp-4)}
+.ek-empty .field-label{text-align:left;margin-top:var(--sp-5)}
+.ek-wish-input{display:block;min-height:4.5em;margin-bottom:var(--sp-4);line-height:var(--lh-ui)}
+.ek-mat{margin-top:var(--sp-4);padding:var(--sp-3);text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere}
+.ek-mat-label{font-size:var(--fs-12);color:var(--ink-mute);margin-bottom:var(--sp-1)}
+.ek-mat ul{list-style:none}
+.ek-mat li+li{margin-top:var(--sp-1)}
+.ek-mat-to{color:var(--ink-mute);margin-right:var(--sp-2)}
+/* ならべて見る：幅があれば横に 2 枚 */
+.ek-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-5)}
+.ek-duo figcaption{margin-bottom:var(--sp-2)}
+@container (min-width:520px){ .ek-duo{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4)} }
+
+/* ================================================================
+   ことばで探す（js/ui/search.js）：#searchSheet（スマホは全画面、600px〜 は中央の窓）
+   ================================================================ */
+#searchSheet .sheet-head{border-bottom:none;padding-bottom:0}
+.search-tools{flex-shrink:0;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2) var(--gutter) var(--sp-3);border-bottom:1px solid var(--line)}
+.search-kinds{display:flex;gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--gutter) * -1);padding:6px var(--gutter)}
+.search-kinds::-webkit-scrollbar{display:none}
+.search-kinds .chip{flex-shrink:0}
+.search-count{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.search-count:empty{display:none}
+#searchBody{padding-top:var(--sp-3)}
+.s-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2)}
+.s-list>li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 88px}
+.s-item{align-items:flex-start;background:var(--card);border-color:var(--line-strong)}
+.s-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin-bottom:var(--sp-1)}
+.s-date{font-size:var(--fs-12);color:var(--ink-mute)}
+.s-text{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;
+  font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);overflow-wrap:anywhere;
+}
+.s-text--pen{font-family:var(--hand);line-height:var(--lh-body)}
+.s-title{font-weight:600;letter-spacing:var(--ls-head)}
+.s-sub{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+  margin-top:var(--sp-1);padding-left:var(--sp-3);border-left:2px solid var(--line-strong);
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere;
+}
+.s-none{overflow-wrap:anywhere}
+@media (min-width:600px){ #searchSheet{width:min(640px, calc(100vw - var(--sp-12)));height:min(86dvh, 780px)} }
 }

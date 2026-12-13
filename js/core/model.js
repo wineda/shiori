@@ -195,23 +195,41 @@ export async function gatherRange(fromDs,toDs){
   return arr;
 }
 
-// 呟きの横断検索：すべての日の呟き（追伸・結果も含む）から q を含むものを、新しい日から limit 件まで。
-export async function searchMurmurs(q, LIMIT){
-  const keys=(await Store.listDays()).sort().reverse();   // 新しい日から
+/* 横断検索（読むだけ）：呟き（追伸・結果も）・振り返り・文（伝言。返事も）・文箱の便りから q を含むものを、新しい順に limit 件まで。
+   大文字小文字は区別しない。返すもの：{hits:[…], more}（more＝limit で打ち切った）。
+     {kind:'murmur',  ds, ts, m, echoHits}      呟き（本文か、追伸・結果のどれかに一致）
+     {kind:'reflect', ds, ts, text}             振り返り
+     {kind:'letter',  ds, ts, letter, inText, inReply}   文。ds は書いた日（from）
+     {kind:'fubako',  ds, ts, note}             文箱の便り。ds は仕舞った日 */
+export async function searchAll(q, limit){
+  const needle=String(q||'').toLowerCase();
+  if(!needle) return {hits:[], more:false};
+  const has=s=>typeof s==='string'&&s.toLowerCase().includes(needle);
   const hits=[];
+  let n=0, cut=false;
+  const keys=(await Store.listDays()).sort().reverse();   // 新しい日から。日の記録は limit 件たまったら、それより古い日は読まない
   for(const k of keys){
     const day=await Store.get(k);
-    if(!day||!day.murmurs||!day.murmurs.length) continue;
+    if(!day) continue;
     const ds=k.slice('journal:day:'.length);
-    for(const m of [...day.murmurs].sort((a,b)=>b.ts-a.ts)){
-      const inText=(m.text||'').includes(q);
-      const echoHits=(m.echoes||[]).filter(e=>(e.text||'').includes(q));
-      if(inText||echoHits.length) hits.push({ds,m,echoHits});
-      if(hits.length>=LIMIT) break;
+    if(day.reflection&&has(day.reflection.text)){ hits.push({kind:'reflect', ds, ts:day.reflection.savedAt||0, text:day.reflection.text}); n++; }
+    for(const m of [...(day.murmurs||[])].sort((a,b)=>b.ts-a.ts)){
+      const echoHits=(m.echoes||[]).filter(e=>has(e.text));
+      if(has(m.text)||echoHits.length){ hits.push({kind:'murmur', ds, ts:m.ts||0, m, echoHits}); n++; }
     }
-    if(hits.length>=LIMIT) break;
+    if(n>=limit){ cut=true; break; }
   }
-  return hits;
+  for(const l of LETTERS){
+    const inText=has(l.text), inReply=!!(l.reply&&has(l.reply.text));
+    if(inText||inReply) hits.push({kind:'letter', ds:l.from||'', ts:l.ts||0, letter:l, inText, inReply});
+  }
+  for(const note of await getFubako()){
+    if(has(note.title)||has(note.text)||has(note.from)) hits.push({kind:'fubako', ds:fmtKey(new Date(note.ts||0)), ts:note.ts||0, note});
+  }
+  // 新しい日から。同じ日の中は、振り返り → 新しい時刻の順
+  const rank=h=>h.kind==='reflect'?1:0;
+  hits.sort((a,b)=>a.ds<b.ds?1:a.ds>b.ds?-1:(rank(b)-rank(a))||(b.ts-a.ts));
+  return {hits:hits.slice(0,limit), more:cut||hits.length>limit};
 }
 // 「まっさらに」：日の記録（journal:day:*）だけをすべて消す。伝言・文箱・読み解き・絵日記・下絵・設定は残る。
 export async function resetDays(){

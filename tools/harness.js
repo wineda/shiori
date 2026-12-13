@@ -70,7 +70,26 @@ async function runShots(browser, base, driver, errors){
     await step('05-reflect-bottom', async()=>{ await d.scrollToBottom(); });
     await step('06-history', async()=>{ await d.gotoScreen('history'); });
     await step('07-history-detail', async()=>{ await d.openDayDetail(D(-1)); });
+    if(isNew){
+      // 記録のない過去の日／前の月（絵日記あり）／次の月（未来＝押せない日・下絵の入口）
+      await step('07b-history-detail-norecord', async()=>{ await d.closeSheets(); await d.openDayDetail(D(-4)); });
+      await step('07c-history-prev-month', async()=>{ await d.closeSheets(); await d.gotoMonth(D(-34).slice(0,7)); });
+      await step('07d-enikki-prev-month', async()=>{ await d.openEnikki(); });
+      await step('07e-history-next-month', async()=>{ await d.closeSheets(); await d.gotoMonth(D(25).slice(0,7)); });
+      await step('07f-shitae-next-month', async()=>{ await d.openEnikki(); });
+      await d.closeSheets(); await d.gotoMonth(L.TODAY.slice(0,7));
+    }
     await step('08-enikki', async()=>{ await d.closeSheets(); await d.openEnikki(); });
+    if(isNew){
+      await step('08b-enikki-tab', async()=>{ await d.selectEnikkiTab('enikki'); });
+      // ことばで探す：開いた直後／結果／種類でしぼる／0 件／長い語
+      await step('08c-search', async()=>{ await d.closeSheets(); await d.openSearch(); });
+      await step('08d-search-results', async()=>{ await d.typeSearch('た'); });
+      await step('08e-search-kind', async()=>{ await d.filterSearch('letter'); });
+      await step('08f-search-one', async()=>{ await d.filterSearch('all'); await d.typeSearch('ほっとした'); });
+      await step('08g-search-nohit', async()=>{ await d.typeSearch('みつからないことば'); });
+      await step('08h-search-longword', async()=>{ await d.typeSearch('abcdefghij'.repeat(12)+'とても長い語をそのまま入れたときに欄と結果が崩れないこと'); });
+    }
     await step('09-utsuroi', async()=>{ await d.closeSheets(); await d.gotoScreen('utsuroi'); });
     if(isNew){
       await step('09b-utsuroi-bottom', async()=>{ await d.scrollToBottom(); });
@@ -135,6 +154,24 @@ function edgeSeeds(){
   }
   many['journal:insight:month:'+D(-400)]={text:'去年の読み解き。年が違う日付の出方を確かめる。', at:at(D(-400),9,0)};
   many['journal:insight:custom:'+D(-60)+':'+D(-31)+':a:gone']={text:'消した角度で読み解いたもの。', at:at(D(-20),9,0)};
+  // 履歴：呟きの多い長文の日（追伸・こころみ・結果・手書き・あとから）、縦長の絵日記と下絵が両方ある月、毎日書いた月
+  const SVG=(w,h,c1,c2,label)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${c1}"/><circle cx="${w*0.68}" cy="${h*0.3}" r="${w*0.16}" fill="${c2}"/><path d="M0 ${h*0.72} Q ${w*0.3} ${h*0.55} ${w*0.55} ${h*0.7} T ${w} ${h*0.62} V ${h} H 0 Z" fill="${c2}" opacity=".55"/><text x="${w/2}" y="${h*0.9}" font-size="${w*0.07}" text-anchor="middle" fill="#3a3530">${label}</text></svg>`);
+  const busy=D(-1), ms=[];
+  for(let i=0;i<28;i++){
+    const hh=6+Math.floor(i*0.6), mm=(i*7)%60;
+    const x={id:'mb'+i, text:i===3?LONGWORD:i%5===0?'長い呟き。'+'思いついたことを、そのまま長く書きつづけた日の記録です。'.repeat(4):'短い呟き その'+(i+1), ts:at(busy,hh,mm), time:String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')};
+    if(i%6===1) x.echoes=[{id:'eb'+i, text:'あとから読み返して書き足した追伸。'+(i===7?LONGWORD:''), ts:at(D(0),8,i), day:D(0)}];
+    if(i%9===2){ x.kokoromi=true; x.echoes=[{id:'er'+i, text:'やってみた。思ったより楽だった。', ts:at(D(0),9,i), day:D(0), result:true}]; }
+    if(i===4){ x.source='hand'; x.img=SVG(600,800,'#f3ead8','#c9b79a','手書きの原本'); }
+    if(i===10){ x.late=true; x.time='✎'; }
+    ms.push(x);
+  }
+  many['journal:day:'+busy]={murmurs:ms, reflection:{text:('一日をふりかえる長い文章。'+'今日はたくさん呟いた。読み返すと、朝と夜で言葉の調子がずいぶん違う。'.repeat(5)+'\n\n').repeat(3)+LONGWORD, savedAt:at(busy,22,40)}};
+  for(let i=13;i<=45;i++){ const k='journal:day:'+D(-i); if(!many[k]) many[k]={murmurs:Array.from({length:(i*7)%9+1},(_,j)=>({id:'mf'+i+'_'+j, text:'毎日の呟き '+i+'-'+j, ts:at(D(-i),8+j,i%60), time:String(8+j).padStart(2,'0')+':'+String(i%60).padStart(2,'0')})), reflection:i%2?{text:'この日の振り返り。', savedAt:at(D(-i),22,0)}:null}; }
+  many['journal:letters']=[...many['journal:letters'], {from:D(-2), to:busy, text:'長い文。'+'あしたのわたしへ、伝えておきたいことがいくつもあります。'.repeat(6)+LONGWORD, ts:at(D(-2),22,0), kokoromi:true, readAt:at(busy,7,0), reply:{text:'読んだ。'+'返事も長く書いた。'.repeat(8), ts:at(busy,21,0), day:busy}}];
+  const ymNow=L.TODAY.slice(0,7);
+  many['journal:enikki:'+ymNow]={img:SVG(768,1024,'#f5efe2','#d8b7a0','月の絵日記（縦長）'), ts:at(D(-1),20,0)};
+  many['journal:shitae:'+ymNow]={img:SVG(1024,768,'#eef0e6','#a9bfa6','月の下絵（横長）'), wish:'ゆっくり歩く。よく眠る。'+'願いを長く書いたときの折り返しを確かめる。'.repeat(4), ts:at(D(-11),20,0)};
   return {many, empty:{}};
 }
 async function runEdgeShots(browser, base, driver, errors){
@@ -161,7 +198,23 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('e5-fubako-longword-edit', async()=>{ await d.closeSheets(); await page.evaluate(()=>{ document.querySelector('#screen-fubako').scrollTop=0; }); await d.openFubakoEditor('e1'); });
         await step('e6-utsuroi-nocurrent', async()=>{ await d.closeSheets(); await d.gotoScreen('utsuroi'); });
         await step('e7-utsuroi-past', async()=>{ await d.scrollToBottom(); });
+        await step('h1-history-many', async()=>{ await d.gotoScreen('history'); });
+        await step('h2-detail-many', async()=>{ await d.openDayDetail(L.shiftDay(L.TODAY,-1)); });
+        await step('h3-detail-many-bottom', async()=>{ await page.evaluate(()=>{ for(const b of document.querySelectorAll('#detailBody,#histBody,#screen-history')) b.scrollTop=b.scrollHeight; }); });
+        await step('h4-enikki-duo', async()=>{ await d.closeSheets(); await page.evaluate(()=>{ document.querySelector('#screen-history').scrollTop=0; }); await d.openEnikki(); await d.selectEnikkiTab('duo'); });
+        await step('h5-enikki-one', async()=>{ await d.selectEnikkiTab('enikki'); });
+        await step('h6-shitae-one', async()=>{ await d.selectEnikkiTab('shitae'); });
+        await step('h7-viewer', async()=>{ await d.openImage(); });
+        await step('h8-search-many', async()=>{ await d.closeViewer(); await d.closeSheets(); await d.openSearch(); await d.typeSearch('呟き'); });
+        await step('h9-search-many-bottom', async()=>{ await page.evaluate(()=>{ const b=document.querySelector('#searchBody'); b.scrollTop=b.scrollHeight; }); });
+        await step('h10-search-longword', async()=>{ await d.typeSearch('abcdefghij'); });
+        await step('h11-history-prev-full', async()=>{ await d.closeSheets(); await d.gotoMonth(L.shiftDay(L.TODAY,-34).slice(0,7)); });
       } else {
+        await step('h12-history-empty', async()=>{ await d.gotoScreen('history'); });
+        await step('h13-detail-empty-today', async()=>{ await d.openDayDetail(L.TODAY); });
+        await step('h14-enikki-empty', async()=>{ await d.closeSheets(); await d.openEnikki(); });
+        await step('h15-search-empty-db', async()=>{ await d.closeSheets(); await d.openSearch(); await d.typeSearch('なにか'); });
+        await d.closeSheets();
         await step('e8-fubako-empty', async()=>{ await d.gotoScreen('fubako'); });
         await step('e9-utsuroi-empty', async()=>{ await d.gotoScreen('utsuroi'); });
       }

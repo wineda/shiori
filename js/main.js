@@ -19,6 +19,9 @@ import * as shell from './ui/shell.js';
 import * as share from './ui/share.js';
 import * as utsuroi from './ui/utsuroi.js';
 import * as fubako from './ui/fubako.js';
+import * as enikki from './ui/enikki.js';
+import * as history from './ui/history.js';
+import * as search from './ui/search.js';
 import * as ui from './legacy-ui.js';
 
 const {Store}=store;
@@ -33,14 +36,17 @@ async function boot(){
   kit.safely('share', ()=>share.mount());
   kit.safely('utsuroi', ()=>utsuroi.mount());
   kit.safely('fubako', ()=>fubako.mount());
+  kit.safely('enikki', ()=>enikki.mount());
+  await kit.safely('history', ()=>history.mount());
+  kit.safely('search', ()=>search.mount());
   await ui.mount();
   document.documentElement.dataset.ready='1';
 }
 
 // 検証・デバッグ用の公開口。画面からは使わない。
 window.__fumi={
-  Store, dates, model, merge, backup, ai, markdown, sync, ui, kit, shell, share, utsuroi, fubako,
-  get state(){ return {...ui.getState(), ...utsuroi.getState(), ...fubako.getState()}; },
+  Store, dates, model, merge, backup, ai, markdown, sync, ui, kit, shell, share, utsuroi, fubako, enikki, history, search,
+  get state(){ return {...ui.getState(), ...utsuroi.getState(), ...fubako.getState(), ...enikki.getState(), ...history.getState(), ...search.getState()}; },
   get settings(){ return model.settings; },
   get LETTERS(){ return model.LETTERS; },
   get todayKey(){ return dates.todayKey; },

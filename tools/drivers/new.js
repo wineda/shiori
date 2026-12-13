@@ -230,20 +230,20 @@ module.exports=function createDriver(page){
       }
       throw new Error('gotoMonth failed: '+ym);
     },
-    // 日の詳細（狭い画面＝シート、1100px 以上＝右欄）。記録のある日だけ開ける。
-    async openDayDetail(ds){ await $(`#calGrid .cell[data-ds="${ds}"]`).click(); await page.waitForTimeout(150); },
+    // 日の詳細（狭い画面＝シート、1100px 以上＝右欄）。記録の無い過去の日も開ける（未来の日は押せない）。
+    async openDayDetail(ds){ await $(`#calGrid .cal-day[data-ds="${ds}"]`).click(); await page.waitForTimeout(250); },
     // 表示中の月の絵日記・下絵をひらく
     async openEnikki(){ await $('#enikkiEntry').click(); await page.waitForTimeout(300); },
     // 絵日記／下絵のタブ（あれば）を選ぶ。kind: 'enikki' | 'shitae' | 'duo'
     async selectEnikkiTab(kind){
-      const t=$(`.ek-tab[data-tab="${kind}"]`);
+      const t=$(`[data-action="ek-tab"][data-tab="${kind}"]`);
       if(await t.count()){ await t.click(); await page.waitForTimeout(200); }
     },
     // 画像を取り込む（まだ無ければ「画像を取り込む」、あれば「差し替える」）。file は {name,mimeType,buffer}
     async importImage(kind, file){
       await d.selectEnikkiTab(kind);
       const emptyBtn=kind==='shitae'?'#skImport':'#ekImport';
-      const sel=(await $(emptyBtn).count())?emptyBtn:'.ek-act[data-a="rep"]';
+      const sel=(await $(emptyBtn).count())?emptyBtn:`.ek-foot [data-action="ek-import"][data-kind="${kind==='shitae'?'shitae':'enikki'}"]`;
       await chooseFile(()=>$(sel).click(), file);
       await page.waitForFunction(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t && /貼りました|読み込めません/.test(t.textContent); }, null, {timeout:10000});
     },
@@ -251,7 +251,7 @@ module.exports=function createDriver(page){
     async shareShitaeWish(text){ await d.selectEnikkiTab('shitae'); await $('#ekWish').fill(text); await $('#skShare').click(); },
     // 絵日記の「この月をAIへ（共有）」（その月の絵日記がまだ無いとき）
     async shareEnikki(){ await d.selectEnikkiTab('enikki'); await $('#ekShare').click(); await page.waitForTimeout(300); },
-    async deleteImage(kind){ await d.selectEnikkiTab(kind); await $('.ek-act[data-a="del"]').click(); },
+    async deleteImage(kind){ await d.selectEnikkiTab(kind); await $('.ek-foot [data-action="ek-del"]').click(); },
 
     /* ---- 設定 ---- */
     // 設定の入口：スマホ幅はヘッダーの歯車、600px 以上はレールの「設定」
@@ -313,25 +313,28 @@ module.exports=function createDriver(page){
         const vis=e=>!!e&&e.getClientRects().length>0, t=e=>e?e.textContent.replace(/\s+/g,' ').trim():null;
         // いま文字を打てる欄：'murmur'（呟き）| 'search'（ことばで探す）| 'reflect' | 'dengon' | 'other' | null（欄にいない）
         const typing=()=>{ const a=document.activeElement; if(!a||!a.matches('textarea,input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=file]),select,[contenteditable]')) return null;
-          return ({murmurInput:'murmur', msearchInput:'search', reflectInput:'reflect', dengonInput:'dengon'})[a.id]||'other'; };
+          return ({murmurInput:'murmur', searchInput:'search', reflectInput:'reflect', dengonInput:'dengon'})[a.id]||'other'; };
         const sh=document.querySelector('dialog.sheet[open]');
-        const isDetail=!!sh&&sh.id==='detailSheet';
-        const sheetEl=sh?sh.id.replace('Sheet',''):null;   // 'detail'（日の詳細・絵日記）| 'import'（AI 共有）| 'fubako' | 'settings'
-        const hd=document.querySelector('#histDate'), dd=document.querySelector('#detailDate');
+        // 'detail'（日の詳細・絵日記。いまは別々のシートだが、状態としては同じ「履歴の詳細」）| 'import'（AI 共有）| 'fubako' | 'settings'。
+        // ことばで探す（#searchSheet）は search / results で表すので、ここでは null
+        const isSearch=!!sh&&sh.id==='searchSheet';
+        const isDetail=!!sh&&(sh.id==='detailSheet'||sh.id==='enikkiSheet');
+        const sheetEl=(!sh||isSearch)?null:isDetail?'detail':sh.id.replace('Sheet','');
+        const hd=document.querySelector('#histDate'), dd=sh&&sh.id==='enikkiSheet'?document.querySelector('#enikkiTitle'):document.querySelector('#detailDate');
         return {screen:f.shell.getScreen(), day:f.shell.getDay(),
           sheet:sheetEl, viewer:!!document.querySelector('dialog.viewer[open]'),
           confirm:!!document.querySelector('dialog.dialog[open]'),
-          search:!!st.msearchOpen, results:st.msearchOpen?document.querySelectorAll('#msearchResults .ms-item').length:0,
+          search:isSearch, results:isSearch?document.querySelectorAll('#searchBody .s-item').length:0,
           detail:isDetail?t(dd):vis(hd)?t(hd):null,
           installHint:vis(document.querySelector('#installHint')), typing:typing()};
       });
     },
-    // ことばで探す（呟きの横断検索）をひらく。ヘッダーに虫めがねの無い画面（振り返りなど）では「/」と同じ知らせで開く
+    // ことばで探す（横断検索のシート）をひらく。ヘッダーに虫めがねの無い画面（振り返りなど）では「/」と同じ知らせで開く
     async openSearch(){
       await blur();
       if(await $('#murmurSearchBtn').isVisible()) await $('#murmurSearchBtn').click();
       else await page.evaluate(()=>window.__fumi.kit.bus.emit('search:open'));
-      await settled(); await page.waitForTimeout(300);
+      await page.waitForSelector('#searchSheet[open]'); await page.waitForTimeout(400);
     },
     // ‹ ›（前の日・次の日）。押せないときは何もしない
     async dayStep(n){
@@ -358,14 +361,16 @@ module.exports=function createDriver(page){
     },
     // 表示中の画面（呟き・振り返り）を払う：dx<0 で次の日、dx>0 で前の日
     async swipeScreen(dx, dy){ await d._swipe('.screen.active', dx, dy); },
-    // 履歴の日の詳細（スマホのシート）を払う：前後の記録のある日へ
+    // 履歴の日の詳細（スマホのシート）を払う：前後の日へ
     async swipeDetail(dx){ await d._swipe('#detailSheet', dx, 0); },
     // 検索欄にことばを入れる（結果が出るまで待つ）／i 番目の結果へ飛ぶ
-    async typeSearch(q){ await $('#msearchInput').fill(q); await page.waitForTimeout(450); },
-    async jumpSearch(i){ await $('#msearchResults .ms-item').nth(i||0).click(); await page.waitForTimeout(900); },
+    async typeSearch(q){ await $('#searchInput').fill(q); await page.waitForTimeout(450); },
+    async jumpSearch(i){ await $('#searchBody .s-item').nth(i||0).click(); await page.waitForSelector('#searchSheet:not([open])',{state:'attached'}); await settled(); await page.waitForTimeout(900); },
+    // 結果を種類でしぼる（'all' | 'murmur' | 'reflect' | 'letter' | 'fubako'）。チップが出ていなければ何もしない
+    async filterSearch(kind){ const c=$(`#searchKinds [data-kind="${kind}"]`); if(await c.count()){ await c.click(); await page.waitForTimeout(150); } },
     // 画像ビューアを開く（絵日記・下絵の画像を押す。手書きの原本は画面に出していないので対象外）。画像が無ければ false
     async openImage(){
-      const img=$('.ek-img').first();
+      const img=$('dialog.sheet[open] .ek-img, #histBody .ek-img').first();
       if(!(await img.count())) return false;
       await img.click(); await page.waitForTimeout(400); return true;
     },

@@ -35,20 +35,8 @@ function dateOf(n){
   const d=new Date(n.ts||Date.now());
   return (d.getFullYear()===today.getFullYear()?'':d.getFullYear()+'年')+jpMD(fmtKey(d));
 }
-const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // 一致した所を <mark> で囲む（文字はすべてエスケープ）
-function mark(text, q){
-  text=text||'';
-  if(!q) return html`${text}`;
-  const out=[]; let i=0;
-  for(const m of text.matchAll(new RegExp(reEsc(q),'gi'))){
-    if(!m[0]) break;
-    out.push(html`${text.slice(i,m.index)}<mark>${m[0]}</mark>`);
-    i=m.index+m[0].length;
-  }
-  out.push(html`${text.slice(i)}`);
-  return html`${out}`;
-}
+const mark=kit.highlight;
 const has=(s,q)=>(s||'').toLowerCase().includes(q.toLowerCase());
 // 札の冒頭。題が本文の 1 行目から来ているときは、同じ行を繰り返さない。本文の先のほうに一致があるときは、その前後を見せる
 function excerpt(n, q){

@@ -357,9 +357,10 @@ async function runKeys(browser, base){
   await d.gotoScreen('history');
   await page.keyboard.press('/'); await settled(page); await page.waitForTimeout(100);
   const s1=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), open:window.__fumi.state.msearchOpen, active:document.activeElement.id}));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.keyboard.press('Escape'); await page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:3000}).catch(()=>{});
   const s2=await page.evaluate(()=>window.__fumi.state.msearchOpen);
-  check('keys','/ で検索をひらき、Esc で閉じる', s1.screen==='murmur'&&s1.open&&s1.active==='msearchInput'&&!s2, s1);
+  await d.gotoScreen('murmur');
+  check('keys','/ で「ことばで探す」をひらき（画面は変えない）、Esc で閉じる', s1.screen==='history'&&s1.open&&s1.active==='searchInput'&&!s2, s1);
   // 行は Tab で届き、Enter で選べる
   const first=page.locator('#murmurFeed .murmur').first();
   await first.focus(); await page.keyboard.press('Enter');
@@ -367,7 +368,7 @@ async function runKeys(browser, base){
   await page.keyboard.press('Escape');
   check('keys','呟きの行：Enter で選び、Esc で解く', sel&&!(await first.evaluate(el=>el.classList.contains('selected'))));
   await d.gotoScreen('history');
-  const cell=page.locator(`#calGrid .cell[data-ds="${D(-1)}"]`);
+  const cell=page.locator(`#calGrid .cal-day[data-ds="${D(-1)}"]`);
   await cell.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   check('keys','カレンダーの日：Enter でひらく', (await page.locator('#histDate').textContent()).startsWith((Number(D(-1).slice(5,7)))+'月'), await page.locator('#histDate').textContent());
   // 設定の欄はフォーカスが外れたときに保存する。入力したまま Esc で閉じても保存されること

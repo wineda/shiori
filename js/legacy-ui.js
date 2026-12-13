@@ -3,8 +3,10 @@
    ここは各画面の中身の描画と配線だけを持つ。データの読み書きは js/core/。
    画面を作り直す段で js/ui/ 以下へ置き換えていく（置き換えが済んだらこのファイルは消える）。
    起動の順番は js/main.js を参照。
-   移し終えた画面：うつろい（js/ui/utsuroi.js）・文箱（js/ui/fubako.js）・AI 共有シート（js/ui/share.js。ここからは openBridge / shareText を呼ぶだけ）。
-   移した画面へは、同期の受信・復元・設定の変更を kit.bus の 'data:changed' で知らせる（各画面が自分で描き直す）。
+   移し終えた画面：うつろい（js/ui/utsuroi.js）・文箱（js/ui/fubako.js）・AI 共有シート（js/ui/share.js。ここからは openBridge を呼ぶだけ）・
+                   履歴（js/ui/history.js）・月の絵日記と下絵（js/ui/enikki.js）・ことばで探す（js/ui/search.js）。
+   移した画面へは、同期の受信・復元・設定の変更を kit.bus の 'data:changed' で、日の記録を書き換えたことを 'days:changed' で知らせる
+   （各画面が自分で描き直す）。ことばで探すからは 'murmur:reveal' {ds, id} が届く（その日へ移って、該当の呟きを一瞬光らせる）。
 
    この段で入れた守り（画面を作り直すときも保つこと）：
    - 消す操作はすべて kit.undoable（消した値そのものを控えて、同じ位置へ書き戻す）。
@@ -13,18 +15,17 @@
    - 保存先の日は、編集を始めたときの日（行内の入力欄は開いたときの ds を持つ）。 */
 import * as kit from './ui/kit.js';
 import * as shell from './ui/shell.js';
-import {openBridge, shareText} from './ui/share.js';
+import {openBridge} from './ui/share.js';
 import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, nextDayKey, agoLabel, aheadLabel} from './core/dates.js';
-import {escapeHtml, msHighlight} from './core/markdown.js';
-import {DEFAULT_PROMPTS, digestArr, draftContext, enikkiRequest, shitaeRequest} from './core/ai.js';
+import {escapeHtml} from './core/markdown.js';
+import {DEFAULT_PROMPTS, draftContext} from './core/ai.js';
 import {getDay, echoMeta, timeValue,
   addMurmur, deleteMurmur, editMurmurTime, saveMurmurText, toggleKokoromi, saveResult, saveTsuishin, saveEchoText, deleteEcho,
-  saveReflectionData, calcStreak, gatherRange, searchMurmurs, resetDays,
+  saveReflectionData, resetDays,
   LETTERS, loadLetters, arrivedLetter, markLetterRead, replyToLetter, relayLetter, untieLetter, pendingLetters,
   settings, loadSettingsData, saveSettings, setPrompt, resetPromptsToDefault, addAngle, removeAngle,
-  getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish, compressEnikkiImage, saveEnikkiImage,
   countDays, snapshotMurmur, restoreMurmur, snapshotEcho, restoreEcho, snapshotLetter, restoreLetter,
-  snapshotMonthImage, restoreMonthImage, snapshotAngle, restoreAngle,
+  snapshotAngle, restoreAngle,
   snapshotPrompts, restorePrompts} from './core/model.js';
 import {absorbToTomorrow} from './core/merge.js';
 import {buildExportMd, exportFileName, buildBackup, backupFileName, readBackup, restoreData} from './core/backup.js';
@@ -33,14 +34,9 @@ import {fb, syncBusy, syncToggleLogin} from './core/sync.js';
 const {toast}=kit;
 const $id=id=>document.getElementById(id);
 const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
-// 履歴を「カレンダー＋日の詳細」の 2 分割にする幅（css/legacy.css の同じ値と対）
-const WIDE='(min-width:1100px)';
-const isWide=()=>matchMedia(WIDE).matches;
 
 /* ============ state ============ */
 let murmurDay = todayKey;   // 呟き画面で表示・入力する日付
-let calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-let detailDay = null;       // 履歴の詳細シートで表示中の日付
 function updatePostBtn(){
   const txt=document.getElementById('murmurInput').value.trim();
   document.getElementById('postBtn').disabled = !txt.length;
@@ -84,7 +80,6 @@ function updateReflectDayUI(){
 async function refreshDayViews(ds){
   if(ds===murmurDay){ await renderFeed(); await renderGathered(); }
   await refreshMeta();
-  if(shell.getScreen()==='history') await renderCalendar();
 }
 
 /* ============ render: murmur feed ============ */
@@ -772,324 +767,9 @@ async function draftReflection(){
   });
 }
 
-// 「つづけて◯日」（履歴のカレンダーの脇。0 日のあいだは出さない）
-async function refreshMeta(){
-  const n=await calcStreak();
-  document.getElementById('streakNum').textContent=n;
-  const cs=document.getElementById('calStreak'); if(cs) cs.hidden=!(n>0);
-}
-
-/* ============ history calendar ============ */
-let calToken=0;
-async function renderCalendar(){
-  const token=++calToken;   // 月送りを続けて押しても、最後の 1 回だけが描く
-  const y=calMonth.getFullYear(), m=calMonth.getMonth();
-  document.getElementById('calTitle').textContent=y+'年 '+(m+1)+'月';
-  const frag=document.createDocumentFragment();
-  const first=new Date(y,m,1).getDay();
-  const days=new Date(y,m+1,0).getDate();
-  for(let i=0;i<first;i++){ const c=document.createElement('div'); c.className='cell blank'; frag.appendChild(c); }
-  for(let dnum=1;dnum<=days;dnum++){
-    const ds=fmtKey(new Date(y,m,dnum));
-    const day=await getDay(ds);
-    const count=(day.murmurs?day.murmurs.length:0)+(day.reflection?1:0);
-    // 記録の件数に応じて栞紅を濃く（色は css の .cell.lv1〜lv4）
-    const lv = count===0?0 : count<=1?1 : count<=3?2 : count<=5?3 : 4;
-    const cell=document.createElement('div');
-    cell.className='cell'+(count?' has lv'+lv:'')+(ds===todayKey?' today':'')+(ds===detailDay?' sel':'');
-    cell.dataset.ds=ds;
-    cell.innerHTML=`<div class="num">${dnum}</div>`;
-    if(ds===todayKey) cell.setAttribute('aria-current','date');
-    if(count){
-      // 記録のある日は Tab で届き、Enter / Space でひらける
-      cell.setAttribute('role','button'); cell.tabIndex=0;
-      cell.setAttribute('aria-label', jpDateShort(ds)+(ds===todayKey?'・きょう':'')+'、記録 '+count+' 件');
-      cell.onclick=()=>openDetail(ds);
-    }
-    frag.appendChild(cell);
-  }
-  if(token!==calToken) return;
-  document.getElementById('calGrid').replaceChildren(frag);
-  const leg=document.getElementById('calLegend');
-  if(leg && !leg.dataset.built){
-    leg.innerHTML='<span>少ない</span><div class="cl-cells" aria-hidden="true">'+[0,1,2,3,4].map(l=>`<i class="l${l}"></i>`).join('')+'</div><span>多い</span>';
-    leg.dataset.built='1';
-  }
-  await updateEnikkiEntry();
-  // 広い画面の 2 分割：絵日記表示中はその月の絵日記を、そうでなければ選択中の日（初期値は今日）を右側に
-  if(isWide() && shell.getScreen()==='history'){
-    if(enikkiMode){ renderEnikkiInto('histDate','histSub','histBody', calYMKey()); }
-    else { if(!detailDay) detailDay=todayKey; openDetail(detailDay); }
-  }
-}
-
-/* ============ detail sheet ============ */
-// 日の詳細。ふだんは kit のシート、広い画面（1100px〜）の履歴では右側の欄に出す。
-let detailKind='day';   // 詳細シートの中身：'day'（日の記録）か 'enikki'（月の絵日記・下絵）
-async function openDetail(ds){
-  detailDay=ds;
-  const day=await getDay(ds);
-  const sub=(day.murmurs.length)+' 件の呟き'+(day.reflection?' ・ 振り返りあり':'');
-  let html='';
-  // 振り返りを上、呟きを下に表示する。
-  if(day.reflection){
-    const rbadge=day.reflection.source==='hand'?'<span class="badge-hand">✎ 手書き</span>':'';
-    const rlate=day.reflection.late?'<span class="badge-hand">あとから</span>':'';
-    html+=`<div class="sb-section-label">振り返り${rbadge}${rlate}</div>`;
-    html+=`<div class="sb-reflect">${escapeHtml(day.reflection.text)}</div>`;
-  }
-  const sentLetters=LETTERS.filter(l=>l.from===ds && l.text).sort((a,b)=>a.to<b.to?-1:1);
-  if(sentLetters.length){
-    html+=`<div class="sb-section-label${html?' sb-section-label--next':''}">伝言</div>`;
-    sentLetters.forEach(l=>{
-      const rep=(l.reply&&l.reply.text)?`<div class="sb-henji"><span class="sb-henji-meta">↩ ${escapeHtml(jpMD(l.reply.day||ds))}のわたしより、${l.kokoromi?'結果':'返事'}</span>${escapeHtml(l.reply.text)}</div>`:'';
-      const kk=l.kokoromi?' <span class="badge-k">こころみ</span>':'';
-      html+=`<div class="sb-dengon"><span class="sb-dengon-to">${escapeHtml(jpMD(l.to))}のわたしへ${kk}</span>${escapeHtml(l.text)}${rep}</div>`;
-    });
-  }
-  if(day.murmurs.length){
-    html+=`<div class="sb-section-label${html?' sb-section-label--next':''}">呟き</div>`;
-    [...day.murmurs].sort((a,b)=>a.ts-b.ts).forEach(m=>{
-      const badge=m.source==='hand'?'<span class="badge-hand">✎ 手書き</span>':'';
-      const ech=(m.echoes||[]).map(e=>`<div class="sb-echo"><span class="sb-echo-meta">${escapeHtml(echoMeta(e, ds))}</span>${escapeHtml(e.text)}</div>`).join('');
-      html+=`<div class="sb-murmur"><span class="t">${escapeHtml(m.time)}</span><span class="d">${m.kokoromi?ICO_BULB:ICO_BUBBLE}</span><span>${escapeHtml(m.text)}${badge}${ech}</span></div>`;
-    });
-  }
-  if(!day.murmurs.length && !day.reflection && !sentLetters.length){ html='<div class="sb-empty">この日の記録はありません。</div>'; }
-  // 広い画面の履歴：右側の詳細欄へ（シートは開かない）。日付を選んだら絵日記表示は解く
-  if(isWide() && shell.getScreen()==='history'){
-    enikkiMode=false;
-    document.getElementById('histDate').textContent=jpDateShort(ds);
-    document.getElementById('histSub').textContent=sub;
-    const hb=document.getElementById('histBody');
-    hb.innerHTML=html; hb.scrollTop=0;
-    document.querySelectorAll('#calGrid .cell.sel').forEach(c=>c.classList.remove('sel'));
-    const cell=document.querySelector('#calGrid .cell[data-ds="'+cssEsc(ds)+'"]');
-    if(cell) cell.classList.add('sel');
-    // 表示中の月の外の日はここではカレンダーを動かさない（月送りの閲覧を邪魔しないため）。
-    // 矢印キーで月をまたいだときの追従は shiftDetailDay 側で行う。
-    return;
-  }
-  document.getElementById('detailDate').textContent=jpDateShort(ds);
-  document.getElementById('detailSub').textContent=sub;
-  const body=document.getElementById('detailBody');
-  body.innerHTML=html;
-  body.scrollTop=0;
-  detailKind='day';
-  kit.openSheet('detailSheet');
-}
-// 詳細シートを左右スワイプで前後の日に切り替える（未来日は表示しない）。
-function shiftDetailDay(n){
-  if(!detailDay) return;
-  const [y,m,d]=detailDay.split('-').map(Number);
-  const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n);
-  const ds=fmtKey(dt);
-  if(ds>todayKey) return;
-  // 広い画面の履歴で月をまたいだら、カレンダーもその月へ（再描画の最後に openDetail が呼ばれる）
-  if(isWide() && shell.getScreen()==='history'){
-    const [yy,mm]=ds.split('-').map(Number);
-    if(calMonth.getFullYear()!==yy || calMonth.getMonth()!==mm-1){
-      detailDay=ds; enikkiMode=false;
-      calMonth=new Date(yy,mm-1,1);
-      renderCalendar();
-      return;
-    }
-  }
-  openDetail(ds);
-}
+// 日の記録を書き換えたことを知らせる（履歴＝js/ui/history.js が「つづけて◯日」とカレンダーを数え直す）
+function refreshMeta(){ return kit.bus.emit('days:changed'); }
 function closeSheets(){ return kit.closeSheet(); }
-
-/* ============ 月の絵日記 ============
-   1ヶ月の記録をAIに渡して絵日記の画像を作ってもらい（共有→画像生成）、
-   その画像を月の頁として貼っておく。保存は journal:enikki:YYYY-MM（月1枚）。
-   クラウド同期の1ドキュメント1MB上限に収まるよう、取り込み時に縮小・JPEG化する。 */
-const ENIKKI_M=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
-let enikkiMode=false;        // PCの履歴右欄が絵日記表示になっているか
-let enikkiTarget=null;       // 再描画用 {dateId,subId,bodyId,ym}
-let enikkiTab='auto';        // 今月・すんだ月のタブ：'duo'|'enikki'|'shitae'（'auto'=中身に合わせる）
-let enikkiImportKind='enikki';   // 画像取り込みの宛先：絵日記か下絵か
-function calYMKey(){ return calMonth.getFullYear()+'-'+String(calMonth.getMonth()+1).padStart(2,'0'); }
-function pickEnikkiFile(kind){ enikkiImportKind=kind; document.getElementById('enikkiFile').click(); }
-async function updateEnikkiEntry(){
-  const es=document.getElementById('enikkiSub'); if(!es) return;
-  const ym=calYMKey();
-  const e=await getEnikki(ym);
-  const s=await getShitae(ym);
-  const hasE=!!(e&&e.img), hasS=!!(s&&s.img);
-  const mLabel=(calMonth.getMonth()+1)+'月';
-  if(ym>todayKey.slice(0,7)){
-    es.textContent=hasS ? '下絵があります' : mLabel+'（未来）— 下絵はまだ白紙です';
-  } else {
-    es.textContent = hasE&&hasS ? '下絵と絵日記があります'
-      : hasE ? 'この月の頁があります'
-      : hasS ? '下絵があります・絵日記はまだ'
-      : mLabel+'はまだ白紙です';
-  }
-}
-// 画像＋全画面ビューアの配線
-function wireEkImg(img,src){
-  img.src=src; img.onclick=()=>openImg(src, img.alt);
-  img.tabIndex=0; img.setAttribute('role','button'); img.setAttribute('aria-label', img.alt+'を大きく見る');
-}
-// 絵日記（すごした月の本描き）の頁
-function renderEnikkiView(el,ym,e){
-  el.innerHTML=`<img class="ek-img" alt="この月の絵日記">
-    <div class="ek-foot"><span>${escapeHtml(jpMD(fmtKey(new Date(e.ts||Date.now()))))}に取り込み</span><span class="sp"></span>
-    <button class="ek-act" data-a="rep" type="button">差し替える</button>
-    <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
-  wireEkImg(el.querySelector('.ek-img'), e.img);
-  el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('enikki');
-  el.querySelector('[data-a="del"]').onclick=async()=>{
-    const snap=await snapshotMonthImage('enikki', ym);
-    if(!snap) return;
-    await kit.undoable(()=>deleteEnikki(ym), ()=>restoreMonthImage('enikki', ym, snap), '絵日記を消しました', {after:refreshEnikkiUI});
-  };
-}
-function renderEnikkiEmpty(el,ym,m){
-  el.innerHTML=`<div class="ek-empty">
-    <div class="big">${ENIKKI_M[m-1]}月の絵日記は、まだ白紙です</div>
-    <div class="note">この月の記録から絵日記の画像を作って、ここに貼れます。<br>① この月をAIへ → ② 画像を作って保存 → ③ 取り込む</div>
-    <button class="btn btn--primary btn--block" id="ekShare" type="button">この月をAIへ（共有）</button>
-    <button class="btn btn--secondary btn--block" id="ekImport" type="button">画像を取り込む</button>
-    <div class="ek-hint">画像が作れるAI（ChatGPT など）に共有し、できた絵日記画像を保存してから「画像を取り込む」で選んでください。取り込んだ画像は自動で軽く圧縮され、同期・バックアップにも含まれます。お願い文は設定の「AIへのお願い」で調整できます。</div>
-  </div>`;
-  el.querySelector('#ekShare').onclick=()=>shareEnikki(ym);
-  el.querySelector('#ekImport').onclick=()=>pickEnikkiFile('enikki');
-}
-// 下絵（未来の月へのイメージ）の頁
-function renderShitaeView(el,ym,s){
-  el.innerHTML=`<img class="ek-img" alt="この月の下絵">
-    <div class="ek-foot"><span>${escapeHtml(jpMD(fmtKey(new Date(s.ts||Date.now()))))}にえがいた${s.wish?'　願い：'+escapeHtml(s.wish):''}</span><span class="sp"></span>
-    <button class="ek-act" data-a="rep" type="button">差し替える</button>
-    <button class="ek-act warn" data-a="del" type="button">消す</button></div>`;
-  wireEkImg(el.querySelector('.ek-img'), s.img);
-  el.querySelector('[data-a="rep"]').onclick=()=>pickEnikkiFile('shitae');
-  el.querySelector('[data-a="del"]').onclick=async()=>{
-    const snap=await snapshotMonthImage('shitae', ym);
-    if(!snap) return;
-    await kit.undoable(()=>deleteShitae(ym), ()=>restoreMonthImage('shitae', ym, snap), '下絵を消しました', {after:refreshEnikkiUI});
-  };
-}
-function renderShitaeEmpty(el,ym,s,m){
-  const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
-  const mats=letters.map(l=>`・${escapeHtml(jpMD(l.to))}へ${l.kokoromi?'（こころみ）':''}：${escapeHtml(l.text)}`).join('<br>');
-  el.innerHTML=`<div class="ek-empty">
-    <div class="big">${ENIKKI_M[m-1]}月の下絵は、まだ白紙です</div>
-    <div class="note">この月をどう過ごしたいか、絵にして貼っておけます。<br>月が過ぎたら、絵日記とならべて見比べられます。</div>
-    ${mats?`<div class="ek-mat">いっしょにAIへ渡す、この月宛の文<br>${mats}</div>`:''}
-    <textarea class="ek-wish-input" id="ekWish" placeholder="ひとことでいい。この月をどう過ごしたい?" aria-label="この月への願い"></textarea>
-    <button class="btn btn--primary btn--block" id="skShare" type="button">この願いをAIへ（共有）</button>
-    <button class="btn btn--secondary btn--block" id="skImport" type="button">画像を取り込む</button>
-    <div class="ek-hint">画像が作れるAIに共有し、できた下絵の画像を保存してから「画像を取り込む」で選んでください。願いのひとことは画像といっしょに保存されます。</div>
-  </div>`;
-  // 願いの書きかけは月ごとに控える（共有・取り込みで保存されたら消す）
-  const w=el.querySelector('#ekWish');
-  const wdv=kit.draft.get('wish:'+ym);
-  w.value=wdv!==null?wdv:((s&&s.wish)||'');
-  kit.draft.bind(w, 'wish:'+ym, {base:()=>(s&&s.wish)||''});
-  el.querySelector('#skShare').onclick=()=>shareShitae(ym, w.value.trim());
-  el.querySelector('#skImport').onclick=()=>pickEnikkiFile('shitae');
-}
-// すんだ月の答え合わせ：えがいた下絵とすごした月をならべる
-function renderEnikkiDuo(el,ym,s,e){
-  el.innerHTML=`<div class="ek-duo">
-    <div><div class="ek-lbl">えがいていた下絵</div><img class="ek-img" data-k="s" alt="この月の下絵"></div>
-    <div><div class="ek-lbl">すごした月の絵日記</div><img class="ek-img" data-k="e" alt="この月の絵日記"></div>
-  </div>
-  ${s.wish?`<div class="ek-foot"><span>下絵の願い：${escapeHtml(s.wish)}</span></div>`:''}`;
-  wireEkImg(el.querySelector('[data-k="s"]'), s.img);
-  wireEkImg(el.querySelector('[data-k="e"]'), e.img);
-}
-async function renderEnikkiInto(dateId,subId,bodyId,ym){
-  if(enikkiTarget&&enikkiTarget.ym!==ym) enikkiTab='auto';   // 月が変わったらタブは中身に合わせ直す
-  enikkiTarget={dateId,subId,bodyId,ym};
-  const [y,m]=ym.split('-').map(Number);
-  const last=new Date(y,m,0).getDate();
-  const curYM=todayKey.slice(0,7);
-  const e=await getEnikki(ym);
-  const s=await getShitae(ym);
-  const hasE=!!(e&&e.img), hasS=!!(s&&s.img);
-  const dateEl=document.getElementById(dateId);
-  const body=document.getElementById(bodyId);
-  document.getElementById(subId).textContent=`${y}.${m}.1 – ${m}.${last}`;
-  // 未来の月：下絵だけ
-  if(ym>curYM){
-    dateEl.textContent=ENIKKI_M[m-1]+'月の下絵';
-    if(hasS) renderShitaeView(body,ym,s); else renderShitaeEmpty(body,ym,s,m);
-    body.scrollTop=0; return;
-  }
-  // 今月・すんだ月：下絵があるか今月ならタブで切り替え
-  const showTabs=hasS||ym===curYM;
-  dateEl.textContent=ENIKKI_M[m-1]+'月'+(showTabs?'':'の絵日記');
-  let tab=enikkiTab;
-  if(tab==='auto'||(tab==='duo'&&!(hasS&&hasE))) tab=(hasS&&hasE)?'duo':(hasS?'shitae':'enikki');
-  let html='';
-  if(showTabs){
-    const defs=[];
-    if(hasS&&hasE) defs.push(['duo','ならべて見る']);
-    defs.push(['enikki', hasS&&hasE?'絵日記だけ':'絵日記']);
-    defs.push(['shitae', hasS&&hasE?'下絵だけ':'下絵']);
-    html=`<div class="ek-tabs" role="group" aria-label="見るもの">`+defs.map(d=>`<button type="button" class="ek-tab${d[0]===tab?' on':''}" aria-pressed="${d[0]===tab?'true':'false'}" data-tab="${d[0]}">${d[1]}</button>`).join('')+`</div>`;
-  }
-  body.innerHTML=html+'<div id="ekInner"></div>';
-  body.querySelectorAll('.ek-tab').forEach(b=>b.onclick=()=>{ enikkiTab=b.dataset.tab; renderEnikkiInto(dateId,subId,bodyId,ym); });
-  const inner=body.querySelector('#ekInner');
-  if(tab==='duo') renderEnikkiDuo(inner,ym,s,e);
-  else if(tab==='shitae'){ hasS?renderShitaeView(inner,ym,s):renderShitaeEmpty(inner,ym,s,m); }
-  else { hasE?renderEnikkiView(inner,ym,e):renderEnikkiEmpty(inner,ym,m); }
-  body.scrollTop=0;
-}
-async function refreshEnikkiUI(){
-  if(enikkiTarget) await renderEnikkiInto(enikkiTarget.dateId,enikkiTarget.subId,enikkiTarget.bodyId,enikkiTarget.ym);
-  await updateEnikkiEntry();
-}
-async function openEnikki(){
-  const ym=calYMKey();
-  if(isWide()){
-    enikkiMode=true;
-    document.querySelectorAll('#calGrid .cell.sel').forEach(c=>c.classList.remove('sel'));
-    await renderEnikkiInto('histDate','histSub','histBody', ym);
-  } else {
-    await renderEnikkiInto('detailDate','detailSub','detailBody', ym);
-    detailKind='enikki';
-    kit.openSheet('detailSheet');
-  }
-}
-// 1ヶ月の記録＋お願い文をAIアプリへ（うつろいと同じ共有→保険でコピーも）
-async function shareEnikki(ym){
-  const [y,m]=ym.split('-').map(Number);
-  const arr=await gatherRange(`${ym}-01`, fmtKey(new Date(y,m,0)));
-  const dn=digestArr(arr, LETTERS);
-  if(!dn.trim()){ toast('この月に記録がありません'); return; }
-  const text=enikkiRequest(settings, ym, dn);
-  await shareText(text);
-}
-// 下絵：願いのひとこと＋その月宛の文をAIへ。願いは控えておき、画像取り込み時に一緒に保存する
-async function shareShitae(ym,wish){
-  const letters=LETTERS.filter(l=>l.to&&l.to.startsWith(ym)&&l.text);
-  if(!wish&&!letters.length){ toast('願いをひとこと書いてください'); return; }
-  await keepShitaeWish(ym, wish);
-  kit.draft.clear('wish:'+ym);
-  const text=shitaeRequest(settings, ym, wish, letters);
-  await shareText(text);
-}
-async function importEnikkiFile(file){
-  const ym=(enikkiTarget&&enikkiTarget.ym)||calYMKey();
-  try{
-    toast('取り込んでいます…');
-    const img=await compressEnikkiImage(file);
-    if(enikkiImportKind==='shitae'){
-      const wEl=document.getElementById('ekWish');
-      await saveEnikkiImage(ym, 'shitae', img, wEl&&wEl.value.trim());
-      kit.draft.clear('wish:'+ym);
-      toast('下絵を貼りました');
-    } else {
-      await saveEnikkiImage(ym, 'enikki', img);
-      toast('絵日記を貼りました');
-    }
-    await refreshEnikkiUI();
-  }catch(e){ console.warn('[fumi] enikki import failed:',e); toast('画像を読み込めませんでした'); }
-}
 
 /* ============ settings ============ */
 async function loadSettings(){
@@ -1229,9 +909,7 @@ async function applyRestore(obj, mode){
   await absorbToTomorrow();
   await loadSettings();
   await renderDay(true);
-  await refreshMeta();
-  if(shell.getScreen()==='history') renderCalendar();
-  kit.bus.emit('data:changed');   // 作り直した画面（うつろい・文箱）は、これを聞いて描き直す
+  kit.bus.emit('data:changed');   // 作り直した画面（履歴・うつろい・文箱・ことばで探す）は、これを聞いて描き直す
   toast(mode==='overwrite'?'上書きで復元しました':'マージして復元しました');
 }
 // 「まっさらに」：不可逆で稀な操作なので、消える量を見せて確認する
@@ -1252,7 +930,6 @@ async function confirmResetData(){
   await resetDays();
   await closeSheets();
   await renderDay(true); await refreshMeta();
-  if(shell.getScreen()==='history') renderCalendar();
   toast('まっさらにしました');
 }
 // 「プロンプトを既定に戻す」：書き換えた内容が消えるので確認し、戻したあとも取り消せるようにする
@@ -1268,36 +945,7 @@ async function confirmResetPrompts(){
   await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); }, ()=>restorePrompts(snap), 'プロンプトを既定に戻しました', {after});
 }
 
-/* ============ 呟きの横断検索 ============
-   呟き画面の日付バーの虫めがねから。すべての日の呟き（追伸・結果も含む）を
-   ことばで探し、結果をタップするとその日へ移動して該当の呟きを一瞬光らせる。 */
-let msearchOpen=false;
-function toggleMurmurSearch(open){
-  msearchOpen=open;
-  document.getElementById('msearchRow').style.display=open?'flex':'none';
-  document.getElementById('msearchResults').style.display=open?'block':'none';
-  document.getElementById('murmurBody').style.display=open?'none':'block';
-  document.getElementById('murmurSearchBtn').setAttribute('aria-pressed', open?'true':'false');
-  if(open){ renderMurmurSearch(); document.getElementById('msearchInput').focus(); }
-  else { document.getElementById('msearchInput').value=''; document.getElementById('msearchInput').blur(); }
-}
-async function renderMurmurSearch(){
-  const box=document.getElementById('msearchResults');
-  const q=document.getElementById('msearchInput').value.trim();
-  if(!q){ box.innerHTML='<div class="fb-empty">ことばを入れると、すべての日の呟きから探します。</div>'; return; }
-  const LIMIT=100;
-  const hits=await searchMurmurs(q, LIMIT);
-  if(!hits.length){ box.innerHTML='<div class="fb-empty">見つかりませんでした。</div>'; return; }
-  box.innerHTML=`<div class="ms-count">${hits.length}件${hits.length>=LIMIT?'（新しい方から'+LIMIT+'件まで）':''}</div>`+
-    hits.map(h=>`
-    <div class="ms-item" data-ds="${escapeHtml(h.ds)}" data-id="${escapeHtml(h.m.id)}" role="button" tabindex="0">
-      <div class="ms-meta">${escapeHtml(jpDateShort(h.ds))}　${escapeHtml(h.m.time||'')}${h.m.kokoromi?'　<span class="ms-kk">こころみ</span>':''}</div>
-      <div class="ms-text">${msHighlight(h.m.text,q)}</div>
-      ${h.echoHits.map(e=>`<div class="ms-echo">${e.result?'結果':'追伸'}：${msHighlight(e.text,q)}</div>`).join('')}
-    </div>`).join('');
-  // Enter / Space は kit が click に変える（role="button"）
-  box.querySelectorAll('.ms-item').forEach(it=>{ it.onclick=()=>jumpToMurmur(it.dataset.ds, it.dataset.id); });
-}
+/* ============ ことばで探す（js/ui/search.js）からの移動 ============ */
 // 祖先を巻き込まず、指定のスクロール容器の中だけで要素を中央に出す。
 // scrollIntoView はスクロール可能な祖先すべて（overflow:hidden の .app 枠まで）を
 // 動かしてしまい、上のバーが消えて画面外のシートが覗く崩れを起こすため使わない。
@@ -1307,8 +955,8 @@ function scrollIntoContainer(container, el, smooth){
     + container.scrollTop - (container.clientHeight - el.clientHeight)/2;
   container.scrollTo({top:Math.max(0,top), behavior:smooth?'smooth':'auto'});
 }
+// その日へ移り、該当の呟きを一瞬光らせる
 async function jumpToMurmur(ds,id){
-  toggleMurmurSearch(false);
   await shell.setDay(ds);
   await shell.settled();
   // その日の描画が済んでから、該当の呟きへスクロールして一瞬光らせる
@@ -1317,17 +965,14 @@ async function jumpToMurmur(ds,id){
   if(el){
     el.classList.add('found');
     setTimeout(()=>el.classList.remove('found'),1800);
+    try{ el.focus({preventScroll:true}); }catch(e){}   // キーボードなら、そのまま Enter で選べる
   }
 }
-
-/* ============ image viewer ============ */
-function openImg(src, alt){ kit.openViewer(src, alt); }
 
 /* ============ シェルからの知らせ（js/ui/shell.js） ============ */
 // 画面が切り替わった：その画面の中身を描く
 kit.bus.on('screen:changed', async({screen})=>{
   if(screen==='reflect'){ await renderGathered(); await loadReflection({enter:true}); }
-  if(screen==='history'){ await renderCalendar(); }
 });
 // 選択日が変わった（passive＝日は同じで、描き直しだけ）
 kit.bus.on('day:changed', ({passive})=>renderDay(!!passive));
@@ -1346,24 +991,13 @@ kit.bus.on('today:changed', async({today:now, prev, follow})=>{
     if(dengonDest!=='tomorrow'&&dengonDest<=todayKey) dengonDest='tomorrow';
   }
   setDateLimits();
-  await refreshMeta();
-  if(shell.getScreen()==='history') await renderCalendar();
 });
-// ヘッダーの虫めがね・「/」キー：呟きの横断検索（ほかの画面からは呟き画面へ移ってひらく。文箱では文箱の検索欄＝js/ui/fubako.js）
-kit.bus.on('search:open', async()=>{
-  if(shell.getScreen()==='fubako') return;
-  if(shell.getScreen()!=='murmur'){ await shell.switchScreen('murmur'); toggleMurmurSearch(true); }
-  else toggleMurmurSearch(!msearchOpen);
-});
+// ことばで探すの結果から：その日の、その呟きへ（呟きの画面へは、呼ぶ側が先に移っている）
+kit.bus.on('murmur:reveal', ({ds, id})=>jumpToMurmur(ds, id));
 // N キー：呟きの入力欄へ
-kit.bus.on('compose:focus', ()=>{ if(msearchOpen) toggleMurmurSearch(false); $id('murmurInput').focus(); });
-// Esc：検索を閉じる → 行内の選択を解く
-kit.bus.on('key:escape', ()=>{
-  if(msearchOpen){ toggleMurmurSearch(false); return; }
-  clearFeedSelection();
-});
-// ← →（履歴）：広い画面では右の欄の日を前後へ
-kit.bus.on('key:arrow', ({dir})=>{ if(shell.getScreen()==='history'&&isWide()) shiftDetailDay(dir); });
+kit.bus.on('compose:focus', ()=>{ $id('murmurInput').focus(); });
+// Esc：行内の選択を解く
+kit.bus.on('key:escape', ()=>{ clearFeedSelection(); });
 // 日付に上限・下限のある入力欄を、いまの「きょう」に合わせる
 function setDateLimits(){
   $id('destDate').min=writeTomorrowKey();
@@ -1385,12 +1019,11 @@ function isEditing(){
    配線は 1 つずつ守って行う（どれかが失敗しても、残りと同期は生きる）。 */
 export async function mount(){
   shell.setGuards({
-    // 日めくり（スワイプ・← →）は、検索中と行内の入力中は受け付けない
-    canFlipDay:()=>!msearchOpen && !document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing'),
+    // 日めくり（スワイプ・← →）は、行内の入力中は受け付けない
+    canFlipDay:()=>!document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing'),
     isEditing
   });
   await loadSettings();
-  await refreshMeta();
 
   // compose input（書きかけは日ごとに控える）
   const inp=$id('murmurInput');
@@ -1434,38 +1067,6 @@ export async function mount(){
   growHenji=kit.autoGrow(hjIn);
   kit.draft.bind(hjIn, ()=>henjiOpenTo?'henji:'+henjiOpenTo:null, {base:()=>{ const l=currentDengonLetter(); return (l&&l.reply&&l.reply.text)||''; }});
   $id('dgMini').onclick=()=>{ const w=$id('dengonLetter'); w.classList.remove('folded'); w.classList.add('open'); };
-
-  // calendar nav
-  $id('prevMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()-1); renderCalendar(); };
-  $id('nextMonth').onclick=()=>{ calMonth.setMonth(calMonth.getMonth()+1); renderCalendar(); };
-  // 幅が 2 分割の境をまたいだら、詳細の出し先（シート／右の欄）を合わせ直す
-  matchMedia(WIDE).addEventListener('change', ()=>{
-    if(shell.getScreen()!=='history') return;
-    if(isWide()&&kit.sheetOpen('detailSheet')) closeSheets();
-    renderCalendar();
-  });
-
-  // 月の絵日記：入口と画像の取り込み
-  $id('enikkiEntry').onclick=openEnikki;
-  const ekFile=$id('enikkiFile');
-  ekFile.onchange=async()=>{ const f=ekFile.files[0]; ekFile.value=''; if(f) await importEnikkiFile(f); };
-
-  // 呟きの横断検索（ひらくのはヘッダーの虫めがね＝シェルの 'search:open'）
-  $id('msearchClose').onclick=()=>toggleMurmurSearch(false);
-  const msi=$id('msearchInput');
-  msi.addEventListener('input',renderMurmurSearch);
-  msi.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.isComposing){ e.stopPropagation(); toggleMurmurSearch(false); $id('murmurSearchBtn').focus(); } });
-
-  // 詳細シート：左右スワイプ・← → で前後の日へ（絵日記の表示中は動かさない）
-  const detail=$id('detailSheet');
-  kit.swipe(detail, {canStart:()=>detailKind==='day', onSwipe:shiftDetailDay});
-  detail.addEventListener('keydown',e=>{
-    if(detailKind!=='day'||e.isComposing||kit.isTextField(e.target)) return;
-    if(e.key==='ArrowLeft'){ e.preventDefault(); shiftDetailDay(-1); }
-    else if(e.key==='ArrowRight'){ e.preventDefault(); shiftDetailDay(1); }
-  });
-  // 履歴のカレンダー：左右スワイプで前後の月へ
-  kit.swipe(document.querySelector('.hist-cal'), {onSwipe:n=>{ calMonth.setMonth(calMonth.getMonth()+n); renderCalendar(); }});
 
   // settings interactions
   const remTog=$id('remToggle');
@@ -1524,10 +1125,8 @@ export async function mount(){
 async function syncRefreshUI(){
   await loadLetters();
   await loadSettings();
-  await refreshMeta();
   await renderDay(true);
-  if(shell.getScreen()==='history') renderCalendar();
-  await kit.bus.emit('data:changed');   // 作り直した画面（うつろい・文箱）は、これを聞いて描き直す
+  await kit.bus.emit('data:changed');   // 作り直した画面（履歴・うつろい・文箱・ことばで探す）は、これを聞いて描き直す
 }
 // ヘッダーの雲アイコン：
 // 'on'=同期完了/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
@@ -1600,8 +1199,7 @@ export function wireSyncUI(){
 
 /* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
 export function getState(){
-  return {murmurDay, heldDay, calMonth, detailDay, dengonState, dengonDest, dengonKokoromi,
-    enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen};
+  return {murmurDay, heldDay, dengonState, dengonDest, dengonKokoromi};
 }
-export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar,
+export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection,
   loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};
