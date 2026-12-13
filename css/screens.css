@@ -701,4 +701,87 @@ button.lt-closed:active{transform:scale(.985)}
   .lt-knot{stroke:LinkText}
   .lt-dot{background:Highlight}
 }
+
+/* ================================================================
+   設定（js/ui/settings.js。枠は index.html の #settingsSheet）
+   まとまり .st-group（見出し .st-head）の中に、紙 1 枚ずつの .card.st-card。
+   紙の中は .st-row（左に題と添え書き・右に操作）、.st-block（ボタン・注記の段）、.st-fold（押すとひらく 1 行）。
+   ================================================================ */
+.st-body{display:flex;flex-direction:column;gap:var(--sp-8)}
+.st-group{min-width:0;display:flex;flex-direction:column;gap:var(--sp-3)}
+.st-head{font-family:var(--hand);font-size:var(--fs-16);letter-spacing:var(--ls-head);line-height:var(--lh-tight);color:var(--ink)}
+.st-subhead{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:var(--sp-4);font-size:var(--fs-13);font-weight:500;letter-spacing:var(--ls-ui);color:var(--ink-soft)}
+.st-count{font-size:var(--fs-12);font-weight:400;color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.st-lead{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
+.st-card{padding:0;overflow:hidden}
+/* 行：左に題と添え書き、右に操作 */
+.st-row{display:flex;align-items:center;gap:var(--sp-4);min-height:var(--h-lg);padding:var(--sp-3) var(--sp-4)}
+.st-row+.st-row,.st-fold+.st-fold{border-top:1px solid var(--line)}
+.st-row-main{flex:1;min-width:0}
+.st-row-title{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink)}
+.st-row-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute);margin-top:2px}
+.st-badge{margin-left:var(--sp-2)}
+.st-time{flex-shrink:0;width:auto;min-width:7.5em;text-align:center}
+/* ボタン・注記の段 */
+.st-block{display:flex;flex-direction:column;gap:var(--sp-3);padding:0 var(--sp-4) var(--sp-4)}
+.st-block .field-hint{margin-top:0}
+.st-last{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
+.st-dates{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.st-dates>div{flex:1 1 9.5em;min-width:0}
+.st-dates .field{min-width:0;max-width:100%}
+/* 押すとひらく 1 行（お願いの文・角度） */
+.st-fold>summary{
+  list-style:none;display:flex;align-items:center;gap:var(--sp-3);
+  min-height:var(--h-lg);padding:var(--sp-2) var(--sp-4);
+  user-select:none;-webkit-user-select:none;
+  transition:background-color var(--dur-1) var(--ease-out);
+}
+.st-fold>summary::-webkit-details-marker{display:none}
+.st-fold>summary::after{
+  content:"";flex-shrink:0;width:8px;height:8px;margin:0 var(--sp-1) 4px;
+  border-right:1.5px solid var(--control);border-bottom:1.5px solid var(--control);
+  rotate:45deg;transition:rotate var(--dur-2) var(--ease-out),margin var(--dur-2) var(--ease-out);
+}
+.st-fold[open]>summary::after{rotate:-135deg;margin-bottom:-4px}
+.st-fold>summary:active{background:var(--press)}
+.st-fold>summary:focus-visible{outline-offset:-2px;border-radius:var(--r-md)}
+.st-fold-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.st-fold-title{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink)}
+.st-fold-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.st-fold-body{padding:0 var(--sp-4) var(--sp-3)}
+.st-fold-body .field-label:not(:first-child){margin-top:var(--sp-3)}
+.st-prompt{font-size:var(--fs-16);line-height:var(--lh-ui);min-height:calc(var(--h-md) * 2.5);max-height:min(60dvh, 28em);overflow-y:auto}
+/* 保存の合図（お知らせの代わりに、欄の下へ短く） */
+.st-state{display:block;min-height:1.6em;margin-top:var(--sp-1);font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute);opacity:0;transition:opacity var(--dur-2) var(--ease-out)}
+.st-state.is-on{opacity:1}
+.st-fold-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-top:var(--sp-1)}
+.st-fold-foot .st-state{margin-top:0;flex:1;min-width:0}
+.st-fold-foot .btn{margin-right:calc(var(--sp-3) * -1)}
+.st-tail{display:flex;justify-content:flex-end}
+.st-tail .btn{margin-right:calc(var(--sp-3) * -1)}
+/* 添え書きの奥（ログインできないとき） */
+.st-more>summary{display:inline-flex;align-items:center;min-height:var(--tap);font-size:var(--fs-12);color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.st-more>summary::-webkit-details-marker{display:none}
+.st-more>summary{list-style:none}
+.st-about{font-size:var(--fs-12);line-height:1.8;color:var(--ink-mute)}
+@media (hover:hover){
+  .st-fold>summary:hover{background:var(--hover)}
+  .st-more>summary:hover{color:var(--ink)}
+}
+/* 600px 以上の窓：中身が増えても窓が伸び縮みしないよう、背を決めておく */
+@media (min-width:600px){
+  #settingsSheet{height:min(86dvh, 780px)}
+}
+/* 背の低い画面（横向きのスマホ）：頭を詰める */
+@media (max-height:500px){
+  #settingsSheet .sheet-head{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+  #settingsSheet .sheet-body{padding-top:var(--sp-4)}
+  .st-body{gap:var(--sp-6)}
+}
+@media (min-width:600px) and (max-height:500px){
+  #settingsSheet{height:calc(100dvh - var(--sp-4));max-height:calc(100dvh - var(--sp-4))}
+}
+@media (forced-colors:active){
+  .st-fold>summary::after{border-color:CanvasText}
+}
 }

@@ -1,7 +1,7 @@
 /* 文（ふみ）デザイントークン
    ここにある変数だけを使う（生の hex・rgba・px の文字サイズを CSS や JS に書かない）。
    読み込み順は index.html の <link> の順。重なりの強さは下の @layer の順で決まる（後ろほど強い）。
-     tokens → base → components → shell → legacy（作り直し前の残り＝設定シート）→ screens（各画面）→ utilities
+     tokens → base → components → shell → screens（各画面）→ utilities
 
    色の決まり
    - 紙：--paper（地）＜ --surface（少し持ち上げた面）＜ --card（便箋・入力の面）。沈んだ面は --sunken。
@@ -14,7 +14,7 @@
    コントラスト（計算値）
      明：ink 11.7 / ink-soft 6.3 / ink-mute 5.1 / accent 5.5（生成り地）、on-accent 6.0、control 3.4
      暗：ink 13.5 / ink-soft 8.7 / ink-mute 6.1 / accent 7.6（夜の便箋）、on-accent 7.8、control 4.2 */
-@layer tokens, base, components, shell, legacy, screens, utilities;
+@layer tokens, base, components, shell, screens, utilities;
 
 @layer tokens{
 :root{

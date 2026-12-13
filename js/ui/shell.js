@@ -12,7 +12,7 @@
      checkToday({force})           日付をまたいでいたら「きょう」を更新（→ 'today:changed'、つづけて 'day:changed'）。
                                    「きょう」を見ていたら新しい「きょう」へ追従する。書きかけ（guards.isEditing）が
                                    あるときは追従せず、トーストで知らせる。保存の直前にも呼ぶこと（押した瞬間の日付で判定）。
-     openSettings()                設定シートを開く。
+     openSettings(section)         設定シートを開く（section があれば、そのまとまりまで送る。雲のボタンは 'keep'）。
      settled()                     進行中の切り替え（描き直し・View Transition の更新）が済むと解決する Promise。
      setGuards({canFlipDay, isEditing})   画面側が「いま日をめくってよいか」「書きかけがあるか」を答える関数を預ける。
                                    画面ごとに呼んでよい（足される）：めくれるのは全画面がよいと答えたとき、書きかけは 1 画面でもあると答えたとき。
@@ -175,7 +175,8 @@ export function checkToday(opts){
 }
 
 /* ============ 設定 ============ */
-export function openSettings(){ kit.openSheet('settingsSheet'); }
+// section を渡すと、そのまとまり（'daily' | 'look' | 'ai' | 'keep' | 'danger'。js/ui/settings.js）まで送る
+export function openSettings(section){ kit.openSheet('settingsSheet'); if(section) bus.emit('settings:goto',{section}); }
 
 /* ============ 見た目（明るい／暗い） ============ */
 const THEME_KEY='fumi:theme';
@@ -376,7 +377,7 @@ export function init(){
       const pk=$('dayPicker'); pk.max=todayKey; pk.value=app.get('day');
       try{ if(pk.showPicker) pk.showPicker(); else { pk.focus(); pk.click(); } }catch(e){ try{ pk.focus(); pk.click(); }catch(e2){} }
     },
-    'open-settings':()=>openSettings(),
+    'open-settings':el=>openSettings(el.dataset.section),
     'search':()=>bus.emit('search:open'),
     'set-theme':el=>setTheme(el.dataset.themeValue)
   });

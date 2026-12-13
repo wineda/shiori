@@ -195,7 +195,7 @@ button.list-row:active,a.list-row:active{background:var(--press)}
 .switch[aria-checked="true"]::after{transform:translateX(20px);background:var(--on-accent)}
 
 /* ---------- 空状態 ---------- */
-.empty{text-align:center;color:var(--ink-mute);font-size:var(--fs-13);line-height:1.9;padding:var(--sp-12) var(--sp-5)}
+.empty{text-align:center;color:var(--ink-mute);font-size:var(--fs-13);line-height:1.9;padding:calc(var(--sp-10) + var(--sp-1)) var(--sp-5)}
 .empty-title{font-family:var(--hand);font-size:var(--fs-16);color:var(--ink-soft);margin-bottom:var(--sp-2)}
 
 /* ---------- シート／窓（<dialog>） ---------- */

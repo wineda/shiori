@@ -1,5 +1,5 @@
 /* UI の道具箱（画面に依らない部品の動き）。見た目は css/components.css。
-   画面のモジュール（js/ui/*.js・legacy-ui.js）はここから取り込む。kit は画面も core も取り込まない。
+   画面のモジュール（js/ui/*.js）はここから取り込む。kit は画面も core も取り込まない。
 
    ■ テンプレート
      html`<p>${text}</p>`      補間は既定でエスケープ（null / false は空）。配列は連結。

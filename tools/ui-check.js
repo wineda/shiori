@@ -288,7 +288,7 @@ async function runDraft(browser, base){
   const idb0=await L.waitIdle(page);
   const R='書きかけの振り返り。まだ出していない。', M='書きかけの呟き', G='書きかけの伝言', T='書きかけの追伸';
   const val=sel=>page.locator(sel).inputValue();
-  const refresh=async()=>{ await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(100); };
+  const refresh=async()=>{ await page.evaluate(()=>window.__fumi.settingsUi.syncRefreshUI()); await page.waitForTimeout(100); };
   const todayMurmurs=[...seed['journal:day:'+L.TODAY].murmurs].sort((a,b)=>b.ts-a.ts);
   // 呟き（入力欄）と行内の追伸
   await page.locator('#murmurInput').fill(M);
@@ -645,7 +645,7 @@ async function runScreens(browser, base){
     // 同期の受信で描き直しても、貼りかけは消えない
     await tabTo(page,'#uRegen'); await key(page,'Enter',600);
     await tabTo(page,'#bPaste'); await page.keyboard.type('受信の前に貼りかけた文');
-    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(200);
+    await page.evaluate(()=>window.__fumi.settingsUi.syncRefreshUI()); await page.waitForTimeout(200);
     check(G,'AI 共有シート：同期受信の描き直しで貼りかけを上書きしない', (await page.locator('#bPaste').inputValue())==='受信の前に貼りかけた文'&&(await sheetId(page))==='importSheet');
     await page.locator('#bPaste').fill(''); await key(page,'Escape',600); await waitClosed(page);
     // レールのキー操作の手引き：画面ごとに、効くものだけ
@@ -728,7 +728,7 @@ async function runScreens(browser, base){
     // 同期の受信：書いている途中の欄は上書きしない。一覧は新しくなる
     await d.openFubakoEditor('f2');
     await page.locator('#fbText').fill('受信の前に書きかけた本文');
-    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, title:'ほかの端末でなおした題'}); await f.ui.syncRefreshUI(); });
+    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, title:'ほかの端末でなおした題'}); await f.settingsUi.syncRefreshUI(); });
     await page.waitForTimeout(200);
     check(G,'文箱：同期受信の描き直しで、書いている途中の欄を上書きしない（一覧は新しくなる）', (await page.locator('#fbText').inputValue())==='受信の前に書きかけた本文'&&(await d.fubakoIds()).includes('f3:ほかの端末でなおした題'));
     await tabTo(page,'[data-action="fb-cancel"]'); await key(page,'Enter',500);
@@ -736,10 +736,10 @@ async function runScreens(browser, base){
     await d.closeSheets();
     // 読んでいる便りは、受信で新しい中身に。消えていたら閉じる
     await d.openFubako('f3');
-    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, text:'ほかの端末でなおした本文'}); await f.ui.syncRefreshUI(); });
+    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, text:'ほかの端末でなおした本文'}); await f.settingsUi.syncRefreshUI(); });
     await page.waitForTimeout(200);
     const live=await page.locator('#fbBody').innerText();
-    await page.evaluate(async()=>{ const f=window.__fumi; await f.model.deleteFubakoNote('f3'); await f.ui.syncRefreshUI(); });
+    await page.evaluate(async()=>{ const f=window.__fumi; await f.model.deleteFubakoNote('f3'); await f.settingsUi.syncRefreshUI(); });
     await page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:3000}).catch(()=>{});
     check(G,'文箱：読んでいる便りは受信で新しい中身になり、ほかの端末で消されたら閉じる', /ほかの端末でなおした本文/.test(live)&&(await sheetId(page))===null&&!(await d.fubakoIds()).some(x=>x.startsWith('f3:')), {live:live.slice(0,30)});
     // ＋：空は断る → 1 行目が題
@@ -1040,7 +1040,7 @@ async function runHistory(browser, base){
     check(G,'履歴（スマホ）：ほかの月を見ているとき（「今月へ」が出ている）も、操作対象は 44px 以上', small3.length===0&&await page.locator('#calBack').isVisible(), small3);
     await d.openEnikki();
     await page.locator('#ekWish').fill('書きかけの願い');
-    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(250);
+    await page.evaluate(()=>window.__fumi.settingsUi.syncRefreshUI()); await page.waitForTimeout(250);
     const wv1=await page.locator('#ekWish').inputValue();
     await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
     const b2=await L.waitIdle(page);
@@ -1353,7 +1353,7 @@ async function runReflect(browser, base){
     // 同期の受信：空にした伝言欄（取り消しの意思）・書きかけの本文を上書きしない
     await d.editPending(D(10));
     await page.locator('#dengonInput').fill(''); await page.locator('#reflectInput').fill('受信のあいだも残る書きかけ'); await blur(page);
-    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(150);
+    await page.evaluate(()=>window.__fumi.settingsUi.syncRefreshUI()); await page.waitForTimeout(150);
     const r1={dg:await val(page,'#dengonInput'), rf:await val(page,'#reflectInput'), bar:await bar(page)};
     check(G,'同期の受信の描き直し：空にした伝言欄・書きかけの本文を上書きしない（フォーカスが外れていても）', r1.dg===''&&r1.rf==='受信のあいだも残る書きかけ'&&r1.bar.status==='書きかけ', r1);
     // 過去日：伝言と結ばれている文は出ない・ボタンの文言・印。書き直すと late（手書き由来の source は残る）。伝言は不変
@@ -1564,7 +1564,7 @@ async function runMurmur(browser, base){
   const drafts=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')).sort());
   const dayOf=async(page,ds)=>(await L.waitIdle(page))['journal:day:'+(ds||L.TODAY)];
   const letters=async page=>(await L.waitIdle(page))['journal:letters'];
-  const refresh=async page=>{ await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(120); };
+  const refresh=async page=>{ await page.evaluate(()=>window.__fumi.settingsUi.syncRefreshUI()); await page.waitForTimeout(120); };
   const order=page=>page.evaluate(()=>[...document.querySelectorAll('#murmurFeed .murmur')].map(el=>el.dataset.id));
   const rowSel=id=>`#murmurFeed .murmur[data-id="${id}"]`;
   const smallTargets=(page,root)=>page.evaluate(root=>{

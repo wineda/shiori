@@ -36,15 +36,17 @@ module.exports=function createDriver(page){
     await r.waitFor();
     if(!(await r.evaluate(el=>el.classList.contains('is-selected')&&!!el.querySelector(':scope > .mm-acts')))) await r.locator('.mm-text').click();
   }
-  // 設定シートの折りたたみ（details.acc）のうち、sel を含むものを開く
+  // 設定シートの「押すとひらく行」（details）のうち、sel を中に持つものを、外側から順に開く（閉じているものだけ）
   async function openAcc(sel){
-    const idx=await page.evaluate(sel=>{
-      const el=document.querySelector(sel); if(!el) throw new Error('no element: '+sel);
-      const acc=[...document.querySelectorAll('#settingsSheet details.acc')];
-      const i=acc.findIndex(d=>d.contains(el));
-      return (i>=0 && !acc[i].open) ? i : -1;
-    },sel);
-    if(idx>=0) await $('#settingsSheet details.acc').nth(idx).locator('> summary').click();
+    for(;;){
+      const n=await page.evaluate(sel=>{
+        const el=document.querySelector(sel); if(!el) throw new Error('no element: '+sel);
+        const all=[...document.querySelectorAll('#settingsSheet details')];
+        return all.findIndex(d=>!d.open&&d!==el&&d.contains(el)&&!d.querySelector(':scope > summary').contains(el));
+      },sel);
+      if(n<0) return;
+      await $('#settingsSheet details').nth(n).locator('> summary').click();
+    }
   }
   const sheetOpen=()=>page.evaluate(()=>!!document.querySelector('dialog.sheet[open]'));
   const waitSheetClosed=()=>page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:5000});
@@ -60,7 +62,6 @@ module.exports=function createDriver(page){
     await fc.setFiles(file);
   }
   async function openAngle(id){
-    await openAcc('#angleList');
     const item=$(`#angleList .angle-item[data-id="${id}"]`);
     await item.waitFor();
     if(!(await item.evaluate(el=>el.open))) await item.locator('> summary').click();
@@ -292,10 +293,10 @@ module.exports=function createDriver(page){
     async addAngle(){ await openAcc('#addAngle'); await $('#addAngle').click(); await blur(); },
     async editAngle(id, patch){
       const item=await openAngle(id);
-      if(patch.name!==undefined){ await item.locator('.pf-name').fill(patch.name); await item.locator('.pf-name').blur(); await page.waitForTimeout(150); }
-      if(patch.text!==undefined){ await item.locator('.pf-input').fill(patch.text); await item.locator('.pf-input').blur(); }
+      if(patch.name!==undefined){ await item.locator('[data-angle="name"]').fill(patch.name); await item.locator('[data-angle="name"]').blur(); await page.waitForTimeout(150); }
+      if(patch.text!==undefined){ await item.locator('[data-angle="text"]').fill(patch.text); await item.locator('[data-angle="text"]').blur(); }
     },
-    async deleteAngle(id){ const item=await openAngle(id); await blur(); await item.locator('.angle-del').click(); },
+    async deleteAngle(id){ const item=await openAngle(id); await blur(); await item.locator('[data-action="st-angle-del"]').click(); },
     // Markdown 書き出し。{name, text} を返す
     async exportMarkdown(from,to){
       await openAcc('#exportBtn');

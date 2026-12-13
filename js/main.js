@@ -3,7 +3,7 @@
    2. シェルの取り付け（ナビ・日付ナビ・キー操作・見た目。データに依らない）
    3. 同期の表示とボタンの配線（起動の成否に関わらず）
    4. 保存庫を開く → サンプルの掃除 → 伝言の読込 → 旧形式の伝言の吸収 → 画面の取り付け
-      （画面 js/ui/*.js を 1 つずつ守って取り付けてから、設定まわりの残り legacy-ui.js）
+      （画面 js/ui/*.js を 1 つずつ守って取り付ける。設定＝settings.js は設定の読み込みを兼ねるので最後）
    5. 同期の初期化（4 のどこかで転けても、同期だけは生かす）
    画面の取り付けが済むと <html data-ready="1">（検証の道具が待つ目印）。 */
 import * as sync from './core/sync.js';
@@ -25,7 +25,7 @@ import * as search from './ui/search.js';
 import * as reflect from './ui/reflect.js';
 import * as letter from './ui/letter.js';
 import * as murmur from './ui/murmur.js';
-import * as ui from './legacy-ui.js';
+import * as settings from './ui/settings.js';
 
 const {Store}=store;
 // 書き込みが同期に流れる状態になっていること（掛かっていなければ、書き込む前に知らせる）
@@ -45,14 +45,14 @@ async function boot(){
   kit.safely('reflect', ()=>reflect.mount());
   kit.safely('letter', ()=>letter.mount());
   await kit.safely('murmur', ()=>murmur.mount());
-  await ui.mount();
+  await kit.safely('settings', ()=>settings.mount());
   document.documentElement.dataset.ready='1';
 }
 
 // 検証・デバッグ用の公開口。画面からは使わない。
 window.__fumi={
-  Store, dates, model, merge, backup, ai, markdown, sync, ui, kit, shell, share, utsuroi, fubako, enikki, history, search, reflect, letter, murmur,
-  get state(){ return {...ui.getState(), ...utsuroi.getState(), ...fubako.getState(), ...enikki.getState(), ...history.getState(), ...search.getState(), ...reflect.getState(), ...letter.getState(), ...murmur.getState()}; },
+  Store, dates, model, merge, backup, ai, markdown, sync, kit, shell, settingsUi:settings, share, utsuroi, fubako, enikki, history, search, reflect, letter, murmur,
+  get state(){ return {...settings.getState(), ...utsuroi.getState(), ...fubako.getState(), ...enikki.getState(), ...history.getState(), ...search.getState(), ...reflect.getState(), ...letter.getState(), ...murmur.getState()}; },
   get settings(){ return model.settings; },
   get LETTERS(){ return model.LETTERS; },
   get todayKey(){ return dates.todayKey; },
@@ -66,9 +66,9 @@ kit.safely('boot notice', ()=>{
   if(a) a.style.display='';
 });
 kit.safely('shell', ()=>shell.init());
-sync.setSyncUI(ui.syncHandlers);
+sync.setSyncUI(settings.syncHandlers);
 // ログインボタンの配線と同期の初期化は、アプリ初期化の成否に関わらず必ず走らせる
-ui.wireSyncUI();
+settings.wireSyncUI();
 boot()
   .catch(e=>console.warn('[fumi] init error:',e))
   .finally(()=>{ sync.initSync(); });

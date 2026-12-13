@@ -19,7 +19,6 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/shell.css">
-<link rel="stylesheet" href="css/legacy.css">
 <link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
@@ -68,7 +67,7 @@
     </div>
     <div class="topbar-actions">
       <!-- 同期の雲：異常時・同期中だけ出る。押すと設定へ -->
-      <button class="icon-btn sync-badge" id="syncBadge" type="button" aria-label="同期の状態" title="同期" data-action="open-settings" hidden>
+      <button class="icon-btn sync-badge" id="syncBadge" type="button" aria-label="同期の状態" title="同期" data-action="open-settings" data-section="keep" hidden>
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M17.5 18.5H7a4 4 0 1 1 .64-7.95A5.5 5.5 0 0 1 18.4 9.7 4.4 4.4 0 0 1 17.5 18.5z"/>
           <path class="sb-check" d="M9.5 13.6l2 2 3.4-3.6"/>
@@ -402,109 +401,139 @@
     </div>
     <button class="icon-btn" type="button" data-sheet-close aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
   </header>
-  <div class="sheet-body">
-      <div class="set-row">
-        <div class="sr-l">
-          <div class="sr-t">書く時間のリマインド</div>
-          <div class="sr-d">いまは時刻を控えるだけで、通知はまだ届きません</div>
-        </div>
-        <button class="switch" id="remToggle" type="button" role="switch" aria-label="書く時間のリマインド" aria-checked="false"></button>
-      </div>
-      <div class="set-row" id="remTimeRow">
-        <div class="sr-l"><label class="sr-t" for="remTime">リマインド時刻</label></div>
-        <input type="time" class="time-input" id="remTime" value="21:00">
-      </div>
+  <div class="sheet-body st-body" id="settingsBody">
 
-      <div class="set-row set-row--stack">
-        <div class="sr-l"><div class="sr-t" id="themeLabel">見た目</div></div>
-        <div class="segmented segmented--fit" id="themeSeg" role="group" aria-labelledby="themeLabel">
-          <button type="button" data-action="set-theme" data-theme-value="auto" aria-pressed="true">端末に合わせる</button>
-          <button type="button" data-action="set-theme" data-theme-value="light" aria-pressed="false">明るい</button>
-          <button type="button" data-action="set-theme" data-theme-value="dark" aria-pressed="false">暗い</button>
+    <section class="st-group" data-section="daily" aria-labelledby="stDaily">
+      <h3 class="st-head" id="stDaily">日々</h3>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title" id="remLabel">書く時間のリマインド</div>
+            <div class="st-row-sub" id="remNote">いまは時刻を控えるだけで、通知はまだ届きません</div>
+          </div>
+          <button class="switch" id="remToggle" type="button" role="switch" aria-labelledby="remLabel" aria-describedby="remNote" aria-checked="false" data-action="st-rem"></button>
+        </div>
+        <div class="st-row" id="remTimeRow">
+          <label class="st-row-main st-row-title" for="remTime">リマインド時刻</label>
+          <input type="time" class="field st-time" id="remTime" value="21:00">
         </div>
       </div>
+    </section>
 
-      <!-- 折りたたみで各機能をたたむ（縦長対策） -->
-      <details class="acc">
-        <summary>同期（複数端末）<span class="acc-sub" id="accSyncSub"></span></summary>
-        <div class="acc-body">
-          <div class="pf-hint pf-hint--lead">Googleでログインすると、複数の端末で同じ記録をひらけます。未ログインのままなら、これまで通りこの端末だけに保存されます。<br>インストール版でログインできないときは、同じブラウザで <b>wineda.github.io/shiori</b> をタブで開いてログインしてください。ログインは端末で共有され、アプリ側も同期がはじまります。</div>
-          <div class="set-row">
-            <div class="sr-l">
-              <div class="sr-t" id="syncStatus">未ログイン</div>
-              <div class="sr-d" id="syncDetail">この端末のみに保存</div>
-            </div>
+    <section class="st-group" data-section="look" aria-labelledby="themeLabel">
+      <h3 class="st-head" id="themeLabel">見た目</h3>
+      <div class="segmented segmented--fit" id="themeSeg" role="group" aria-labelledby="themeLabel">
+        <button type="button" data-action="set-theme" data-theme-value="auto" aria-pressed="true">端末に合わせる</button>
+        <button type="button" data-action="set-theme" data-theme-value="light" aria-pressed="false">明るい</button>
+        <button type="button" data-action="set-theme" data-theme-value="dark" aria-pressed="false">暗い</button>
+      </div>
+    </section>
+
+    <section class="st-group" data-section="ai" aria-labelledby="stAi">
+      <h3 class="st-head" id="stAi">AI へのお願い</h3>
+      <p class="st-lead">AI アプリへ渡す、お願いの文（プロンプト）です。書き換えると、欄を離れたときに保存されます。空にすると、はじめの文に戻ります。</p>
+      <div class="card st-card" id="promptList">
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plDraft">今日の下書き</span><span class="st-fold-sub">振り返りの「呟きからAI下書き」</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptDraft" data-prompt="promptDraft" rows="4" aria-labelledby="plDraft"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plWeek">今週の読み解き</span><span class="st-fold-sub">うつろい</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptWeek" data-prompt="promptWeek" rows="4" aria-labelledby="plWeek"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plMonth">今月の読み解き</span><span class="st-fold-sub">うつろい</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptMonth" data-prompt="promptMonth" rows="4" aria-labelledby="plMonth"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plCustom">任意の期間の読み解き</span><span class="st-fold-sub">うつろい</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptCustom" data-prompt="promptCustom" rows="4" aria-labelledby="plCustom"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plEnikki">月の絵日記</span><span class="st-fold-sub">履歴</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptEnikki" data-prompt="promptEnikki" rows="4" aria-labelledby="plEnikki"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+        <details class="st-fold">
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plShitae">月の下絵</span><span class="st-fold-sub">履歴・これからの月</span></span></summary>
+          <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptShitae" data-prompt="promptShitae" rows="4" aria-labelledby="plShitae"></textarea><span class="st-state" role="status"></span></div>
+        </details>
+      </div>
+
+      <h4 class="st-subhead">読み解きの角度<span class="st-count" id="angleCount"></span></h4>
+      <p class="st-lead">うつろいで AI に読み解いてもらうとき、ここにある角度から選べます。</p>
+      <div class="card st-card" id="angleList"></div>
+      <button class="btn btn--secondary btn--block" id="addAngle" type="button" data-action="st-angle-add"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>角度を足す</button>
+      <div class="st-tail"><button class="btn btn--quiet btn--sm" id="resetPrompts" type="button" data-action="st-reset-prompts">プロンプトを既定に戻す…</button></div>
+    </section>
+
+    <section class="st-group" data-section="keep" aria-labelledby="stKeep">
+      <h3 class="st-head" id="stKeep">記録を守る</h3>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title">同期<span class="badge st-badge" id="syncStatus">未ログイン</span></div>
+            <div class="st-row-sub" id="syncDetail">この端末のみに保存</div>
           </div>
-          <button class="btn btn--secondary btn--block" id="syncLoginBtn">Googleでログイン</button>
         </div>
-      </details>
-
-      <details class="acc">
-        <summary>AIへのお願い（プロンプト）</summary>
-        <div class="acc-body">
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptDraft">今日の下書き（呟きからAI下書き）</label>
-            <textarea class="pf-input" id="setPromptDraft" rows="4"></textarea>
-          </div>
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptWeek">今週の読み解き（うつろい）</label>
-            <textarea class="pf-input" id="setPromptWeek" rows="4"></textarea>
-          </div>
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptMonth">今月の読み解き（うつろい）</label>
-            <textarea class="pf-input" id="setPromptMonth" rows="4"></textarea>
-          </div>
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptCustom">任意の期間の読み解き（うつろい）</label>
-            <textarea class="pf-input" id="setPromptCustom" rows="4"></textarea>
-          </div>
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptEnikki">月の絵日記（履歴）</label>
-            <textarea class="pf-input" id="setPromptEnikki" rows="4"></textarea>
-          </div>
-          <div class="prompt-field">
-            <label class="pf-label" for="setPromptShitae">月の下絵（履歴・未来の月）</label>
-            <textarea class="pf-input" id="setPromptShitae" rows="4"></textarea>
-          </div>
-          <button class="btn btn--quiet btn--sm" id="resetPrompts" type="button">プロンプトを既定に戻す</button>
+        <div class="st-block">
+          <button class="btn btn--secondary btn--block" id="syncLoginBtn" type="button">Googleでログイン</button>
+          <p class="field-hint">Google でログインすると、複数の端末で同じ記録をひらけます。ログインしなければ、この端末だけに保存されます。</p>
+          <details class="st-more">
+            <summary>インストール版でログインできないとき</summary>
+            <p class="field-hint">同じブラウザで <b>wineda.github.io/shiori</b> をタブで開いてログインしてください。ログインは端末で共有され、アプリ側も同期がはじまります。</p>
+          </details>
         </div>
-      </details>
+      </div>
 
-      <details class="acc">
-        <summary>読み解きの角度<span class="acc-sub" id="accAngleSub"></span></summary>
-        <div class="acc-body">
-          <div class="pf-hint pf-hint--lead">うつろいでAIに送るとき、ここに登録した角度から選べます。名前をタップすると本文をひらけます。</div>
-          <div id="angleList"></div>
-          <button class="btn btn--secondary btn--block" id="addAngle" type="button">＋ 角度を追加</button>
-        </div>
-      </details>
-
-      <details class="acc">
-        <summary>エクスポート</summary>
-        <div class="acc-body">
-          <div class="ex-dates">
-            <div><label class="ex-l" for="exFrom">開始</label><input type="date" class="ex-date" id="exFrom"></div>
-            <div><label class="ex-l" for="exTo">終了</label><input type="date" class="ex-date" id="exTo"></div>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title">バックアップ</div>
+            <div class="st-row-sub">すべての記録を 1 つのファイル（JSON）に保存します。機種変更や、もしものときに、元へ戻せます。</div>
           </div>
-          <button class="btn btn--secondary btn--block" id="exportBtn" type="button">この期間を書き出す</button>
-          <div class="pf-hint">選んだ期間の呟きと振り返りを Markdown で保存します（画像は含みません）。</div>
         </div>
-      </details>
-
-      <details class="acc">
-        <summary>バックアップ（丸ごと・復元用）</summary>
-        <div class="acc-body">
-          <div class="pf-hint pf-hint--lead">Markdown は「読む・共有する」用。JSON バックアップは、<b>丸ごと保存し、機種変などで元に戻す</b>用です。</div>
-          <button class="btn btn--secondary btn--block" id="backupBtn" type="button">バックアップを保存（JSON）</button>
-          <button class="btn btn--secondary btn--block" id="restoreBtn" type="button">バックアップから復元</button>
+        <div class="st-block">
+          <p class="st-last" id="lastBackup"></p>
+          <button class="btn btn--secondary btn--block" id="backupBtn" type="button" data-action="st-backup">バックアップを保存する</button>
+          <button class="btn btn--secondary btn--block" id="restoreBtn" type="button" data-action="st-restore">バックアップから復元…</button>
           <input type="file" id="restoreFile" accept="application/json,.json" hidden>
-          <div class="pf-hint">復元時に「マージ」か「上書き」を選べます。ときどき保存して、ドライブ／iCloud などに控えておくと安心です。</div>
+          <p class="field-hint">復元するときに「マージ」か「上書き」を選べます。ときどき保存して、ドライブ／iCloud などに控えておくと安心です。</p>
         </div>
-      </details>
+      </div>
 
-      <button class="btn btn--secondary btn--block reset-data" id="resetData" type="button">日々の記録をすべて消して、まっさらに…</button>
-      <div class="pf-hint">消えるのは呟きと振り返りだけです。届いた文・文箱・読み解き・絵日記・設定は残ります。</div>
-      <div class="set-foot">「文（ふみ）」は、きのうのわたしから届いた便りを今日のわたしが読み、あしたのわたしへ短い文を出す日記です。その場の呟きと一日の振り返りをゆるやかに束ね、出した文は履歴やうつろいでいつでも読み返せます。書かなかった日も、物語が途切れたのではなく、しばらく便りが無かっただけ。差し色の朱は、手紙に封をする封蝋の色です。</div>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title">読みものとして書き出す</div>
+            <div class="st-row-sub">選んだ期間の呟きと振り返りを、Markdown のファイルにします（画像は含みません。復元には使えません）。</div>
+          </div>
+        </div>
+        <div class="st-block">
+          <div class="st-dates">
+            <div><label class="field-label" for="exFrom">開始</label><input type="date" class="field" id="exFrom"></div>
+            <div><label class="field-label" for="exTo">終了</label><input type="date" class="field" id="exTo"></div>
+          </div>
+          <button class="btn btn--secondary btn--block" id="exportBtn" type="button" data-action="st-export">この期間を書き出す</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="st-group" data-section="danger" aria-labelledby="stDanger">
+      <h3 class="st-head" id="stDanger">あぶない操作</h3>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title">日々の記録（呟き・振り返り）をすべて消す</div>
+            <div class="st-row-sub" id="resetNote">消えるのは、呟きと振り返りだけです。届いた文・文箱・読み解き・絵日記・設定は残ります。もとには戻せません。</div>
+          </div>
+        </div>
+        <div class="st-block">
+          <button class="btn btn--secondary btn--block" id="resetData" type="button" data-action="st-reset-data" aria-describedby="resetNote">日々の記録をすべて消す…</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="st-about">「文（ふみ）」は、きのうのわたしから届いた便りを今日のわたしが読み、あしたのわたしへ短い文を出す日記です。その場の呟きと一日の振り返りをゆるやかに束ね、出した文は履歴やうつろいでいつでも読み返せます。書かなかった日も、物語が途切れたのではなく、しばらく便りが無かっただけ。差し色の朱は、手紙に封をする封蝋の色です。</p>
   </div>
 </dialog>
 
