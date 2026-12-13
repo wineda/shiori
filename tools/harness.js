@@ -225,7 +225,10 @@ function edgeSeeds(){
   const ymNow=L.TODAY.slice(0,7);
   many['journal:enikki:'+ymNow]={img:SVG(768,1024,'#f5efe2','#d8b7a0','月の絵日記（縦長）'), ts:at(D(-1),20,0)};
   many['journal:shitae:'+ymNow]={img:SVG(1024,768,'#eef0e6','#a9bfa6','月の下絵（横長）'), wish:'ゆっくり歩く。よく眠る。'+'願いを長く書いたときの折り返しを確かめる。'.repeat(4), ts:at(D(-11),20,0)};
-  return {many, empty:{}};
+  // 修正の段の場面：あて先が読めない文（壊れた記録）が混じった種
+  const fix=buildSeed(L.TODAY);
+  fix['journal:letters']=[...fix['journal:letters'], {from:D(-1), to:'NaN-NaN-NaN', text:'あて先が壊れた文。'+'長い文面でも 1 行に切る。'.repeat(3), ts:7}, {from:D(-1), to:'2027-02-31', text:'実在しない日あての文', ts:6, kokoromi:true}];
+  return {many, empty:{}, fix};
 }
 async function runEdgeShots(browser, base, driver, errors){
   const views=(opt.views||'phone,pc').split(',');
@@ -237,7 +240,11 @@ async function runEdgeShots(browser, base, driver, errors){
       const ctx=await L.newContext(browser,{view, colorScheme:scheme, reducedMotion:opt.motion==='reduce'?'reduce':'no-preference'});
       const page=await ctx.newPage();
       L.collectErrors(page, tag+'-'+set, errors);
-      await L.seedPage(page, base, seed);
+      // fix の種：過ぎた日あての伝言の控え（あしたには文が結ばれている）と、設定の書きかけ（お願いの文・角度）を残しておく
+      const lsFix=set==='fix'?{['fumi:draft:dengon:'+L.shiftDay(L.TODAY,-11)]:JSON.stringify({v:'出しそびれていた伝言。過ぎた日あての控えです。', at:L.FIXED_NOW}),
+        'fumi:draft:prompt:promptWeek':JSON.stringify({v:'書きかけの、今週のお願い。保存の前に閉じてしまった文。', at:L.FIXED_NOW}),
+        'fumi:draft:angle:d8:text':JSON.stringify({v:'書きかけの角度のお願い。', at:L.FIXED_NOW})}:undefined;
+      await L.seedPage(page, base, seed, lsFix);
       await page.goto(base+'/index.html');
       const d=driver.create(page);
       await d.waitReady();
@@ -282,6 +289,39 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('r3-reflect-many-bottom', async()=>{ await d.scrollToBottom(); });
         // きょう：結ばれている文に長い文面（1 行に切る）
         await step('r4-reflect-today-bottom', async()=>{ await d.gotoDay(L.TODAY); await d.writeDengon('長い伝言。'+'あしたのわたしへ、伝えておきたいことがいくつもあります。'.repeat(4)+'https://example.com/'+'abcdefghij'.repeat(8)); await d.saveReflection(); await page.waitForTimeout(3200); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await d.scrollToBottom(); });
+      } else if(set==='fix'){
+        // 振り返り：過ぎた日あての控えは、あしたに文があるので、あさってあての書きかけになる／あて先が読めない文は「解く」だけ
+        await step('x1-reflect-stale-draft', async()=>{ await d.gotoScreen('reflect'); });
+        await step('x2-reflect-bad-dest', async()=>{ await d.scrollToBottom(); });
+        // 解いた直後：欄は空・書きかけにならない（お知らせから戻せる）
+        await stepKeep('x3-reflect-untied', async()=>{ await d.setDengonDest('tomorrow'); await page.locator('#pendingList [data-action="rf-p-untie"]').first().click(); await page.waitForSelector('.toast.is-on .toast-action'); });
+        // 呟き：書いている途中の呟きが、ほかの端末で消されていた（欄と文は残る）
+        await stepKeep('x4-murmur-gone-on-save', async()=>{
+          await d.gotoScreen('murmur');
+          const id=await page.evaluate(()=>document.querySelector('#murmurFeed .murmur').dataset.id);
+          await d.openMurmurEditor(id,'tsn'); await page.locator('#murmurFeed .mm-editor textarea').fill('消された呟きに書いていた追伸');
+          await page.evaluate(async({key,id})=>{ const F=window.__fumi; const day=await F.Store.get(key); day.murmurs=day.murmurs.filter(m=>m.id!==id); await F.Store.set(key, day); await F.settingsUi.syncRefreshUI(); }, {key:'journal:day:'+L.TODAY, id});
+          await page.locator('#murmurFeed .mm-editor [data-action="mm-save"]').click(); await page.waitForSelector('.toast.is-on');
+        });
+        await page.locator('#murmurFeed .mm-editor [data-action="mm-cancel"]').click().catch(()=>{});
+        // 届いた文：返事を書いている途中で 0 時をまたいだ（便箋は残る。ヘッダーは「きのう」）
+        await stepKeep('x5-letter-reply-midnight', async()=>{
+          await d.openLetter(); await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').fill('真夜中に書いている返事');
+          await ctx.clock.setFixedTime(L.FIXED_NOW+3*3600*1000);
+          await page.evaluate(()=>{ document.dispatchEvent(new Event('visibilitychange')); }); await page.evaluate(()=>window.__fumi.shell.settled());
+        });
+        await page.locator('#henjiCancel').click().catch(()=>{}); await page.evaluate(()=>window.__fumi.shell.settled());
+        // 設定：残っていた書きかけを欄に戻したところ（まだ保存していない）
+        await step('x6-settings-recovered', async()=>{ await d.openSettings(); });
+        await step('x7-settings-recovered-angle', async()=>{ await d.settingsScrollTo('#angleList'); });
+        // 幅が狭く背も低い表示（390 幅の 200% 相当）：設定の行と、確認の窓
+        if(view==='phone'){
+          await page.setViewportSize({width:195, height:422});
+          await step('x8-settings-narrow-low', async()=>{ await d.settingsGoto('daily'); });
+          await step('x9-confirm-narrow-low', async()=>{ await d.settingsGoto('danger'); await page.locator('#resetData').click(); await page.waitForSelector('dialog.dialog[open]'); });
+          await d.cancelConfirm();
+        }
+        await d.closeSheets();
       } else {
         // 呟き：何も無い日（はじめて開いた状態）／書きはじめたところ
         await step('m4-murmur-empty', async()=>{});
