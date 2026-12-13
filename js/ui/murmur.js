@@ -75,9 +75,19 @@ async function post(){
     await renderFeed();
     fresh=null;
     changed();
-    // 一番上に現れた呟きが見えるように
-    const sc=$('screen-murmur');
-    if(sc&&sc.scrollTop>0) sc.scrollTo({top:0, behavior:reduceMotion()?'auto':'smooth'});
+    // 一番上に現れた呟きが見えるように（入力欄や見出しに隠れていたら、器の中ほどへ）
+    const sc=$('screen-murmur'), li=entry&&ds===day()?liOf(entry.id):null;
+    if(sc&&li){
+      const r=li.getBoundingClientRect(), box=sc.getBoundingClientRect(), dock=$('composeDock').getBoundingClientRect();
+      const docked=getComputedStyle($('composeDock')).getPropertyValue('--mm-docked').trim()==='1';
+      const top=docked?box.top:dock.bottom, bottom=docked?dock.top:box.bottom;
+      if(r.top<top||r.bottom>bottom){
+        // 遠いとき（件数の多い日の下のほうから）は、なめらかに送らず一度で移る（画面の外の行は大きさが見積もりなので、2 度合わせる）
+        const far=Math.abs(r.top-top)>sc.clientHeight*1.5;
+        if(far) scrollIntoContainer(sc, li, false);
+        scrollIntoContainer(sc, li, !far&&!reduceMotion());
+      }
+    }
     toast(isToday?'呟きをのこしました':dayLabel(ds)+'に呟きをのこしました');
   } finally { posting=false; }
 }
@@ -399,6 +409,7 @@ async function reveal(ds, id){
   scrollIntoContainer(sc, li, false);   // 画面の外の行は大きさが見積もりなので、まず近くへ
   scrollIntoContainer(sc, li, !reduceMotion());
   focusIn(id);   // キーボードなら、そのまま Enter で選べる
+  found=null;   // 光らせるのは一度だけ（このあとの描き直しでは付けない）
 }
 
 /* ============ 入力欄の高さ（スマホで下端に貼り付いているとき、お知らせをその上に出す） ============ */
