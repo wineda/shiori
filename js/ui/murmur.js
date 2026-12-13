@@ -18,6 +18,8 @@
      開けるのは 1 つだけ。開いている間は、ほかの行の操作と日めくり（払う・← →）を受け付けない。
      保存先の日は、開いたときの日。書きかけは控える（'feed:<edit|tsn|result|echo>:<日>:<呟きid>[:<追伸id>]'）。
      「やめる」で控えを捨てる。再読み込み・日付移動のあとは、控えのある欄を黙って開き直す（フォーカスは奪わない）。
+     保存しようとした呟き・追伸が、ほかの端末で消されていたら、欄と控えを残して知らせる（書いた文を写し取れるように）。
+     欄を開いている間に 0 時をまたいだら、欄を閉じたところで新しい「きょう」へ追従する（shell.resumeToday）。
      同期の受信などの描き直し（passive）は、欄が開いている間は行わない（入力中の文字・変換を壊さない）。
    ■ 描き直しとフォーカス
      一覧は状態（選んでいる行・開いている欄）から毎回組み立てる。描き直しの前にフォーカスの在りかを覚え、同じ役目の要素へ戻す。
@@ -203,6 +205,8 @@ function wireEditor(o){
   ta.value=dv!==null?dv:base;
   editor.dr=draft.bind(ta, key, {base:()=>base});
   kit.autoGrow(ta);
+  // 書いて欄が伸びても、「保存」が入力欄や画面の端に隠れないように
+  ta.addEventListener('input', ()=>ensureSeen(ta.closest('.mm-editor')));
   if(!(o&&o.quiet)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
 }
 let seq=0;
@@ -324,6 +328,10 @@ async function closeEditor(){
     await renderFeed();
     if(kit.focusLost()||!feed.contains(document.activeElement)) focusIn(ed.mid, ed.eid);
   }
+  // 欄を開いている間に 0 時をまたいでいたら、新しい「きょう」へ（シェルが、まだその日を映しているときだけ動かす）
+  const before=day(), had=feed.contains(document.activeElement);
+  await shell.resumeToday();
+  if(day()!==before&&onScreen()&&(had||kit.focusLost())) focusEl($('feedLabel'));
 }
 async function saveEditor(){
   const ed=editor; if(!ed||saving) return;
@@ -334,10 +342,22 @@ async function saveEditor(){
   saving=true;
   try{
     // 保存先は、欄を開いたときの日（ed.ds）
-    if(ed.kind==='edit'){ if(await saveMurmurText(ed.ds, ed.mid, val)){ changed(); toast('呟きをなおしました'); } }
-    else if(ed.kind==='tsn'){ if(await saveTsuishin(ed.ds, ed.mid, val)){ changed(); toast('追伸をのこしました'); } }
-    else if(ed.kind==='result'){ if(await saveResult(ed.ds, ed.mid, val)){ changed(); toast('こころみの結果をのこしました'); } }
-    else if(ed.kind==='echo'){ if(await saveEchoText(ed.ds, ed.mid, ed.eid, val)){ changed(); toast('追伸をなおしました'); } }
+    let ok=false;
+    if(ed.kind==='edit'){ if((ok=await saveMurmurText(ed.ds, ed.mid, val))){ changed(); toast('呟きをなおしました'); } }
+    else if(ed.kind==='tsn'){ if((ok=await saveTsuishin(ed.ds, ed.mid, val))){ changed(); toast('追伸をのこしました'); } }
+    else if(ed.kind==='result'){ if((ok=await saveResult(ed.ds, ed.mid, val))){ changed(); toast('こころみの結果をのこしました'); } }
+    else if(ed.kind==='echo'){ if((ok=await saveEchoText(ed.ds, ed.mid, ed.eid, val))){ changed(); toast('追伸をなおしました'); } }
+    if(!ok){
+      // 書き込まれなかった：文が同じだった（そのまま閉じる）か、元の呟き・追伸がもう無い（同期でほかの端末から消された）。
+      // 無くなっていたら、欄と控えを残して知らせる（書いた文を黙って捨てない。「やめる」で閉じられる）
+      const d=await getDay(ed.ds), m=d.murmurs.find(x=>x.id===ed.mid);
+      const goneEcho=!!m&&ed.kind==='echo'&&!echoOf(m, ed.eid);
+      if(!m||goneEcho){
+        toast((goneEcho?'この追伸':'この呟き')+'は、ほかの端末で消されています。書いた文は欄に残してあります', {duration:6000});
+        if(editor===ed&&ta.isConnected) try{ ta.focus({preventScroll:true}); }catch(e){}
+        return;
+      }
+    }
     await closeEditor();
   } finally { saving=false; }
 }

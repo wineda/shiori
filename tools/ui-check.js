@@ -228,6 +228,54 @@ async function runMidnight(browser, base){
     check('midnight','出さずに「きょうへ」：伝言の控えは新しい「あした」あてに残る', ui.day===tomorrow&&ui.dengon==='出さなかった伝言'&&ui.drafts.every(k=>k.endsWith(':'+dayAfter))&&ui.drafts.includes('fumi:draft:dengon:'+dayAfter)&&!ui.held, ui);
     await ctx.close();
   }
+  // 返事を書いている途中で 0 時：便箋と欄は消えない → 保存できる → 片づいたら新しい「きょう」へ
+  {
+    const one=JSON.parse(JSON.stringify(seed)); one['journal:letters']=[{from:D(-1),to:L.TODAY,text:'一通だけ',ts:5}];
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,58), label:'midnight-reply', seed:one});
+    await d.openLetter(); await page.waitForTimeout(200); await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').click(); await page.keyboard.type('真夜中に書いている返事');
+    await L.advance(ctx, 12*60000);
+    await page.evaluate(()=>{ document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }); await settled(page); await page.waitForTimeout(300);
+    const m1=await page.evaluate(()=>({today:window.__fumi.todayKey, day:window.__fumi.shell.getDay(), hidden:document.querySelector('#dengonLetter').hidden, v:(document.querySelector('#henjiInput')||{}).value, active:document.activeElement.id, draft:window.__fumi.kit.draft.get('henji:2026-12-12')}));
+    check('midnight','返事を書いている途中で 0 時：便箋も欄も残り、フォーカスも欄のまま（きのうを映したまま・控えも残る）', m1.today===tomorrow&&m1.day===L.TODAY&&!m1.hidden&&m1.v==='真夜中に書いている返事'&&m1.active==='henjiInput'&&m1.draft==='真夜中に書いている返事', m1);
+    await page.keyboard.type('。つづき'); await page.keyboard.press('Control+Enter'); await page.waitForTimeout(300); await settled(page); await page.waitForTimeout(300);
+    const db=await L.waitIdle(page);
+    const m2=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), rel:document.querySelector('#dayRel').textContent, state:document.querySelector('#dengonLetter').hidden?'none':document.querySelector('#dengonLetter').dataset.state, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')), focusBody:document.activeElement===document.body}));
+    const rp=db['journal:letters'][0].reply;
+    check('midnight','そのまま返事をのこせる → 片づいたら新しい「きょう」へ追従（控えは消える・フォーカスは body に落ちない）', !!rp&&rp.text==='真夜中に書いている返事。つづき'&&m2.day===tomorrow&&m2.rel==='きょう'&&m2.drafts.length===0&&!m2.focusBody, {rp, m2});
+    await ctx.close();
+  }
+  // 途中で日を移った・読み直した：書きかけの返事がある文は、既読がきのうでも畳んだ一行で辿れる
+  {
+    const one=JSON.parse(JSON.stringify(seed)); one['journal:letters']=[{from:D(-1),to:L.TODAY,text:'一通だけ',ts:5}];
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,58), label:'midnight-reply-trace', seed:one});
+    await d.openLetter(); await page.waitForTimeout(200); await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').fill('辿れるはずの返事');
+    await L.advance(ctx, 12*60000);
+    await page.reload(); await d.waitReady(); await page.waitForTimeout(300);
+    const t1=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), state:document.querySelector('#dengonLetter').hidden?'none':document.querySelector('#dengonLetter').dataset.state, label:(document.querySelector('#dgMiniLabel')||{}).textContent}));
+    const before=raw(await L.waitIdle(page));
+    await page.locator('#dgMini').click(); await page.waitForTimeout(200);
+    const t2=await page.evaluate(()=>({v:(document.querySelector('#henjiInput')||{}).value}));
+    check('midnight','返事の書きかけを残して 0 時を過ぎ、読み直す：新しいきょうに畳んだ一行「（書きかけの返事）」が出て、ひらくと欄に戻る（読み返しでは書き込まない）', t1.day===tomorrow&&t1.state==='folded'&&/書きかけの返事/.test(t1.label||'')&&t2.v==='辿れるはずの返事'&&raw(await L.waitIdle(page))===before, {t1,t2});
+    await ctx.close();
+  }
+  // 行内の欄を開いたまま 0 時 → 保存：新しい「きょう」へ追従し、次の呟きは新しいきょうに実時刻で入る
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,58), label:'midnight-editor'});
+    const T=[...seed['journal:day:'+L.TODAY].murmurs].sort((a,b)=>b.ts-a.ts);
+    await page.locator('#murmurInput').fill('入力欄の書きかけ');
+    await d.openMurmurEditor(T[0].id,'edit'); await page.locator('#murmurFeed .mm-editor textarea').fill('またいで直す');
+    await L.advance(ctx, 12*60000);
+    await page.evaluate(()=>{ document.dispatchEvent(new Event('visibilitychange')); }); await settled(page); await page.waitForTimeout(300);
+    const e1=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), ed:!!document.querySelector('#murmurFeed .mm-editor textarea')}));
+    await page.locator('#murmurFeed .mm-editor [data-action="mm-save"]').click(); await page.waitForTimeout(300); await settled(page); await page.waitForTimeout(300);
+    const e2=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), rel:document.querySelector('#dayRel').textContent, label:document.querySelector('#feedLabel').textContent, input:document.querySelector('#murmurInput').value, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')).sort()}));
+    await page.locator('#postBtn').click(); await page.waitForTimeout(300);
+    const db=await L.waitIdle(page);
+    const old=db['journal:day:'+L.TODAY].murmurs, neu=(db['journal:day:'+tomorrow]||{murmurs:[]}).murmurs;
+    check('midnight','行内の欄を開いたまま 0 時：欄は残り、きのうを映したまま → 保存は開いた日（きのう）へ', e1.day===L.TODAY&&e1.ed&&old.find(m=>m.id===T[0].id).text==='またいで直す'&&old.length===T.length, e1);
+    check('midnight','欄を閉じたら新しい「きょう」へ追従（入力欄の書きかけも付いてくる）→ 次の呟きは新しいきょうに実時刻で入る（late・✎ にならない）', e2.day===tomorrow&&e2.rel==='きょう'&&e2.label==='きょうの呟き'&&e2.input==='入力欄の書きかけ'&&e2.drafts.join()==='fumi:draft:murmur:'+tomorrow&&neu.length===1&&neu[0].text==='入力欄の書きかけ'&&neu[0].time==='00:10'&&!neu[0].late, {e2, neu});
+    await ctx.close();
+  }
 }
 
 async function runUndo(browser, base){
@@ -2056,6 +2104,82 @@ async function runMurmur(browser, base){
     const all={...c1, 'postBtn(有効)':c2['#postBtn'], ...c3, ...c4, ...c5, ...c6, ...c7, ...c8};
     const low=Object.entries(all).filter(([k,v])=>v===null||v<4.5);
     check(G,(scheme==='light'?'明':'暗')+'：文字のコントラストは 4.5:1 以上（'+Object.keys(all).length+' か所。最小 '+Math.min(...Object.values(all).filter(v=>v!==null))+'）', low.length===0, low.length?low:undefined);
+    await ctx.close();
+  }
+  /* ---------- 修正の段で足した確認 ---------- */
+  // 地の重なり（半透明の地を下から順に重ねる）を数えたコントラスト
+  const contrastOver=(page,sel)=>page.evaluate(sel=>{
+    const el=document.querySelector(sel); if(!el||!el.getClientRects().length) return null;
+    const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    const px=c=>{ cv.clearRect(0,0,1,1); cv.fillStyle=c; cv.fillRect(0,0,1,1); const d=cv.getImageData(0,0,1,1).data; return [d[0],d[1],d[2],d[3]/255]; };
+    const chain=[]; for(let n=el; n; n=n.parentElement) chain.unshift(px(getComputedStyle(n).backgroundColor));
+    let bg=[255,255,255]; for(const c of chain){ if(c[3]>0) bg=bg.map((v,i)=>c[i]*c[3]+v*(1-c[3])); }
+    const lum=([r,g,b])=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); };
+    const a=lum(px(getComputedStyle(el).color)), b=lum(bg); return Math.round(((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05))*100)/100; }, sel);
+  for(const scheme of ['light','dark']){
+    const ctx=await L.newContext(browser,{view:'pc', dsf:1, colorScheme:scheme});
+    const page=await ctx.newPage(); L.collectErrors(page,'murmur-contrast2-'+scheme,errors);
+    await L.seedPage(page, base, seed); await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    // こころみの印が付いた行を選ぶ → 押されている「こころみ」
+    await page.locator(`#murmurFeed .murmur[data-id="${T0[1].id}"] .mm-text`).click(); await page.waitForTimeout(350);
+    const kk=await contrastOver(page,'#murmurFeed .mm-act--kk[aria-pressed="true"]');
+    // 追伸を選び、ポインタを乗せたまま
+    const em=`#murmurFeed .murmur[data-id="${T0[2].id}"] .mm-echo-main`;
+    await page.locator(em).click(); await page.locator(em).hover(); await page.waitForTimeout(350);
+    const meta=await contrastOver(page,'#murmurFeed .mm-echo.is-selected .mm-echo-meta');
+    check(G,(scheme==='light'?'明':'暗')+'：選んだ行の押されている「こころみ」・選んでポインタを乗せた追伸の添え書きは、重なった地の上でも 4.5:1 以上', kk>=4.5&&meta>=4.5, {kk, meta});
+    await ctx.close();
+  }
+  // 編集中の呟きが、同期でほかの端末から消された → 保存を押しても書きかけを捨てない（知らせて、欄と控えを残す）
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'phone', label:'murmur-gone'});
+    const goneBy=fn=>page.evaluate(async({src,key})=>{ const F=window.__fumi; const day=await F.Store.get(key); const f=new Function('d','return ('+src+')(d)'); await F.Store.set(key, f(day)); await F.settingsUi.syncRefreshUI(); }, {src:fn.toString(), key:'journal:day:'+L.TODAY});
+    await d.openMurmurEditor(T0[1].id,'result'); await page.locator('#murmurFeed .mm-editor textarea').fill('消される呟きに書いた結果');
+    await goneBy(`d=>{ d.murmurs=d.murmurs.filter(m=>m.id!=='${T0[1].id}'); return d; }`); await page.waitForTimeout(200);
+    await page.locator('#murmurFeed .mm-editor [data-action="mm-save"]').click(); await page.waitForTimeout(300);
+    const g1=await page.evaluate(()=>({toast:(document.querySelector('.toast.is-on .toast-msg')||{}).textContent, v:(document.querySelector('#murmurFeed .mm-editor textarea')||{}).value, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:feed:')).length, focus:document.activeElement.tagName}));
+    const db1=await L.waitIdle(page);
+    await page.locator('#murmurFeed .mm-editor [data-action="mm-cancel"]').click(); await page.waitForTimeout(300);
+    const g2=await page.evaluate(id=>({row:!!document.querySelector('#murmurFeed .murmur[data-id="'+id+'"]'), ed:!!document.querySelector('#murmurFeed .mm-editor'), drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:feed:')).length}), T0[1].id);
+    check(G,'結果を書いている呟きが同期で消された →「結果をのこす」：知らせが出て、欄・書いた文・控えは残る（記録には書かない）→「やめる」で片づく', /ほかの端末で消されています/.test(g1.toast||'')&&g1.v==='消される呟きに書いた結果'&&g1.drafts===1&&g1.focus==='TEXTAREA'&&!db1['journal:day:'+L.TODAY].murmurs.some(m=>m.id===T0[1].id)&&!g2.row&&!g2.ed&&g2.drafts===0, {g1,g2});
+    // 同じ文のまま保存（書き込みなし）は、これまでどおり黙って閉じる
+    await d.openMurmurEditor(T0[0].id,'edit'); await page.locator('#murmurFeed .mm-editor [data-action="mm-save"]').click(); await page.waitForTimeout(300);
+    const g3=await page.evaluate(()=>({ed:!!document.querySelector('#murmurFeed .mm-editor'), toast:(document.querySelector('.toast.is-on .toast-msg')||{}).textContent||''}));
+    check(G,'文を変えずに「保存」：黙って閉じる（知らせない）', !g3.ed&&!/消されています/.test(g3.toast), g3);
+    await ctx.close();
+  }
+  // きょう 2 通ひらき、2 通目に返事の書きかけ → 畳んだ一行は書きかけのある文を指す
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'phone', label:'letter-two-drafts'});
+    await d.openLetter(); const first=await page.evaluate(()=>window.__fumi.state.dengonState.to); await page.waitForTimeout(150);
+    await page.locator('#dgFold').click(); await page.waitForTimeout(150);
+    await ctx.clock.setFixedTime(L.FIXED_NOW+60000);
+    await d.openLetter(); const second=await page.evaluate(()=>window.__fumi.state.dengonState.to);
+    await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').fill('二通目への書きかけ');
+    await page.locator('#dgFold').click(); await page.waitForTimeout(200);
+    const f1=await page.evaluate(()=>({state:document.querySelector('#dengonLetter').dataset.state, to:window.__fumi.state.dengonState.to, label:document.querySelector('#dgMiniLabel').textContent}));
+    await page.reload(); await d.waitReady(); await page.waitForTimeout(200);
+    const f2=await page.evaluate(()=>({state:document.querySelector('#dengonLetter').dataset.state, to:window.__fumi.state.dengonState.to}));
+    await page.locator('#dgMini').click(); await page.waitForTimeout(200);
+    const v=await page.locator('#henjiInput').inputValue().catch(()=>null);
+    check(G,'きょう 2 通ひらき、2 通目に返事の書きかけ：畳んだ一行は書きかけのある文を指し（読み直しても）、ひらくと欄に戻る', first!==second&&f1.state==='folded'&&f1.to===second&&/書きかけ/.test(f1.label)&&f2.state==='folded'&&f2.to===second&&v==='二通目への書きかけ', {first,second,f1,f2,v});
+    await ctx.close();
+  }
+  // 320px：操作列は 1 段／追伸の欄は、書いて伸びても「追伸をのこす」が入力欄の裏に隠れない
+  {
+    const ctx=await L.newContext(browser,{view:'small', dsf:1});
+    const page=await ctx.newPage(); L.collectErrors(page,'murmur-320-acts',errors);
+    await L.seedPage(page, base, seed); await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await page.locator(`#murmurFeed .murmur[data-id="${T0[0].id}"] .mm-text`).click(); await page.waitForTimeout(350);
+    const rowsOf=await page.evaluate(()=>{ const bs=[...document.querySelectorAll('#murmurFeed .murmur.is-selected > .mm-acts .mm-act')]; return {tops:[...new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top)))], n:bs.length, over:document.documentElement.scrollWidth>innerWidth+1}; });
+    const small=await smallTargets(page,'#murmurFeed .murmur.is-selected');
+    check(G,'320px：選んだ行の操作列（5 つ）は 1 段に収まる（44px の的・はみ出しなし）', rowsOf.n===5&&rowsOf.tops.length===1&&!rowsOf.over&&small.length===0, {rowsOf, small});
+    await page.locator('#murmurFeed .murmur.is-selected [data-action="mm-tsn"]').click(); await page.waitForTimeout(300);
+    await page.keyboard.type('一行目'); await page.keyboard.press('Enter'); await page.keyboard.type('二行目'); await page.keyboard.press('Enter'); await page.keyboard.type('三行目'); await page.keyboard.press('Enter'); await page.keyboard.type('四行目'); await page.waitForTimeout(300);
+    const seen=await page.evaluate(()=>{ const b=document.querySelector('#murmurFeed .mm-editor [data-action="mm-save"]').getBoundingClientRect(), dk=document.querySelector('#composeDock').getBoundingClientRect(); const hit=document.elementFromPoint(b.left+b.width/2, b.top+b.height/2); return {btnBottom:Math.round(b.bottom), dockTop:Math.round(dk.top), hit:!!(hit&&hit.closest('[data-action="mm-save"]'))}; });
+    check(G,'320px：追伸を 4 行書いても、「追伸をのこす」は入力欄の上に見えていて押せる', seen.btnBottom<=seen.dockTop&&seen.hit, seen);
     await ctx.close();
   }
 }

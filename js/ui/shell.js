@@ -14,6 +14,8 @@
                                    あるときは追従せず、トーストで知らせる。保存の直前にも呼ぶこと（押した瞬間の日付で判定）。
      openSettings(section)         設定シートを開く（section があれば、そのまとまりまで送る。雲のボタンは 'keep'）。
      settled()                     進行中の切り替え（描き直し・View Transition の更新）が済むと解決する Promise。
+     resumeToday()                 書きかけのために追従しなかったあと、書きかけが片づいたら画面側が呼ぶ（まだその日を映していて、
+                                   誰も書きかけを持っていなければ、新しい「きょう」へ追従する）。
      setGuards({canFlipDay, isEditing})   画面側が「いま日をめくってよいか」「書きかけがあるか」を答える関数を預ける。
                                    画面ごとに呼んでよい（足される）：めくれるのは全画面がよいと答えたとき、書きかけは 1 画面でもあると答えたとき。
      setSyncBadge(state, title, show)     ヘッダーの雲（同期）。show が true のときだけ見せる。
@@ -133,6 +135,7 @@ export function setDay(ds, opts){
     if(ds>todayKey) ds=todayKey;
     const prev=app.get('day');
     if(ds===prev&&!opts.force) return;
+    if(ds!==prev) stayed=null;   // 自分で日を移った
     const dir=opts.dir!==undefined?opts.dir:(ds>prev?1:ds<prev?-1:0);
     const update=async()=>{
       app.set({day:ds});
@@ -151,6 +154,7 @@ export function shiftDay(n){
 export function gotoToday(){ return setDay(todayKey); }
 
 /* ============ 「きょう」の数え直し ============ */
+let stayed=null;   // 書きかけのために追従しなかった日（またぐ前の「きょう」）。その日を映している間だけ覚えておく
 export function checkToday(opts){
   opts=opts||{};
   if(fmtKey(new Date())===todayKey) return queue;
@@ -160,6 +164,7 @@ export function checkToday(opts){
     refreshToday();
     const onToday=app.get('day')===prev;
     const follow=onToday&&(opts.force||!guards.isEditing());
+    stayed=(onToday&&!follow)?prev:(stayed&&app.get('day')===stayed?stayed:null);
     await bus.emit('today:changed',{today:now, prev, follow});
     if(follow){
       app.set({day:now});
@@ -171,6 +176,26 @@ export function checkToday(opts){
       await bus.emit('day:changed',{day:app.get('day'), prev:app.get('day'), dir:0, passive:true});
       if(onToday) kit.toast('日付が変わりました',{action:{label:'きょうへ', run:()=>gotoToday()}});
     }
+  });
+}
+
+/* 書きかけのために「きょう」へ追従しなかったあと、その書きかけが片づいたら（保存した・やめた）画面側が呼ぶ。
+   またぐ前のきょうを映したままで、もう誰も書きかけを持っていなければ、新しい「きょう」へ追従する
+   （'today:changed' {follow:true, resumed:true} → 'day:changed'）。それ以外は何もしない。 */
+export function resumeToday(){
+  if(!stayed) return queue;
+  return enqueue(async()=>{
+    const prev=stayed;
+    if(!prev||app.get('day')!==prev){ stayed=null; return; }
+    if(guards.isEditing()) return;
+    stayed=null;
+    const t=document.getElementById('toast');
+    if(t&&t.dataset.msg==='日付が変わりました') kit.dismissToast();   // 「きょうへ」の知らせは役目を終えた
+    await bus.emit('today:changed',{today:todayKey, prev, follow:true, resumed:true});
+    app.set({day:todayKey});
+    renderDayNav();
+    await bus.emit('day:changed',{day:todayKey, prev, dir:1, passive:false});
+    replayFade(1);
   });
 }
 

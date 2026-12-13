@@ -5,6 +5,8 @@
 
    ■ どの文を出すか（core の arrivedLetter）
      宛先日が来た未読の文（複数あれば宛先の新しい順に 1 通ずつ）→ 水引のカード。無ければ、きょう読んだ文 → 畳んだ一行。
+     読んだ文のうち、返事の書きかけ（控え 'henji:<あて先>'）がある文は、畳んだ一行に優先して出す
+     （きょう 2 通以上ひらいた・読んだのがきのう（書いている途中で 0 時をまたいだ）でも、書きかけへ辿れる）。
    ■ 開封（readAt）
      既読の時刻を付けるのは、利用者が水引のカードを押してひらいたときだけ（markLetterRead）。
      畳んだ一行からの読み返し・描き直し・同期の受信では書き込まない。自動ではひらかない。
@@ -13,6 +15,8 @@
      宛先日ごとに 1 つ。書き直しは上書き（replyToLetter）。書きかけは 'henji:<あて先>' に控える
      （「やめる」で捨てる。畳む・日付移動・再読み込みでは残り、便箋をひらくと欄が開き直る）。
      同期の受信などの描き直し（keep）は、返事を書いている途中の便箋に触れない。ひらいて読んでいる文は、ひらいたまま。
+     「同じ日を映している」は、きょうかどうかではなく、便箋を出したときの選択日（cur.day）で見る
+     （返事の途中で 0 時をまたいでも、便箋は消えない。片づいたら shell.resumeToday() で新しいきょうへ）。
    ■ つづきを結ぶ（こころみの文に結果を書いたあと）
      3 日後・1 週間後・1 か月後のわたしへ、同じ文をもう一度（relayLetter）。日数は決まった 3 つだけ
      （壊れた日付を to・relayTo に書かない）。その日にすでに文があれば結ばない。
@@ -28,7 +32,7 @@ const {html, toast, bus, draft}=kit;
 const $=id=>document.getElementById(id);
 const RELAY=[[3,'3日後'],[7,'1週間後'],[30,'1か月後']];
 
-let cur=null;        // 出している文 {to, view:'closed'|'open'|'folded'}
+let cur=null;        // 出している文 {to, view:'closed'|'open'|'folded', day:出したときの選択日}
 let replyTo=null;    // 返事の欄を開いている文（宛先日）
 let fresh=false;     // いま結びをほどいた（ほどける動きを 1 度だけ見せる）
 let busyWrite=false;   // 返事・つづきの二度押しを防ぐ
@@ -121,18 +125,25 @@ const focusId=(...ids)=>{ for(const id of ids){ const el=$(id); if(el&&el.getCli
 
 /* いまの記録に合わせて出し直す。
    keep＝描き直しだけ（同期の受信・復元・伝言の書き換え）：返事を書いている途中の便箋には触れず、ひらいて読んでいる文はひらいたまま。 */
+// 出す文を選ぶ：未読（core の順）→ 読んだ文のうち返事の書きかけがある文（読んだ時刻の新しい順）→ きょう読んだ文
+function pick(){
+  const got=arrivedLetter();
+  if(got&&!got.folded) return {to:got.letter.to, view:'closed'};
+  const drafted=LETTERS.filter(l=>l.to<=todayKey&&l.text&&l.readAt&&draft.get('henji:'+l.to)!==null).sort((a,b)=>b.readAt-a.readAt)[0];
+  if(drafted) return {to:drafted.to, view:'folded'};
+  return got?{to:got.letter.to, view:'folded'}:null;
+}
 function render(opts){
   const keep=!!(opts&&opts.keep);
-  if(keep&&replyTo&&cur&&cur.to===replyTo&&onToday()&&letterOf(replyTo)) return;
-  const wasOpenTo=(keep&&cur&&cur.view==='open'&&onToday()&&letterOf(cur.to))?cur.to:null;
+  const sameDay=!!cur&&shell.getDay()===cur.day;   // 便箋を出したときの日を、まだ映している（0 時をまたいでも変わらない）
+  if(keep&&replyTo&&cur&&cur.to===replyTo&&sameDay&&letterOf(replyTo)) return;
+  const wasOpen=(keep&&cur&&cur.view==='open'&&sameDay&&letterOf(cur.to))?{to:cur.to, view:'open', day:cur.day}:null;
   const hadFocus=!!document.activeElement&&$('dengonLetter').contains(document.activeElement);
   replyTo=null; fresh=false; cur=null;
-  if(onToday()){
-    if(wasOpenTo) cur={to:wasOpenTo, view:'open'};
-    else{
-      const got=arrivedLetter();
-      if(got) cur={to:got.letter.to, view:got.folded?'folded':'closed'};
-    }
+  if(wasOpen) cur=wasOpen;
+  else if(onToday()){
+    const got=pick();
+    if(got) cur={...got, day:shell.getDay()};
   }
   // ひらいた便箋に書きかけの返事があれば、欄を開き直す（フォーカスは奪わない）
   if(cur&&cur.view==='open'&&draft.get('henji:'+cur.to)!==null) replyTo=cur.to;
@@ -145,7 +156,7 @@ function render(opts){
 async function open(){
   if(!cur||cur.view!=='closed') return;
   const to=cur.to;
-  cur={to, view:'open'};
+  cur={to, view:'open', day:cur.day};
   fresh=true;
   if(draft.get('henji:'+to)!==null) replyTo=to;
   paint();
@@ -166,17 +177,25 @@ function showTop(){
 // 畳んだ一行から読み返す（書き込まない）
 function reopen(){
   if(!cur||cur.view!=='folded') return;
-  cur={to:cur.to, view:'open'};
+  cur={to:cur.to, view:'open', day:cur.day};
   if(draft.get('henji:'+cur.to)!==null) replyTo=cur.to;
   paint();
   focusId('dgNote');
   showTop();
 }
 // たたむ → 出し直す（次の未読の文があれば、続けて水引で届く）。書きかけの返事は控えに残る
-function fold(){
+async function fold(){
   replyTo=null;
   render();
   focusId('dgClosed','dgMini')||focusId('feedLabel');
+  await followToday();
+}
+// 返事の途中で 0 時をまたいでいたら、片づいたところで新しい「きょう」へ（シェルが、まだその日を映しているときだけ動かす）
+async function followToday(){
+  const had=!!document.activeElement&&$('dengonLetter').contains(document.activeElement);
+  const before=shell.getDay();
+  await shell.resumeToday();
+  if(shell.getDay()!==before&&(had||kit.focusLost())) focusId('dgClosed','dgMini')||focusId('feedLabel');
 }
 function openReply(){
   const l=current(); if(!l||cur.view!=='open') return;
@@ -190,6 +209,7 @@ function cancelReply(){
   replyTo=null;
   paint();
   focusId('henjiEditBtn','henjiBtn');
+  return followToday();
 }
 async function saveReply(){
   const l=current(), ta=$('henjiInput');
@@ -205,6 +225,7 @@ async function saveReply(){
     focusId('henjiEditBtn','dgFold');
     toast(l.kokoromi?'こころみの結果をのこしました':whoOf(l)+'へ、返事をのこしました');
   } finally { busyWrite=false; }
+  await followToday();
 }
 // つづきを結ぶ：同じこころみの文を、n 日後のわたしへもう一度
 async function relay(days){
