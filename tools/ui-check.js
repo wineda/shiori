@@ -1782,6 +1782,17 @@ async function runMurmur(browser, base){
     await ctx.close();
   }
 
+  /* ---------- ひらいた直後（既読の保存が済む前）に返事を出しても、取りこぼさない ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {label:'letter-fast'});
+    await page.evaluate(()=>{ document.querySelector('#dgClosed').click(); document.querySelector('#henjiBtn').click();
+      const t=document.querySelector('#henjiInput'); t.value='すぐに書いた返事'; t.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#henjiSave').click(); });
+    await page.waitForTimeout(300);
+    const l=(await letters(page)).find(x=>x.to===L.TODAY);
+    check(G,'ひらく → すぐ返事を出す（同じ瞬間）：readAt と reply の両方が残る（書き込みは 1 つずつ順に）', typeof l.readAt==='number'&&!!l.reply&&l.reply.text==='すぐに書いた返事'&&(await page.locator('#henjiBox').count())===0&&(await drafts(page)).length===0, l);
+    await ctx.close();
+  }
+
   /* ---------- 結びがほどける動き：CSS だけ。動きを減らす設定では出さない ---------- */
   for(const rm of ['no-preference','reduce']){
     const ctx=await L.newContext(browser,{view:'phone', dsf:1, reducedMotion:rm});

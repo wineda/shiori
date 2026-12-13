@@ -1,7 +1,7 @@
 /* 文（ふみ）デザイントークン
    ここにある変数だけを使う（生の hex・rgba・px の文字サイズを CSS や JS に書かない）。
    読み込み順は index.html の <link> の順。重なりの強さは下の @layer の順で決まる（後ろほど強い）。
-     tokens → base → components → shell → legacy（作り直し前の画面）→ screens（作り直した画面）→ utilities
+     tokens → base → components → shell → legacy（作り直し前の残り＝設定シート）→ screens（各画面）→ utilities
 
    色の決まり
    - 紙：--paper（地）＜ --surface（少し持ち上げた面）＜ --card（便箋・入力の面）。沈んだ面は --sunken。
