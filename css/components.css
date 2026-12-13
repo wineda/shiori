@@ -15,6 +15,7 @@
    ■ バッジ  .badge（墨）／.badge--accent（紅の輪郭：こころみ）
    ■ チップ  <button class="chip" aria-pressed="false">（選べる小さな札。選択中は aria-pressed="true"）
    ■ セグメント  <div class="segmented" role="group" aria-label="…"><button aria-pressed="true">今週</button>…</div>
+                 項目の長さがまちまちなら .segmented--fit（幅を文字数に合わせる）
    ■ スイッチ  <button class="switch" role="switch" aria-checked="false" aria-label="…"></button>
    ■ シート  <dialog class="sheet" id="…" aria-labelledby="…">
                <div class="sheet-grip" aria-hidden="true"></div>
@@ -161,6 +162,8 @@ button.list-row:active,a.list-row:active{background:var(--press)}
 .segmented>button:is([aria-pressed="true"],[aria-checked="true"],.sel){
   background:var(--card);color:var(--accent);font-weight:500;border-color:var(--line-strong);box-shadow:var(--shadow-1);
 }
+/* 項目の長さがまちまちのとき：幅を文字数に合わせる（狭い画面で折り返さない） */
+.segmented--fit>button{flex:1 1 auto;white-space:nowrap}
 
 /* ---------- スイッチ ---------- */
 .switch{
@@ -253,7 +256,7 @@ dialog.dialog{
 }
 dialog.dialog[open]{animation:window-in var(--dur-2) var(--ease-out)}
 dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwards}
-.dialog-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight);margin-bottom:var(--sp-3)}
+.dialog-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight);margin-bottom:var(--sp-3);text-wrap:balance;word-break:auto-phrase}
 .dialog-body{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);margin-bottom:var(--sp-5);white-space:pre-line}
 .dialog-note{
   font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);
@@ -261,7 +264,13 @@ dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwar
   padding:var(--sp-2) var(--sp-3);margin:calc(var(--sp-2) * -1) 0 var(--sp-5);
 }
 .dialog-actions{display:flex;flex-direction:column;gap:var(--sp-2)}
-.dialog-actions .btn{width:100%;border-radius:var(--r-md)}
+.dialog-actions .btn{width:100%;border-radius:var(--r-md);padding-inline:var(--sp-3);text-wrap:balance}
+/* 背の低い画面（横向きのスマホ）：幅を広げ、ボタンを横に並べて収める */
+@media (max-height:500px){
+  dialog.dialog{width:min(520px, calc(100vw - var(--sp-10)));padding-top:var(--sp-4)}
+  .dialog-actions{flex-direction:row;flex-wrap:wrap}
+  .dialog-actions .btn{flex:1 1 40%;width:auto}
+}
 
 /* ---------- 画像ビューア ---------- */
 dialog.viewer{

@@ -1255,8 +1255,8 @@ function openBridge(opts){
     <textarea class="imp-textarea imp-textarea--prompt" id="bridgePrompt" aria-label="AIへのお願い">${escapeHtml(opts.prompt||'')}</textarea>
     ${ctx?`<div class="imp-label">いっしょに送る内容</div><div class="bridge-context">${escapeHtml(ctx)}</div>`:''}
     <div class="share-row">
-      <button class="r-action" id="bShare">${canShare?'AIアプリに共有':'まとめてコピー'}</button>
-      <button class="r-action" id="bCopy">まとめてコピー</button>
+      <button class="r-action" id="bShare" type="button"${canShare?'':' hidden'}>AIアプリに共有</button>
+      <button class="r-action" id="bCopy" type="button">まとめてコピー</button>
     </div>
     <div class="ai-note">共有先のAIアプリ（Claude / ChatGPT / Gemini など）で実行し、返ってきた文章をコピーして戻ってきてください。</div>
     <div class="imp-divider">結果を貼り付け</div>
