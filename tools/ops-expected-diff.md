@@ -8,9 +8,16 @@
 
 ## ops-dump.json
 
-差なし（IndexedDB の中身は改修前の版と完全に一致）。
+- 伝言の書き換え規則（設計ブリーフ §4.2）：振り返りを出すときに伝言（`journal:letters`）へ手を付けるのは、
+  伝言欄の中身（文面・こころみの印）が、そのあて先に結ばれている文と違うときだけにした。
+  改修前は、伝言欄に触れなくても、欄に出ている「結ばれている文」を `from`＝きょう・`ts`＝いま で作り直していた
+  （`readAt`・`reply`・`relayTo` があれば落ちる）。
+  手順 32「AI下書きを反映して出す」は伝言欄に触れていない（欄には手順 30 で結んだ 20 日後あての文が出ているだけ）。
+  改修前はここで 20 日後あての文の `ts` が手順 32 の時刻に書き換わり、この版は手順 30 で結んだときの `ts` のまま残る。
+  それ以外（文面・あて先・`from`・こころみの印・ほかの文）は同じ。
 
 ```
+~ .journal:letters.7.ts: 1797079380000 -> 1797079260000
 ```
 
 ## ops-trace.json
@@ -18,7 +25,60 @@
 - `fumi:lastBackupAt`：バックアップを保存した時刻を端末の中（localStorage）に控えるようにした。
   「まっさらに」の確認ダイアログで「最後にバックアップを保存した日」を見せるため。記録データ（`journal:*`）ではなく、同期・バックアップにも流れない。
 
+- 伝言の書き換え規則（上の ops-dump.json と同じ理由）による、手順ごとの差分の違い。原因は 2 件。
+  1. 手順 25「本文だけ書いて出す（伝言欄には触らない）」：改修前は、あした（12/13）あての文（種データ：`from` 12/06・こころみ）を
+     取り除いて `from` 12/12・`ts`＝いま で末尾に作り直していた（配列の並びが変わるので、差分が 3〜6 番の全項目に出ていた）。
+     この版は伝言に触れない（差分は振り返りの本文だけ＝`.steps.25.changes.1`〜`.22` が出なくなる）。
+     手順 26「伝言を空にして出す（あした宛の文の取り消し）」で、どちらの版もその文を取り除く。改修前は末尾（6 番）から、
+     この版は元の位置（3 番）から取り除くので、差分の出かたが違う（`.steps.26.changes.1`〜`.20`）。
+     手順 26 のあとの `journal:letters` は両方の版で同じになる（以降の手順に差は無い）。
+  2. 手順 32「AI下書きを反映して出す」：伝言欄に触れていないので、20 日後あての文の `ts` を書き換えない
+     （`.steps.32.changes.2` が出なくなる）。
+
 ```
+- .steps.25.changes.1 (was "~ .journal:letters.3.from: \"2026-12-06\" -> \"2026-12-09\"")
+- .steps.25.changes.2 (was "- .journal:letters.3.kokoromi (was true)")
+- .steps.25.changes.3 (was "~ .journal:letters.3.text: \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\" -> \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\"")
+- .steps.25.changes.4 (was "~ .journal:letters.3.to: \"2026-12-13\" -> \"2026-12-22\"")
+- .steps.25.changes.5 (was "~ .journal:letters.3.ts: 1796558460000 -> 1796821200000")
+- .steps.25.changes.6 (was "~ .journal:letters.4.from: \"2026-12-09\" -> \"2026-12-07\"")
+- .steps.25.changes.7 (was "~ .journal:letters.4.text: \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\" -> \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\"")
+- .steps.25.changes.8 (was "~ .journal:letters.4.to: \"2026-12-22\" -> \"2026-12-10\"")
+- .steps.25.changes.9 (was "~ .journal:letters.4.ts: 1796821200000 -> 1796650500000")
+- .steps.25.changes.10 (was "+ .journal:letters.4.kokoromi = true")
+- .steps.25.changes.11 (was "+ .journal:letters.4.readAt = 1797078720000")
+- .steps.25.changes.12 (was "+ .journal:letters.4.relayTo = \"2026-12-19\"")
+- .steps.25.changes.13 (was "+ .journal:letters.4.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000}")
+- .steps.25.changes.14 (was "~ .journal:letters.5.from: \"2026-12-07\" -> \"2026-12-12\"")
+- .steps.25.changes.15 (was "- .journal:letters.5.readAt (was 1797078720000)")
+- .steps.25.changes.16 (was "- .journal:letters.5.relayTo (was \"2026-12-19\")")
+- .steps.25.changes.17 (was "- .journal:letters.5.reply (was {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000})")
+- .steps.25.changes.18 (was "~ .journal:letters.5.to: \"2026-12-10\" -> \"2026-12-19\"")
+- .steps.25.changes.19 (was "~ .journal:letters.5.ts: 1796650500000 -> 1797078840000")
+- .steps.25.changes.20 (was "~ .journal:letters.6.text: \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\" -> \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\"")
+- .steps.25.changes.21 (was "~ .journal:letters.6.to: \"2026-12-19\" -> \"2026-12-13\"")
+- .steps.25.changes.22 (was "~ .journal:letters.6.ts: 1797078840000 -> 1797078960000")
+~ .steps.26.changes.1: "- .journal:letters.6 (was {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"週に一度、だれかに「ありがとう」を言葉 -> "~ .journal:letters.3.from: \"2026-12-06\" -> \"2026-12-09\""
++ .steps.26.changes.2 = "- .journal:letters.3.kokoromi (was true)"
++ .steps.26.changes.3 = "~ .journal:letters.3.text: \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\" -> \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\""
++ .steps.26.changes.4 = "~ .journal:letters.3.to: \"2026-12-13\" -> \"2026-12-22\""
++ .steps.26.changes.5 = "~ .journal:letters.3.ts: 1796558460000 -> 1796821200000"
++ .steps.26.changes.6 = "~ .journal:letters.4.from: \"2026-12-09\" -> \"2026-12-07\""
++ .steps.26.changes.7 = "~ .journal:letters.4.text: \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\" -> \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\""
++ .steps.26.changes.8 = "~ .journal:letters.4.to: \"2026-12-22\" -> \"2026-12-10\""
++ .steps.26.changes.9 = "~ .journal:letters.4.ts: 1796821200000 -> 1796650500000"
++ .steps.26.changes.10 = "+ .journal:letters.4.kokoromi = true"
++ .steps.26.changes.11 = "+ .journal:letters.4.readAt = 1797078720000"
++ .steps.26.changes.12 = "+ .journal:letters.4.relayTo = \"2026-12-19\""
++ .steps.26.changes.13 = "+ .journal:letters.4.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000}"
++ .steps.26.changes.14 = "~ .journal:letters.5.from: \"2026-12-07\" -> \"2026-12-12\""
++ .steps.26.changes.15 = "- .journal:letters.5.readAt (was 1797078720000)"
++ .steps.26.changes.16 = "- .journal:letters.5.relayTo (was \"2026-12-19\")"
++ .steps.26.changes.17 = "- .journal:letters.5.reply (was {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000})"
++ .steps.26.changes.18 = "~ .journal:letters.5.to: \"2026-12-10\" -> \"2026-12-19\""
++ .steps.26.changes.19 = "~ .journal:letters.5.ts: 1796650500000 -> 1797078840000"
++ .steps.26.changes.20 = "- .journal:letters.6 (was {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\",\"to\":\"2
+- .steps.32.changes.2 (was "~ .journal:letters.7.ts: 1797079260000 -> 1797079380000")
 + .localStorage.fumi:lastBackupAt = "1797081540000"
 ```
 
@@ -30,6 +90,10 @@
   「読み解きをのこしました」（4 手順）、既にある読み解きを送り直して入れ替えたときは「読み解きを入れ替えました」（＋「もとに戻す」。
   前の読み解きが黙って消えないように。2 手順）。保存されるキーと値は変わらない（ops-dump.json は一致）。
 - 文箱の便りをなおしたとき：あたらしく仕舞ったときと同じ「文箱に仕舞いました」だったのを、「便りをなおしました」に分けた（2 手順）。
+- AI の下書きを、本文のある欄に反映したとき：改修前は黙って置き換えていた（レビュー UX-11）。置き換えたことを知らせ、
+  「もとに戻す」で置き換え前の本文に戻せるようにした（「本文を下書きに置き換えました」）。本文が空の欄へ入れたときは何も出さない。
+  手順 32 は、手順 30 で本文を空にして伝言だけ出したあと。出したあとは欄を「その日の記録」に合わせ直すので、
+  欄には保存済みの振り返りが戻っており、下書きはそれを置き換える（続く「あしたへ文を出しました」は同じ）。
 
 ```
 + .11.toasts.0 = "呟きを消しました"
@@ -40,6 +104,8 @@
 + .40.toasts.0 = "読み解きをのこしました"
 + .41.toasts.0 = "読み解きをのこしました"
 + .42.toasts.0 = "読み解きをのこしました"
+~ .32.toasts.0: "あしたへ文を出しました" -> "本文を下書きに置き換えました"
++ .32.toasts.1 = "あしたへ文を出しました"
 ~ .45.toasts.0: "文箱に仕舞いました" -> "便りをなおしました"
 ~ .46.toasts.0: "文箱に仕舞いました" -> "便りをなおしました"
 ~ .60.toasts.0: "角度を削除しました" -> "角度を消しました"

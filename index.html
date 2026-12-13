@@ -157,49 +157,70 @@
       </div>
     </section>
 
-    <!-- SCREEN: REFLECT -->
+    <!-- SCREEN: REFLECT（振り返り・未来のわたしへの伝言）。中身は js/ui/reflect.js、見た目は css/screens.css の「振り返り」 -->
     <section class="screen screen--day" id="screen-reflect" aria-label="振り返り">
-      <div class="pad">
+      <div class="pad rf">
         <div class="day-body" id="reflectBody">
-        <div class="reflect-gathered">
-          <div class="g-top">
-            <h2 class="g-title" id="gTitle">きょう集めた呟き</h2>
-            <div class="g-count" id="gCount">0 件</div>
+        <!-- 集めた呟き（素材。畳める。多い日は冒頭だけ＋「すべて見る」） -->
+        <section class="card card--quiet rf-gathered" id="gWrap">
+          <h2 class="rf-fold-head" id="gHead">
+            <button class="rf-fold-btn" id="gToggle" type="button" data-action="rf-g-toggle" aria-expanded="true" aria-controls="gBody">
+              <svg class="ico rf-chev" aria-hidden="true"><use href="#i-next"/></svg>
+              <span class="rf-fold-title" id="gTitle">きょう集めた呟き</span>
+              <span class="rf-fold-meta num" id="gCount">0 件</span>
+            </button>
+          </h2>
+          <div class="rf-g-body" id="gBody">
+            <ul class="rf-g-list" id="gList"></ul>
+            <button class="btn btn--quiet btn--sm rf-g-more" id="gMore" type="button" data-action="rf-g-more" hidden>すべて見る</button>
           </div>
-          <div class="g-list" id="gList"></div>
-        </div>
-        <div class="reflect-actions">
-          <button class="r-action" id="aiDraftBtn" disabled>
-            <svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-            <span>呟きからAI下書き</span>
-          </button>
-        </div>
-        <div class="ai-note" id="aiNote"></div>
-        <div class="reflect-box">
-          <textarea id="reflectInput" placeholder="ゆっくり、書きたいことを。" aria-label="振り返りを書く"></textarea>
-        </div>
-        <!-- 未来のわたしへの伝言（今日のみ） -->
-        <div class="dengon" id="dengonWrap">
-          <div class="d-label"><span class="d-dot"></span><span id="dengonLabel">未来のわたしへ、ひとこと</span></div>
-          <div class="dest-row">
-            <span class="dest-cap">あて先：</span>
-            <button class="dest-chip sel" id="destTomorrow" type="button">あした</button>
-            <button class="dest-chip" id="destPick" type="button">日付をえらぶ<input type="date" id="destDate" aria-label="あて先の日付" tabindex="-1"></button>
+        </section>
+        <!-- 本文（便箋） -->
+        <section class="card rf-paper field-box" aria-labelledby="rfPaperTitle">
+          <h2 class="visually-hidden" id="rfPaperTitle">振り返りの本文</h2>
+          <textarea id="reflectInput" name="reflection" placeholder="ゆっくり、書きたいことを。" aria-label="振り返りを書く" aria-describedby="savedNote" enterkeyhint="enter"></textarea>
+          <div class="rf-paper-foot">
+            <p class="rf-paper-note" id="aiNote"></p>
+            <button class="btn btn--quiet btn--sm rf-ai" id="aiDraftBtn" type="button" data-action="rf-ai" disabled>
+              <svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg>呟きからAI下書き
+            </button>
           </div>
-          <div class="dest-row">
-            <button class="dest-chip chip-kokoromi" id="destKokoromi" type="button" aria-pressed="false"><span class="mark"></span>こころみにする</button>
+        </section>
+        <!-- 未来のわたしへの伝言（きょうだけ。畳める。書いてあれば開く） -->
+        <section class="rf-dengon" id="dengonWrap">
+          <h2 class="rf-fold-head">
+            <button class="rf-fold-btn" id="dengonToggle" type="button" data-action="rf-d-toggle" aria-expanded="false" aria-controls="dengonBody">
+              <svg class="ico rf-chev" aria-hidden="true"><use href="#i-next"/></svg>
+              <span class="rf-fold-title" id="dengonLabel">未来のわたしへ、ひとこと</span>
+              <span class="rf-fold-meta" id="dengonMeta"></span>
+            </button>
+          </h2>
+          <div class="rf-d-body" id="dengonBody" hidden>
+            <div class="rf-dest" role="group" aria-label="あて先">
+              <span class="rf-dest-cap" aria-hidden="true">あて先</span>
+              <button class="chip" id="destTomorrow" type="button" data-action="rf-dest-tomorrow" aria-pressed="true">あした</button>
+              <span class="rf-pick">
+                <button class="chip" id="destPick" type="button" data-action="rf-dest-pick" aria-pressed="false">日付をえらぶ</button>
+                <input type="date" id="destDate" class="rf-pick-input" tabindex="-1" aria-hidden="true">
+              </span>
+              <button class="chip rf-kk" id="destKokoromi" type="button" data-action="rf-kokoromi" aria-pressed="false"><span class="rf-kk-mark" aria-hidden="true"></span>こころみにする</button>
+            </div>
+            <p class="rf-dest-note" id="destNote" hidden></p>
+            <textarea class="field rf-d-input" id="dengonInput" name="dengon" rows="2" placeholder="その日のわたしに、伝えておきたいこと" aria-labelledby="dengonLabel" aria-describedby="dengonHint"></textarea>
+            <p class="field-hint" id="dengonHint">えらんだ日の朝、呟き画面に結んで届きます。書かなくても文は出せます。</p>
           </div>
-          <div class="dest-note" id="destNote" style="display:none"></div>
-          <textarea id="dengonInput" rows="2" placeholder="その日のわたしに、伝えておきたいこと" aria-labelledby="dengonLabel"></textarea>
-          <div class="d-hint" id="dengonHint">えらんだ日の朝、呟き画面に結んで届きます。書かなくても文は出せます。</div>
-          <div class="pending" id="pendingWrap" style="display:none">
-            <h2 class="p-title">結ばれている文</h2>
-            <div id="pendingList"></div>
-          </div>
+        </section>
+        <!-- 結ばれている文（これから届く文） -->
+        <section class="rf-pending" id="pendingWrap" hidden>
+          <h2 class="section-label" data-rule>結ばれている文</h2>
+          <ul class="rf-p-list" id="pendingList"></ul>
+        </section>
         </div>
-        <button class="save-btn" id="saveReflect" data-primary disabled>あしたへ文を出す</button>
-        <div class="saved-note" id="savedNote"></div>
-        </div>
+      </div>
+      <!-- 保存バー：画面の下端に貼り付く（スマホは下タブの直上、600px 以上は本文の列の下端）。高さは reflect.js が --bar-h に入れる -->
+      <div class="rf-bar" id="reflectBar">
+        <p class="rf-status" id="savedNote" role="status"></p>
+        <button class="btn btn--primary rf-save" id="saveReflect" type="button" data-action="rf-save" data-primary disabled>あしたへ文を出す</button>
       </div>
     </section>
 

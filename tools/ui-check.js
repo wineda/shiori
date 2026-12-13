@@ -1,5 +1,5 @@
 /* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
-   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens,history]
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens,history,reflect]
 
    tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
@@ -29,6 +29,11 @@
               文箱：探す（/ ・Esc）・開く・なおす（書きかけは閉じても残る・やめるは戻せる）・仕舞う（空は断る）・消す → もとに戻す／
               同期受信の描き直しで、書いている欄・貼りかけを上書きしない。読んでいる便りは新しい中身になる／
               レールのキー操作の手引きが画面ごとに変わる。
+   reflect  … 作り直した振り返り（js/ui/reflect.js）を、キーボードだけで操作する（PC）。構成と見出し／Tab の届く先／畳む・ひらく／
+              書きかけ → 出す → 状態の表示／伝言の書き換え規則（触れない・同じに戻す・あて先だけ変える＝不変、印だけ変える＝その 1 通だけ、
+              空にする＝取り消し、伝言だけで出す）／壊れた日付を受け取らない／結ばれている文（ひらく・解く → もとに戻す）／
+              AI 下書きの置き換え → もとに戻す／同期受信で上書きしない／過去日（late・source）／呟きの多い日・無い日／
+              0時またぎで「出しました」と言わない／保存バーの置き場所とお知らせの位置（スマホ・PC・320px・横向き）／44px・12px・コントラスト（明・暗）。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
 const L=require('./lib.js');
@@ -1210,6 +1215,280 @@ async function runHistory(browser, base){
   }
 }
 
+/* 振り返り・未来のわたしへの伝言（js/ui/reflect.js）：キーボードだけの操作、伝言の書き換え規則、保存バー、書きかけ、0時またぎの表示 */
+async function runReflect(browser, base){
+  const G='reflect';
+  const at=(d,h,m)=>new Date(d+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00+09:00').getTime();
+  const desc=`(()=>{ const a=document.activeElement; if(!a||a===document.body) return 'BODY';
+    if(a.id) return '#'+a.id; const ds=a.dataset||{};
+    if(ds.action) return '['+ds.action+(ds.to?':'+ds.to:'')+']';
+    if(ds.screen) return 'nav:'+ds.screen; if(a.hasAttribute('data-sheet-close')) return '[close]';
+    return a.tagName.toLowerCase()+(a.className&&typeof a.className==='string'?'.'+a.className.split(' ')[0]:''); })()`;
+  const active=page=>page.evaluate(desc);
+  const tabStops=async(page,n)=>{ const out=[]; for(let i=0;i<n;i++){ await page.keyboard.press('Tab'); const x=await active(page); if(!out.includes(x)) out.push(x); } return out; };
+  const tabTo=async(page,sel,max)=>{ for(let i=0;i<(max||70);i++){ if(await page.evaluate(sel=>{ const a=document.activeElement; return !!(a&&a.matches&&a.matches(sel)); }, sel)) return true; await page.keyboard.press('Tab'); } return false; };
+  const key=async(page,k,ms)=>{ await page.keyboard.press(k); await page.waitForTimeout(ms||300); };
+  const toastNow=page=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
+  const st=page=>page.evaluate(()=>window.__fumi.state);
+  const val=(page,sel)=>page.locator(sel).inputValue();
+  const blur=page=>page.evaluate(()=>{ if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); });
+  const lsDraft=(page,k)=>page.evaluate(k=>window.__fumi.kit.draft.get(k), k);
+  const drafts=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')).sort());
+  const bar=page=>page.evaluate(()=>{ const b=document.querySelector('#saveReflect'), n=document.querySelector('#savedNote');
+    return {status:n.textContent, label:b.textContent, disabled:b.disabled, primary:b.classList.contains('btn--primary')}; });
+  const letters=async page=>(await L.waitIdle(page))['journal:letters'];
+  const okTo=ls=>ls.every(l=>/^\d{4}-\d{2}-\d{2}$/.test(l.to)&&!isNaN(new Date(l.to+'T00:00:00').getTime())&&(l.relayTo===undefined||/^\d{4}-\d{2}-\d{2}$/.test(l.relayTo)))&&new Set(ls.map(l=>l.to)).size===ls.length;
+  const smallTargets=(page,root)=>page.evaluate(root=>{
+    const out=[]; for(const el of document.querySelectorAll(root+' button,'+root+' select,'+root+' input:not([type=file]),'+root+' textarea,'+root+' summary')){
+      if(!el.getClientRects().length||el.getAttribute('aria-hidden')==='true') continue; const r=el.getBoundingClientRect(); let w=r.width, h=r.height;
+      for(const p of ['::before','::after']){ const cs=getComputedStyle(el,p); if(cs.content&&cs.content!=='none'&&cs.position==='absolute'){ const ph=parseFloat(cs.height), pw=parseFloat(cs.width); if(ph>h) h=ph; if(pw>w) w=pw; } }
+      if(h<43.5||w<43.5) out.push((el.id||el.dataset.action||el.tagName)+' '+Math.round(w)+'x'+Math.round(h)); }
+    return out; }, root);
+  // 画面の中で見えている文字の、いちばん小さい大きさ（px）
+  const minFont=page=>page.evaluate(()=>{ let min=99, who=''; const w=document.createTreeWalker(document.querySelector('#screen-reflect'), NodeFilter.SHOW_TEXT);
+    for(let n=w.nextNode(); n; n=w.nextNode()){ if(!n.textContent.trim()) continue; const el=n.parentElement; if(!el.getClientRects().length||el.closest('.visually-hidden')) continue;
+      const f=parseFloat(getComputedStyle(el).fontSize); if(f<min){ min=f; who=el.className||el.tagName; } } return {min, who}; });
+  // 文字と地のコントラスト（地は、透明でない最初の祖先の背景）
+  const contrasts=(page,sels)=>page.evaluate(sels=>{
+    const rgb=s=>{ const m=String(s).match(/[\d.]+/g)||[]; return m.map(Number); };
+    const lum=([r,g,b])=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); };
+    const bgOf=el=>{ for(let n=el; n; n=n.parentElement){ const c=rgb(getComputedStyle(n).backgroundColor); if(c.length>=3&&(c.length===3||c[3]>0.99)) return c; } return [255,255,255]; };
+    const out={}; for(const s of sels){ const el=document.querySelector(s); if(!el||!el.getClientRects().length){ out[s]=null; continue; }
+      const a=lum(rgb(getComputedStyle(el).color)), b=lum(bgOf(el)); out[s]=Math.round(((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05))*100)/100; } return out; }, sels);
+  const overflow=(page,sels)=>page.evaluate(sels=>sels.filter(s=>{ const el=document.querySelector(s); return el&&el.scrollWidth>el.clientWidth+1; }).concat(document.documentElement.scrollWidth>innerWidth+1?['html']:[]), sels);
+  const L0=seed['journal:letters'];
+  const TOM=D(1);
+
+  /* ---------- PC・キーボードだけ：一通りの操作と、伝言の書き換え規則 ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'reflect-pc'});
+    const idb0=await L.waitIdle(page);
+    await tabTo(page,'.nav-item[data-screen="reflect"]'); await key(page,'Enter',500); await settled(page);
+    const s0=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), h2:[...document.querySelectorAll('#screen-reflect h2')].filter(h=>h.getClientRects().length).map(h=>h.textContent.replace(/\s+/g,' ').trim()),
+      g:document.querySelector('#gToggle').getAttribute('aria-expanded'), dg:document.querySelector('#dengonToggle').getAttribute('aria-expanded'), dengon:document.querySelector('#dengonInput').value,
+      status:document.querySelector('#savedNote').getAttribute('role'), items:document.querySelectorAll('#gList .rf-g-item').length, ai:document.querySelector('#aiDraftBtn').disabled}));
+    check(G,'構成：集めた呟き → 本文 → 未来のわたしへ（結んだ文があるのでひらいている）→ 結ばれている文。見出しは h2', s0.screen==='reflect'&&s0.h2.length===4&&/集めた呟き/.test(s0.h2[0])&&/振り返りの本文/.test(s0.h2[1])&&/未来のわたしへ/.test(s0.h2[2])&&s0.h2[3]==='結ばれている文'&&s0.g==='true'&&s0.dg==='true'&&s0.dengon===L0.find(l=>l.to===TOM).text&&s0.status==='status'&&s0.items===4&&!s0.ai, s0);
+    const stops=await tabStops(page, 30);
+    const need=['#gToggle','#reflectInput','#aiDraftBtn','#dengonToggle','#destTomorrow','#destPick','#destKokoromi','#dengonInput','[rf-p-edit:'+TOM+']','[rf-p-untie:'+TOM+']','[rf-p-edit:'+D(10)+']','[rf-p-untie:'+D(10)+']'];
+    check(G,'Tab だけで 畳む・本文・AI 下書き・伝言の見出し・あて先 2 つ・こころみ・伝言・結ばれている文（なおす／解く）に届く。隠した日付欄には止まらない', need.every(x=>stops.includes(x))&&!stops.includes('#destDate'), {missing:need.filter(x=>!stops.includes(x)), stops});
+    // 畳む・ひらく（Enter / Space）。好みは端末の中に残り、記録は変わらない
+    await page.evaluate(()=>{ document.activeElement.blur(); document.querySelector('#screen-reflect').scrollTop=0; });
+    await tabTo(page,'#gToggle'); await key(page,'Enter');
+    const f1=await page.evaluate(()=>({exp:document.querySelector('#gToggle').getAttribute('aria-expanded'), shown:document.querySelector('#gBody').getClientRects().length>0, ls:localStorage.getItem('fumi:gatheredFolded')}));
+    await key(page,' ');
+    const f2=await page.evaluate(()=>({exp:document.querySelector('#gToggle').getAttribute('aria-expanded'), shown:document.querySelector('#gBody').getClientRects().length>0, ls:localStorage.getItem('fumi:gatheredFolded')}));
+    await tabTo(page,'#dengonToggle'); await key(page,'Enter');
+    const f3=await page.evaluate(()=>({exp:document.querySelector('#dengonToggle').getAttribute('aria-expanded'), shown:document.querySelector('#dengonInput').getClientRects().length>0, meta:document.querySelector('#dengonMeta').textContent}));
+    await key(page,'Enter');
+    const f4=await page.evaluate(()=>({exp:document.querySelector('#dengonToggle').getAttribute('aria-expanded'), shown:document.querySelector('#dengonInput').getClientRects().length>0}));
+    check(G,'集めた呟き・伝言を Enter / Space で畳む・ひらく（aria-expanded。畳んだ伝言には「結んであります」）。記録は変わらない', f1.exp==='false'&&!f1.shown&&f1.ls==='1'&&f2.exp==='true'&&f2.shown&&f2.ls===null&&f3.exp==='false'&&!f3.shown&&f3.meta==='結んであります'&&f4.exp==='true'&&f4.shown&&raw(await L.waitIdle(page))===raw(idb0), {f1,f2,f3,f4});
+    // 本文を書く → 書きかけ → Ctrl+Enter で出す。伝言欄には触れない → 伝言は 1 つも変わらない
+    const b0=await bar(page);
+    await page.evaluate(()=>{ document.activeElement.blur(); });
+    await tabTo(page,'#reflectInput'); await page.keyboard.type('キーボードで書いた振り返り');
+    const b1=await bar(page); const dr1=await lsDraft(page,'reflect:'+L.TODAY);
+    await key(page,'Control+Enter',500);
+    let db=await L.waitIdle(page);
+    const b2=await bar(page), t2=await toastNow(page);
+    check(G,'はじめは押せない → 書くと「書きかけ」＋主ボタンが紅 → Ctrl+Enter で出す →「21:10 に出しました」（控えは消え、ボタンは落ち着く）', b0.disabled&&b0.status===''&&b0.label==='あしたへ文を出す'&&b1.status==='書きかけ'&&!b1.disabled&&b1.primary&&dr1==='キーボードで書いた振り返り'&&db['journal:day:'+L.TODAY].reflection.text==='キーボードで書いた振り返り'&&b2.status==='21:10 に出しました'&&!b2.primary&&!b2.disabled&&t2==='あしたへ文を出しました'&&(await drafts(page)).length===0, {b0,b1,b2,t2});
+    check(G,'伝言の規則：伝言欄に触れずに出す → journal:letters は 1 文字も変わらない（from・ts・readAt・reply・relayTo とも）', raw(db['journal:letters'])===raw(idb0['journal:letters']), db['journal:letters'].find(l=>l.to===TOM));
+    // 触れたが、結ばれている文と同じに戻した → 変わらない
+    await tabTo(page,'#dengonInput'); await page.keyboard.press('End'); await page.keyboard.type('あ'); const b3=await bar(page); await page.keyboard.press('Backspace'); const b4=await bar(page);
+    await key(page,'Control+Enter',500);
+    db=await L.waitIdle(page);
+    check(G,'伝言の規則：伝言欄に書いて消し、結ばれている文と同じに戻して出す → 変わらない（書いている間は「書きかけ」）', b3.status==='書きかけ'&&b4.status!=='書きかけ'&&raw(db['journal:letters'])===raw(idb0['journal:letters']), {b3,b4});
+    // あて先だけ変えて（既に文のある日）、書き直さずに出す → 変わらない
+    await d.setDengonDest(D(10));
+    const p1=await page.evaluate(()=>({v:document.querySelector('#dengonInput').value, note:document.querySelector('#destNote').textContent, pick:document.querySelector('#destPick').textContent, pressed:[document.querySelector('#destTomorrow').getAttribute('aria-pressed'), document.querySelector('#destPick').getAttribute('aria-pressed')], kk:document.querySelector('#destKokoromi').getAttribute('aria-pressed'), label:document.querySelector('#dengonLabel').textContent}));
+    await tabTo(page,'#reflectInput'); await key(page,'Control+Enter',500);
+    db=await L.waitIdle(page);
+    check(G,'あて先を日付でえらぶ → その日に結ばれている文が欄に出る（注記・チップの表示・こころみの印も）。書き直さずに出す → 変わらない', p1.v===L0.find(l=>l.to===D(10)).text&&/12月22日/.test(p1.note)&&p1.pick==='12月22日'&&p1.pressed.join()==='false,true'&&p1.kk==='false'&&p1.label==='未来のわたしへ、ひとこと'&&raw(db['journal:letters'])===raw(idb0['journal:letters']), p1);
+    // 壊れた日付・過ぎた日は受け取らない
+    const bad=[];
+    for(const v of ['', D(0), D(-3), '2026-02-31']){
+      await page.evaluate(v=>{ const el=document.querySelector('#destDate'); el.value=v; el.dispatchEvent(new Event('change',{bubbles:true})); }, v);
+      bad.push(await page.evaluate(()=>window.__fumi.state.dengonDest));
+    }
+    check(G,'あて先に、空・きょう・過ぎた日・実在しない日付は受け取らない（えらんでいた日のまま）', bad.every(x=>x===D(10)), bad);
+    // こころみの印だけ変える → その 1 通だけ、きょうから・いまの時刻で結び直す
+    await page.locator('#destTomorrow').focus(); await key(page,'Enter');
+    await tabTo(page,'#destKokoromi'); await key(page,' ');
+    const k1=await page.evaluate(()=>({kk:document.querySelector('#destKokoromi').getAttribute('aria-pressed'), label:document.querySelector('#dengonLabel').textContent, kkDraft:localStorage.getItem('fumi:draft:dengonkk:'+window.__fumi.dates.tomorrowKey())}));
+    const b5=await bar(page);
+    await tabTo(page,'#dengonInput'); await key(page,'Control+Enter',500);
+    db=await L.waitIdle(page);
+    const tomL=db['journal:letters'].find(l=>l.to===TOM), others=db['journal:letters'].filter(l=>l.to!==TOM), others0=idb0['journal:letters'].filter(l=>l.to!==TOM);
+    check(G,'伝言の規則：こころみの印だけ外して出す → その宛先の 1 通だけ、きょうから結び直す（文面は同じ・ほかの文は不変・印の控えは消える）', k1.kk==='false'&&k1.label==='未来のわたしへ、ひとこと'&&!!k1.kkDraft&&b5.status==='書きかけ'&&tomL&&tomL.from===L.TODAY&&tomL.text===L0.find(l=>l.to===TOM).text&&tomL.kokoromi===undefined&&raw(others)===raw(others0)&&okTo(db['journal:letters'])&&(await drafts(page)).length===0, {k1, tomL});
+    // 空にして出す＝取り消し
+    await tabTo(page,'#dengonInput'); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete');
+    const b6=await bar(page);
+    await key(page,'Control+Enter',500);
+    db=await L.waitIdle(page);
+    const pend=await d.pendingLetters();
+    check(G,'伝言の規則：空にして出す → その宛先の文だけ取り消し（ほかの文は不変。結ばれている文の一覧からも消える）', b6.status==='書きかけ'&&!db['journal:letters'].some(l=>l.to===TOM)&&raw(db['journal:letters'])===raw(others0)&&pend.length===1&&/12月22日/.test(pend[0].to), {b6, pend});
+    // 結ばれている文：押すとその日あての欄がひらく／解く → もとに戻す
+    const lBefore=db['journal:letters'];
+    await page.evaluate(()=>document.activeElement.blur());
+    await tabTo(page,'[data-action="rf-p-edit"]'); await key(page,'Enter');
+    const e1=await page.evaluate(()=>({dest:window.__fumi.state.dengonDest, f:document.activeElement.id, v:document.activeElement.value}));
+    await tabTo(page,'[data-action="rf-p-untie"]'); await key(page,'Enter',500);
+    const u1={toast:await toastNow(page), f:await active(page), n:(await letters(page)).length, pendShown:await page.evaluate(()=>document.querySelector('#pendingWrap').getClientRects().length>0)};
+    await tabTo(page,'.toast-action'); await key(page,'Enter',500);
+    const u2={toast:await toastNow(page), same:raw(await letters(page))===raw(lBefore), f:await active(page)};
+    check(G,'結ばれている文：Enter でその日あての欄がひらく（フォーカスは欄へ）／解く → フォーカスは落ちない →「もとに戻す」で完全に一致', e1.dest===D(10)&&e1.f==='dengonInput'&&e1.v===L0.find(l=>l.to===D(10)).text&&u1.toast==='結びを解きました'&&u1.f!=='BODY'&&u1.n===lBefore.length-1&&!u1.pendShown&&u2.toast==='もとに戻しました'&&u2.same&&u2.f!=='BODY', {e1,u1,u2});
+    // 呟きからAI下書き：本文があるので置き換え＋もとに戻す。記録は出すまで変わらない
+    const dbA=await L.waitIdle(page);
+    await page.evaluate(()=>document.activeElement.blur());
+    await tabTo(page,'#aiDraftBtn'); await key(page,'Enter',600);
+    const a0=await page.evaluate(()=>({sheet:(document.querySelector('dialog.sheet[open]')||{}).id, title:document.querySelector('#impTitle').textContent, confirm:document.querySelector('#bConfirm').textContent}));
+    await tabTo(page,'#bPaste'); await page.keyboard.type('キーボードで貼った下書き'); await key(page,'Control+Enter',700);
+    await page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:5000});
+    const a1={v:await val(page,'#reflectInput'), toast:await toastNow(page), f:await active(page), bar:await bar(page), note:await page.evaluate(()=>document.querySelector('#aiNote').textContent), draft:await lsDraft(page,'reflect:'+L.TODAY)};
+    await tabTo(page,'.toast-action'); await key(page,'Enter',400);
+    const a2={v:await val(page,'#reflectInput'), toast:await toastNow(page), bar:await bar(page), draft:await lsDraft(page,'reflect:'+L.TODAY), f:await active(page)};
+    check(G,'AI 下書き：Enter で AI 共有シート → Ctrl+Enter で反映 → 本文を置き換え（書きかけ・控えに入る・フォーカスは元のボタンへ）→「もとに戻す」で置き換え前の本文と状態に戻る。記録は変わらない',
+      a0.sheet==='importSheet'&&a0.title==='呟きからAI下書き'&&a0.confirm==='下書きに反映'&&a1.v==='キーボードで貼った下書き'&&a1.toast==='本文を下書きに置き換えました'&&a1.f==='#aiDraftBtn'&&a1.bar.status==='書きかけ'&&a1.draft==='キーボードで貼った下書き'&&/下書き/.test(a1.note)
+      &&a2.v==='キーボードで書いた振り返り'&&a2.toast==='もとの本文に戻しました'&&a2.bar.status==='21:10 に出しました'&&a2.draft===null&&a2.f!=='BODY'&&raw(await L.waitIdle(page))===raw(dbA), {a0,a1,a2});
+    // 同期の受信：空にした伝言欄（取り消しの意思）・書きかけの本文を上書きしない
+    await d.editPending(D(10));
+    await page.locator('#dengonInput').fill(''); await page.locator('#reflectInput').fill('受信のあいだも残る書きかけ'); await blur(page);
+    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(150);
+    const r1={dg:await val(page,'#dengonInput'), rf:await val(page,'#reflectInput'), bar:await bar(page)};
+    check(G,'同期の受信の描き直し：空にした伝言欄・書きかけの本文を上書きしない（フォーカスが外れていても）', r1.dg===''&&r1.rf==='受信のあいだも残る書きかけ'&&r1.bar.status==='書きかけ', r1);
+    // 過去日：伝言と結ばれている文は出ない・ボタンの文言・印。書き直すと late（手書き由来の source は残る）。伝言は不変
+    await page.locator('#reflectInput').fill('キーボードで書いた振り返り');
+    const lP=await letters(page);
+    await blur(page); await key(page,'ArrowLeft',500); await key(page,'ArrowLeft',500); await key(page,'ArrowLeft',600); await settled(page);
+    const pd=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), dengon:document.querySelector('#dengonWrap').getClientRects().length>0, pend:document.querySelector('#pendingWrap').getClientRects().length>0, v:document.querySelector('#reflectInput').value, title:document.querySelector('#gTitle').textContent}));
+    const bp=await bar(page);
+    await tabTo(page,'#reflectInput'); await page.keyboard.press('Control+A'); await page.keyboard.type('過去日を書き直した'); await key(page,'Control+Enter',500);
+    db=await L.waitIdle(page);
+    const rp=db['journal:day:'+D(-3)].reflection, bp2=await bar(page), tp=await toastNow(page);
+    check(G,'過去日（手書き由来）：伝言・結ばれている文は出ない／「この日から文を出す」／状態に日付と「手書き」／書き直すと late が付き source は残る。伝言は不変',
+      pd.day===D(-3)&&!pd.dengon&&!pd.pend&&pd.v===seed['journal:day:'+D(-3)].reflection.text&&/12月9日.*に集めた呟き/.test(pd.title)&&bp.label==='この日から文を出す'&&/12月9日に出しました（手書き）/.test(bp.status)
+      &&rp.text==='過去日を書き直した'&&rp.late===true&&rp.source==='hand'&&/から文を出しました$/.test(tp)&&/あとから・手書き/.test(bp2.status)&&raw(db['journal:letters'])===raw(lP), {pd,bp,rp,bp2,tp});
+    await ctx.close();
+  }
+
+  /* ---------- 伝言だけで出す・壊れた控え・呟きの多い日・呟きの無い日 ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'reflect-dengon-only'});
+    const idb0=await L.waitIdle(page);
+    await d.gotoScreen('reflect');
+    await tabTo(page,'#dengonInput'); await page.keyboard.press('Control+A'); await page.keyboard.type('伝言だけを出す');
+    const b1=await bar(page);
+    await key(page,'Control+Enter',500);
+    const db=await L.waitIdle(page), t=await toastNow(page), l=db['journal:letters'].find(x=>x.to===TOM);
+    check(G,'本文が空でも、伝言だけで出せる（振り返りは作らない。あしたあての 1 通だけ上書き・こころみの印は欄のまま）', !b1.disabled&&b1.status==='書きかけ'&&db['journal:day:'+L.TODAY].reflection===null&&l.text==='伝言だけを出す'&&l.from===L.TODAY&&l.kokoromi===true&&t==='12月13日のわたしへ、こころみを結びました'&&raw(db['journal:letters'].filter(x=>x.to!==TOM))===raw(idb0['journal:letters'].filter(x=>x.to!==TOM))&&okTo(db['journal:letters']), {b1,t,l});
+    // 壊れた控え（日付でない宛先）を置いて開き直す → あて先は あした のまま・壊れた控えは片づく・出しても to は正しい日付だけ
+    await page.evaluate(()=>{ localStorage.setItem('fumi:draft:dengon:NaN-aN-aN', JSON.stringify({v:'壊れたあて先の控え', at:Date.now()})); localStorage.setItem('fumi:draft:dengon:2026-02-31', JSON.stringify({v:'実在しない日の控え', at:Date.now()})); });
+    await page.reload(); await d.waitReady(); await d.gotoScreen('reflect');
+    const s1=await page.evaluate(()=>({dest:window.__fumi.state.dengonDest, v:document.querySelector('#dengonInput').value, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:dengon'))}));
+    await page.locator('#reflectInput').fill('壊れた控えのあとに出す'); await d.saveReflection();
+    const db2=await L.waitIdle(page);
+    check(G,'壊れたあて先の控えがあっても、あて先は「あした」・壊れた控えは片づく・出したあとの to は正しい日付だけ', s1.dest==='tomorrow'&&s1.v==='伝言だけを出す'&&s1.drafts.length===0&&okTo(db2['journal:letters'])&&raw(db2['journal:letters'])===raw(db['journal:letters']), s1);
+    // 呟きの多い日：冒頭 5 件＋「すべて見る」→ 全部（フォーカスは続きの先頭へ）
+    await page.evaluate(async()=>{ const f=window.__fumi, ds=f.todayKey, day=await f.model.getDay(ds);
+      for(let i=0;i<9;i++) day.murmurs.push({id:'many'+i, text:'たくさん呟いた日 '+i, ts:Date.now()+i*1000, time:'21:1'+i});
+      await f.model.setDay(ds, day); await f.kit.bus.emit('days:changed'); });
+    await page.waitForTimeout(200);
+    const m1=await page.evaluate(()=>({n:document.querySelectorAll('#gList .rf-g-item').length, more:document.querySelector('#gMore').hidden?null:document.querySelector('#gMore').textContent, count:document.querySelector('#gCount').textContent}));
+    await blur(page); await tabTo(page,'#gMore'); await key(page,'Enter');
+    const m2=await page.evaluate(()=>({n:document.querySelectorAll('#gList .rf-g-item').length, more:!document.querySelector('#gMore').hidden, f:document.activeElement.className, idx:[...document.querySelectorAll('#gList .rf-g-item')].indexOf(document.activeElement)}));
+    check(G,'呟きの多い日：冒頭 5 件＋「すべて見る（あと 8 件）」→ Enter で 13 件ぜんぶ（フォーカスは続きの先頭へ。body に落ちない）', m1.n===5&&m1.more==='すべて見る（あと 8 件）'&&m1.count==='13 件'&&m2.n===13&&!m2.more&&m2.idx===5, {m1,m2});
+    await ctx.close();
+  }
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'reflect-empty', seed:{}});
+    await d.gotoScreen('reflect');
+    const e=await page.evaluate(()=>({ai:document.querySelector('#aiDraftBtn').disabled, note:document.querySelector('#aiNote').textContent, list:document.querySelector('#gList').textContent.trim(), dg:document.querySelector('#dengonToggle').getAttribute('aria-expanded'), pend:document.querySelector('#pendingWrap').getClientRects().length>0, count:document.querySelector('#gCount').textContent}));
+    const b=await bar(page);
+    await tabTo(page,'#dengonToggle'); await key(page,'Enter'); await tabTo(page,'#dengonInput'); await page.keyboard.type('はじめての伝言'); await key(page,'Control+Enter',500);
+    const db=await L.waitIdle(page);
+    check(G,'何も無い日：AI 下書きは押せず理由が出る・伝言は畳んである・出すボタンは押せない／伝言をひらいて書けば、あしたあてに 1 通',
+      e.ai&&/呟きがあると/.test(e.note)&&/まだ呟きがありません/.test(e.list)&&e.dg==='false'&&!e.pend&&e.count==='0 件'&&b.disabled&&b.status===''
+      &&db['journal:letters'].length===1&&db['journal:letters'][0].to===TOM&&db['journal:letters'][0].from===L.TODAY&&db['journal:letters'][0].text==='はじめての伝言'&&db['journal:letters'][0].kokoromi===undefined&&(await toastNow(page))==='あしたへ伝言を結びました', {e,b,letters:db['journal:letters']});
+    await ctx.close();
+  }
+
+  /* ---------- 0時またぎ：出していないのに「出しました」と言わない ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,58), label:'reflect-midnight'});
+    await d.gotoScreen('reflect');
+    await page.locator('#reflectInput').fill('またぐ前に出した振り返り'); await d.saveReflection(); await L.waitIdle(page); await blur(page);
+    const b0=await bar(page);
+    await L.advance(ctx, 3*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus'))); await settled(page); await page.waitForTimeout(150);
+    const b1=await bar(page), s1=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), v:document.querySelector('#reflectInput').value, held:window.__fumi.state.heldDay}));
+    check(G,'出したあとで 0 時をまたぐ：新しい「きょう」へ追従し、本文は空・状態も空（「出しました」と言わない）・ボタンは押せない', b0.status==='23:58 に出しました'&&s1.day===D(1)&&s1.v===''&&b1.status===''&&b1.disabled&&!s1.held, {b0,b1,s1});
+    await page.locator('#reflectInput').fill('またいだあとの書きかけ'); await blur(page);
+    await d.gotoDay(L.TODAY);
+    const b2=await bar(page);
+    await d.gotoDay(D(1));
+    const b3=await bar(page);
+    check(G,'またいだあと：前の日は「12月12日に出しました」（日付で言う）、新しいきょうの書きかけは「書きかけ」', b2.status==='12月12日に出しました'&&b2.label==='この日から文を出す'&&b3.status==='書きかけ'&&b3.label==='あしたへ文を出す', {b2,b3});
+    await ctx.close();
+  }
+
+  /* ---------- 保存バー：置き場所・お知らせの位置・当たり判定・文字の大きさ（スマホ・PC・320px・横向き） ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {label:'reflect-phone'});
+    await d.gotoScreen('reflect');
+    const geo=()=>page.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); const b=e.getBoundingClientRect(); return {t:Math.round(b.top), b:Math.round(b.bottom), l:Math.round(b.left), r:Math.round(b.right), h:Math.round(b.height)}; };
+      const btn=document.querySelector('#saveReflect').getBoundingClientRect(); const hit=document.elementFromPoint(btn.left+btn.width/2, btn.top+btn.height/2);
+      return {bar:r('#reflectBar'), nav:r('#nav'), screen:r('#screen-reflect'), btn:r('#saveReflect'), hit:hit&&(hit.id||hit.className), barH:getComputedStyle(document.documentElement).getPropertyValue('--bar-h'), sticky:getComputedStyle(document.querySelector('#reflectBar')).position, vh:innerHeight}; });
+    const g0=await geo();
+    await d.scrollToBottom(); const g1=await geo();
+    check(G,'スマホ：保存バーは下タブの直上に貼り付く（スクロールしても同じ位置・ナビと重ならない・ボタンは 44px 以上で、押すとボタンに当たる）', g0.sticky==='sticky'&&Math.abs(g0.bar.b-g0.nav.t)<=1&&g1.bar.b===g0.bar.b&&g0.btn.h>=44&&g0.hit==='saveReflect'&&g1.hit==='saveReflect'&&g0.barH.trim()===g0.bar.h+'px', {g0,g1});
+    await page.locator('#reflectInput').fill('スマホで出す'); await d.saveReflection(); await page.waitForSelector('.toast.is-on');
+    const t1=await page.evaluate(()=>{ const t=document.querySelector('.toast.is-on').getBoundingClientRect(), b=document.querySelector('#reflectBar').getBoundingClientRect(); return {toastBottom:Math.round(t.bottom), barTop:Math.round(b.top)}; });
+    check(G,'スマホ：お知らせは保存バーの上に出る（重ならない）', t1.toastBottom<=t1.barTop, t1);
+    const small=await smallTargets(page,'#screen-reflect'), mf=await minFont(page), ov=await overflow(page,['#screen-reflect','#reflectBody']);
+    check(G,'スマホ：操作対象は 44px 以上（当たり判定）・文字は 12px 以上・横にはみ出さない', small.length===0&&mf.min>=12&&ov.length===0, {small, mf, ov});
+    // 画面を離れると、お知らせの位置は元に戻る
+    await d.gotoScreen('history');
+    const h=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bar-h'));
+    check(G,'振り返りを離れると --bar-h を外す（ほかの画面のお知らせの位置は変わらない）', h.trim()==='', h);
+    // 320px・長い英数字
+    await d.gotoScreen('reflect');
+    await page.setViewportSize({width:320, height:568}); await page.waitForTimeout(250);
+    await page.locator('#reflectInput').fill('https://example.com/'+'abcdefghij'.repeat(12)+'\nつづきの行。');
+    await d.writeDengon('abcdefghij'.repeat(10)); await blur(page);
+    const ov2=await overflow(page,['#screen-reflect','#reflectBody','#reflectBar']), small2=await smallTargets(page,'#screen-reflect'), g2=await geo();
+    const grow=await page.evaluate(()=>{ const t=document.querySelector('#reflectInput'); return {scroll:t.scrollHeight, client:t.clientHeight}; });
+    check(G,'320px：長い英数字でも横にはみ出さない・44px 以上・保存バーの中身が収まる・本文欄は中身に合わせて伸びる（欄の中でスクロールしない）', ov2.length===0&&small2.length===0&&g2.btn.r<=320&&g2.btn.l>=0&&Math.abs(g2.bar.b-g2.nav.t)<=1&&grow.scroll<=grow.client+1, {ov2,small2,btn:g2.btn,grow});
+    // 横向き 844×390
+    await page.setViewportSize({width:844, height:390}); await page.waitForTimeout(250);
+    await page.evaluate(()=>{ document.querySelector('#screen-reflect').scrollTop=0; });
+    const g3=await geo(), ov3=await overflow(page,['#screen-reflect','#reflectBar']);
+    const seen=await page.evaluate(()=>{ const s=document.querySelector('#screen-reflect').getBoundingClientRect(), b=document.querySelector('#reflectBar').getBoundingClientRect(); return Math.round(b.top-s.top); });
+    check(G,'横向き（844×390）：保存バーは画面の下端・本文の見える高さが 150px 以上・はみ出さない', Math.abs(g3.bar.b-g3.screen.b)<=1&&g3.hit==='saveReflect'&&seen>=150&&ov3.length===0, {bar:g3.bar, seen, ov3});
+    await ctx.close();
+  }
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'reflect-pc-bar'});
+    await d.gotoScreen('reflect');
+    const g=await page.evaluate(()=>{ const r=e=>{ const b=e.getBoundingClientRect(); return {t:Math.round(b.top), b:Math.round(b.bottom), l:Math.round(b.left), r:Math.round(b.right)}; };
+      return {bar:r(document.querySelector('#reflectBar')), col:r(document.querySelector('#screen-reflect .pad')), screen:r(document.querySelector('#screen-reflect')), rows:Math.round(document.querySelector('#reflectInput').getBoundingClientRect().height/32)}; });
+    await page.locator('#reflectInput').fill('PC で出す'); await d.saveReflection(); await page.waitForSelector('.toast.is-on');
+    const t=await page.evaluate(()=>{ const t=document.querySelector('.toast.is-on').getBoundingClientRect(), b=document.querySelector('#reflectBar').getBoundingClientRect(); return {toastBottom:Math.round(t.bottom), barTop:Math.round(b.top), toastMid:Math.round(t.left+t.width/2), barMid:Math.round(b.left+b.width/2)}; });
+    check(G,'PC：保存バーは本文の列の下端（列と同じ幅）・お知らせはその上・本文欄は 9 行以上', g.bar.l===g.col.l&&g.bar.r===g.col.r&&Math.abs(g.bar.b-g.screen.b)<=1&&t.toastBottom<=t.barTop&&Math.abs(t.toastMid-t.barMid)<=2&&g.rows>=9, {g,t});
+    await ctx.close();
+  }
+  // 文字のコントラスト（明・暗）：状態・小見出し・追伸の添え書き・あて先・ヒント
+  for(const scheme of ['light','dark']){
+    const ctx=await L.newContext(browser,{view:'phone', dsf:1, colorScheme:scheme});
+    const page=await ctx.newPage(); L.collectErrors(page,'reflect-contrast-'+scheme,errors);
+    await L.seedPage(page, base, seed); await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await d.gotoScreen('reflect'); await page.locator('#reflectInput').fill('コントラストを測る'); await d.saveReflection(); await L.waitIdle(page); await d.settle();
+    const c=await contrasts(page,['#savedNote','#gTitle','#gCount','.rf-g-echo-meta','.rf-g-ask','.rf-g-text','#dengonLabel','.rf-dest-cap','#dengonHint','.rf-p-to','.rf-p-text','.rf-pending .section-label','#aiDraftBtn','#saveReflect','#destPick','#destTomorrow']);
+    const low=Object.entries(c).filter(([,v])=>v===null||v<4.5);
+    check(G,'コントラスト（'+(scheme==='light'?'明':'暗')+'）：振り返りの画面の文字はどれも 4.5:1 以上', low.length===0, c);
+    await ctx.close();
+  }
+}
+
 /* ソフトキーボード相当（可視高さが縮む）と、ピンチ拡大。実機のキーボードは出せないので、表示領域を縮めて模擬する。 */
 async function runKeyboardShrink(browser, base){
   const kb=page=>page.evaluate(()=>({kb:document.querySelector('.app').classList.contains('kb-open'), nav:document.querySelector('.nav').getClientRects().length>0}));
@@ -1259,7 +1538,7 @@ async function runKeyboardShrink(browser, base){
   const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await L.launch();
-  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens, history:runHistory};
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens, history:runHistory, reflect:runReflect};
   try{
     for(const [name,fn] of Object.entries(jobs)){
       if(only&&!only.has(name)) continue;

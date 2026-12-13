@@ -10,7 +10,8 @@
 @layer shell{
 html,body{height:100%}
 body{overflow:hidden}
-:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3)); --toast-shift:0px; }
+/* トーストの置き場所。画面の下端に固定の帯（振り返りの保存バー）があるときは、その高さ --bar-h のぶん上へ（帯を持つ画面の JS が入れる） */
+:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3) + var(--bar-h, 0px)); --toast-shift:0px; }
 
 .app{
   height:100vh;
@@ -149,7 +150,7 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
 /* ---------- 600px 以上：左にアイコンレール ---------- */
 @media (min-width:600px){
   /* トーストは窓の中央ではなく、本文の列の中央へ（レールの幅の半分だけ右へ） */
-  :root{ --toast-bottom:var(--sp-6); --toast-shift:calc((var(--rail-w) + var(--safe-l)) / 2); }
+  :root{ --toast-bottom:calc(var(--sp-6) + var(--bar-h, 0px)); --toast-shift:calc((var(--rail-w) + var(--safe-l)) / 2); }
   .app{
     grid-template-columns:calc(var(--rail-w) + var(--safe-l)) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);

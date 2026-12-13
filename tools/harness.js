@@ -62,6 +62,8 @@ async function runShots(browser, base, driver, errors){
     // 絞り込み（--only）で撮らない場面も、次の場面の前提になる操作は行う
     const step=async(n,fn)=>{ try{ await fn(); if(wanted(n)) await shot(n); }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
     const isNew=driver.name==='new';
+    // お知らせ（トースト）を出したまま撮る場面用（settle はお知らせを片づけるので使わない）
+    const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
 
     await step('01-murmur', async()=>{});
     await step('02-letter-open', async()=>{ await d.openLetter(); });
@@ -118,6 +120,22 @@ async function runShots(browser, base, driver, errors){
       await step('12c-fubako-new', async()=>{ await d.closeSheets(); await d.openFubakoNew(); });
     }
     await step('13-settings', async()=>{ await d.closeSheets(); await d.openSettings(); });
+    if(isNew){
+      // 振り返りの各状態（記録を書き換えるので、ほかの場面のあと＝最後に撮る）：
+      // 畳んだ／書きかけ／あて先を日付で／出した直後（お知らせは保存バーの上）／AI 共有シート／下書きで置き換え（もとに戻す）／過去日（手書き由来・あとから書く）
+      await step('05b-reflect-folded', async()=>{ await d.closeSheets(); await d.gotoScreen('reflect'); await d.toggleGathered(); await d.toggleDengon(); });
+      await step('05c-reflect-writing', async()=>{ await d.toggleGathered(); await d.toggleDengon();
+        await d.writeReflection('朝は霜で、窓が白かった。\n会議では言いたいことの半分しか言えなかったけれど、半分は言えた。\n\n昼に少し歩いたら、午後は落ち着いて過ごせた。あしたは、言いたいことを一行だけ先に書いてから臨む。');
+        await page.evaluate(()=>{ document.querySelector('#screen-reflect').scrollTop=0; document.activeElement&&document.activeElement.blur(); }); });
+      await step('05d-reflect-dest-date', async()=>{ await d.setDengonDest(D(9)); await d.setDengonKokoromi(false); await d.writeDengon('年の瀬のわたしへ。ことしも、よく書きました。'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await d.scrollToBottom(); });
+      await stepKeep('05e-reflect-saved', async()=>{ await d.saveReflection(); await page.waitForSelector('.toast.is-on'); await page.evaluate(()=>{ const s=document.querySelector('#screen-reflect'); s.scrollTop=s.scrollHeight; }); });
+      await step('05f-reflect-ai-sheet', async()=>{ await d.openDraftBridge(); });
+      await stepKeep('05g-reflect-ai-replaced', async()=>{ await d.fillBridgePaste('（AIの下書き）霜の朝からはじまった一日。会議では半分だけ言えた。それでも、半分は届いた。'); await page.locator('#bConfirm').click(); await page.waitForSelector('.toast.is-on'); await page.evaluate(()=>{ document.querySelector('#screen-reflect').scrollTop=0; }); });
+      await step('05h-reflect-past-hand', async()=>{ await d.undo(); await d.gotoDay(D(-3)); });
+      await step('05i-reflect-past-writing', async()=>{ await d.gotoDay(D(-5)); await d.writeReflection('あとから思い出して書く。走った日のこと。'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await d.writeReflection('');
+      await d.gotoDay(L.TODAY);
+    }
     console.log(tag+': done');
     await ctx.close();
   }
@@ -209,6 +227,12 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('h9-search-many-bottom', async()=>{ await page.evaluate(()=>{ const b=document.querySelector('#searchBody'); b.scrollTop=b.scrollHeight; }); });
         await step('h10-search-longword', async()=>{ await d.typeSearch('abcdefghij'); });
         await step('h11-history-prev-full', async()=>{ await d.closeSheets(); await d.gotoMonth(L.shiftDay(L.TODAY,-34).slice(0,7)); });
+        // 振り返り：呟き 28 件の日（冒頭だけ＋すべて見る）・長い本文と長い英数字・全部ひらいた下端
+        await step('r1-reflect-many', async()=>{ await d.gotoScreen('reflect'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
+        await step('r2-reflect-many-all', async()=>{ await d.showAllGathered(); });
+        await step('r3-reflect-many-bottom', async()=>{ await d.scrollToBottom(); });
+        // きょう：結ばれている文に長い文面（1 行に切る）
+        await step('r4-reflect-today-bottom', async()=>{ await d.gotoDay(L.TODAY); await d.writeDengon('長い伝言。'+'あしたのわたしへ、伝えておきたいことがいくつもあります。'.repeat(4)+'https://example.com/'+'abcdefghij'.repeat(8)); await d.saveReflection(); await page.waitForTimeout(3200); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await d.scrollToBottom(); });
       } else {
         await step('h12-history-empty', async()=>{ await d.gotoScreen('history'); });
         await step('h13-detail-empty-today', async()=>{ await d.openDayDetail(L.TODAY); });
@@ -217,6 +241,9 @@ async function runEdgeShots(browser, base, driver, errors){
         await d.closeSheets();
         await step('e8-fubako-empty', async()=>{ await d.gotoScreen('fubako'); });
         await step('e9-utsuroi-empty', async()=>{ await d.gotoScreen('utsuroi'); });
+        // 振り返り：何も無い日（呟きが無いので AI 下書きは頼めない・伝言は畳んである）／伝言をひらいてこころみに
+        await step('r5-reflect-empty', async()=>{ await d.gotoScreen('reflect'); });
+        await step('r6-reflect-empty-dengon', async()=>{ await d.setDengonKokoromi(true); });
       }
       await ctx.close();
     }

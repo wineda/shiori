@@ -375,4 +375,123 @@
   .search-count{flex:none;padding-block:var(--sp-2)}
   #searchBody{padding-top:var(--sp-2)}
 }
+/* ================================================================
+   振り返り：集めた呟き・本文（便箋）・未来のわたしへの伝言・結ばれている文・保存バー（js/ui/reflect.js）
+   ================================================================ */
+/* 画面（スクロールする器）を縦に積み、保存バーを下端に貼り付ける。
+   スマホ＝下タブの直上（ナビとは重ならない段組み）、600px 以上＝本文の列の下端。キーボードが出て器が縮んでも、器の下端に付いてくる。 */
+#screen-reflect.active{display:flex;flex-direction:column;scroll-padding-bottom:calc(var(--bar-h, 64px) + var(--sp-4))}
+#screen-reflect>.pad{flex:1 0 auto;width:100%;padding-bottom:var(--sp-8)}
+.rf-bar{
+  position:sticky;bottom:0;z-index:1;flex-shrink:0;
+  width:100%;max-width:var(--content-max);margin:0 auto;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--sp-1) var(--sp-3);
+  padding:var(--sp-2) var(--gutter);
+  background:var(--paper);border-top:1px solid var(--line);
+}
+.rf-status{
+  flex:1 1 6em;min-width:0;
+  font-size:var(--fs-13);line-height:var(--lh-tight);color:var(--ink-mute);font-variant-numeric:tabular-nums;
+}
+.rf-status.is-draft{color:var(--ink);display:flex;align-items:center;gap:var(--sp-2)}
+.rf-status.is-draft::before{content:"";flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.rf-save{min-width:11em;letter-spacing:var(--ls-head)}
+@media (min-width:600px){
+  .rf-bar{padding-top:var(--sp-3);padding-bottom:calc(var(--sp-3) + var(--safe-b))}
+}
+@media (max-height:500px){
+  .rf-bar{padding-top:var(--sp-1);padding-bottom:calc(var(--sp-1) + var(--safe-b))}
+}
+
+/* 畳める区画の見出し（集めた呟き・伝言）：行ぜんたいが押せる */
+.rf-fold-head{font-size:inherit;font-weight:400}
+.rf-fold-btn{
+  display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:var(--tap);
+  text-align:left;color:var(--ink-soft);border-radius:var(--r-sm);
+  transition:background-color var(--dur-1) var(--ease-out);
+}
+.rf-fold-btn:active{background:var(--press)}
+.rf-chev{flex-shrink:0;width:18px;height:18px;color:var(--ink-mute);transition:rotate var(--dur-2) var(--ease-out)}
+.rf-fold-btn[aria-expanded="true"] .rf-chev{rotate:90deg}
+.rf-fold-title{flex:1 1 auto;min-width:0;font-size:var(--fs-13);letter-spacing:.06em}
+.rf-fold-meta{flex-shrink:0;font-size:var(--fs-12);color:var(--ink-mute)}
+@media (hover:hover){ .rf-fold-btn:hover{color:var(--ink)} }
+
+/* 集めた呟き（素材：線なしの沈んだ面） */
+.rf-gathered{padding:var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-3);margin-bottom:var(--sp-5)}
+.rf-g-body{padding:var(--sp-1) 0 var(--sp-3) calc(18px + var(--sp-2))}
+.rf-g-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-3)}
+.rf-g-item{display:flex;gap:var(--sp-3);min-width:0;border-radius:var(--r-xs)}
+.rf-g-ico{flex-shrink:0;width:16px;height:16px;margin-top:4px;color:var(--accent)}
+.rf-g-main{flex:1;min-width:0}
+.rf-g-text{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.rf-g-echo{
+  margin-top:var(--sp-1);padding-left:var(--sp-3);border-left:2px solid var(--line-strong);
+  font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);overflow-wrap:anywhere;white-space:pre-wrap;
+}
+.rf-g-echo-meta{display:block;font-size:var(--fs-12);color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.rf-g-ask{margin-top:var(--sp-1);font-size:var(--fs-12);color:var(--ink-mute)}
+.rf-g-empty{font-size:var(--fs-13);color:var(--ink-mute);line-height:var(--lh-ui)}
+.rf-g-more{margin:var(--sp-2) 0 0 calc(var(--sp-3) * -1)}
+
+/* 本文：罫線つきの便箋。中身に合わせて伸び、スクロールは画面の 1 本だけ */
+.rf-paper{
+  flex-direction:column;align-items:stretch;gap:0;
+  border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5) var(--sp-1);
+}
+.rf-paper textarea{
+  --rf-line:2em;
+  display:block;width:100%;flex:none;resize:none;field-sizing:content;
+  min-height:calc(var(--rf-line) * 6);
+  font-family:var(--hand);font-size:var(--fs-16);line-height:var(--rf-line);letter-spacing:.02em;color:var(--ink);
+  text-wrap:pretty;line-break:strict;overflow-wrap:anywhere;
+  /* 便箋の罫：1 行（2em）ごとに 1 本。文章と一緒に流れる */
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--rf-line) - 1px),var(--rule) calc(var(--rf-line) - 1px),var(--rule) var(--rf-line));
+  background-attachment:local;
+}
+.rf-paper textarea::placeholder{color:var(--ink-mute);font-family:var(--hand)}
+.rf-paper-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 var(--sp-3);min-height:var(--tap);margin-top:var(--sp-2)}
+.rf-paper-note{flex:1 1 12em;min-width:0;font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.rf-ai{margin-right:calc(var(--sp-3) * -1);color:var(--ink)}
+.rf-ai .ico{width:18px;height:18px;color:var(--accent)}
+.rf-ai:disabled .ico{color:inherit}
+@media (min-width:900px){ .rf-paper textarea{min-height:calc(var(--rf-line) * 9)} }
+@media (max-height:500px){ .rf-paper textarea{min-height:calc(var(--rf-line) * 3)} }
+
+/* 未来のわたしへの伝言（きょうだけ） */
+.rf-dengon{margin-top:var(--sp-5);padding:0 var(--sp-1)}
+.rf-dengon .rf-fold-title{font-family:var(--hand);font-size:var(--fs-15);color:var(--ink)}
+.rf-dengon .rf-chev{color:var(--accent)}
+.rf-d-body{padding:var(--sp-1) 0 var(--sp-2)}
+.rf-dest{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);margin-bottom:var(--sp-3)}
+.rf-dest-cap{font-size:var(--fs-12);color:var(--ink-mute);margin-right:var(--sp-1)}
+.rf-pick{position:relative;display:inline-flex}
+/* 日付の欄は見せない（ボタンから showPicker で開く）。ピッカーがボタンの下に出るように、同じ場所に重ねておく */
+.rf-pick-input{position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.rf-kk-mark{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--control);flex-shrink:0;transition:background-color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out)}
+.rf-kk[aria-pressed="true"] .rf-kk-mark{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--card)}
+.rf-dest-note{font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);margin:calc(var(--sp-1) * -1) 0 var(--sp-2)}
+.rf-d-input{font-family:var(--hand);line-height:var(--lh-letter);letter-spacing:.02em;resize:none;field-sizing:content;padding:var(--sp-2) var(--sp-4);text-wrap:pretty;line-break:strict;overflow-wrap:anywhere}
+.rf-d-input::placeholder{color:var(--ink-mute)}
+.rf-eg{color:var(--ink-soft)}
+
+/* 結ばれている文（これから届く文） */
+.rf-pending{margin-top:var(--sp-6)}
+.rf-p-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-3)}
+.rf-p-item{padding:0 var(--sp-1) 0 var(--sp-4);gap:var(--sp-2)}
+.rf-p-knot{flex-shrink:0;width:22px;height:22px;color:var(--accent)}
+.rf-p-main{display:flex;flex-direction:column;gap:2px;min-height:60px;justify-content:center;padding:var(--sp-2) var(--sp-1);text-align:left;border-radius:var(--r-sm)}
+.rf-p-to{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.rf-p-line{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.rf-p-line .badge{flex-shrink:0}
+.rf-p-text{flex:1 1 auto;min-width:0;font-family:var(--hand);font-size:var(--fs-15);color:var(--ink);line-height:var(--lh-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rf-p-undo{flex-shrink:0;min-width:var(--tap);min-height:var(--tap)}
+.rf-p-main:active{background:var(--press)}
+@media (hover:hover){ .rf-p-main:hover .rf-p-text{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px} }
+
+@media (forced-colors:active){
+  .rf-bar{border-top:1px solid CanvasText}
+  .rf-kk[aria-pressed="true"] .rf-kk-mark{background:Highlight;border-color:Highlight}
+  .rf-status.is-draft::before{background:Highlight}
+}
 }

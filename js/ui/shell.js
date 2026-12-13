@@ -15,6 +15,7 @@
      openSettings()                設定シートを開く。
      settled()                     進行中の切り替え（描き直し・View Transition の更新）が済むと解決する Promise。
      setGuards({canFlipDay, isEditing})   画面側が「いま日をめくってよいか」「書きかけがあるか」を答える関数を預ける。
+                                   画面ごとに呼んでよい（足される）：めくれるのは全画面がよいと答えたとき、書きかけは 1 画面でもあると答えたとき。
      setSyncBadge(state, title, show)     ヘッダーの雲（同期）。show が true のときだけ見せる。
    ■ 知らせ（kit.bus）
      'screen:changed' {screen, prev}      画面が切り替わった（受け手は自分の画面なら描く。Promise を返せば待つ）
@@ -54,8 +55,13 @@ const app=kit.createStore({screen:'murmur', day:todayKey});
 export const getScreen=()=>app.get('screen');
 export const getDay=()=>app.get('day');
 
-let guards={canFlipDay:()=>true, isEditing:()=>false};
-export function setGuards(g){ guards={...guards,...g}; }
+// 画面ごとに預かる（呼ぶたびに足される）。日をめくってよいのは全員がよいと言ったとき、書きかけは誰か 1 人でもあると言ったとき。
+const guardSets=[];
+const guards={
+  canFlipDay:()=>guardSets.every(g=>!g.canFlipDay||g.canFlipDay()),
+  isEditing:()=>guardSets.some(g=>!!g.isEditing&&g.isEditing())
+};
+export function setGuards(g){ if(g) guardSets.push(g); }
 
 /* 切り替えは 1 つずつ順に（描き直しが重ならないように） */
 let queue=Promise.resolve();

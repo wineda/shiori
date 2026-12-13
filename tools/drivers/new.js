@@ -65,6 +65,8 @@ module.exports=function createDriver(page){
   }
   // AI 共有シートが（前回の中身ではなく）今回の中身で開くまで待つ。開く前に記録を集める非同期処理がある。
   // シートの枠は作り置き（index.html）なので、今回の中身を入れ終えた印（data-ready。js/ui/share.js）を待つ。
+  // 振り返り：伝言の欄が畳まれていたら、ひらく（あて先・こころみ・文面に触れる前に）
+  const openDengon=async()=>{ if(await page.evaluate(()=>{ const b=document.querySelector('#dengonToggle'); return !!b&&b.getClientRects().length>0&&b.getAttribute('aria-expanded')!=='true'; })) await $('#dengonToggle').click(); };
   const bridgeReady=()=>page.waitForSelector('#importSheet[open][data-ready="1"] #bPaste');
   const PROMPT_ID={draft:'#setPromptDraft',week:'#setPromptWeek',month:'#setPromptMonth',custom:'#setPromptCustom',enikki:'#setPromptEnikki',shitae:'#setPromptShitae'};
   const toastOn=()=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
@@ -157,22 +159,30 @@ module.exports=function createDriver(page){
     async writeReflection(text){ await $('#reflectInput').fill(text); },
     // あて先：'tomorrow' か 'YYYY-MM-DD'
     async setDengonDest(dest){
+      await openDengon();
       if(dest==='tomorrow') await $('#destTomorrow').click();
       else await setValue('#destDate', dest, 'change');
     },
     async setDengonKokoromi(on){
+      await openDengon();
       const cur=(await $('#destKokoromi').getAttribute('aria-pressed'))==='true';
       if(cur!==!!on) await $('#destKokoromi').click();
     },
-    async writeDengon(text){ await $('#dengonInput').fill(text); },
+    async writeDengon(text){ await openDengon(); await $('#dengonInput').fill(text); },
     async dengonValue(){ return $('#dengonInput').inputValue(); },
     // 「あしたへ文を出す」
     async saveReflection(){ await $('#saveReflect').click(); },
     // 結ばれている文を解く（宛先日で指す）
     async untieLetter(to){
       const [,m,dd]=to.split('-').map(Number);
-      await $('#pendingList .p-item').filter({has:page.locator('.p-to',{hasText:`${m}月${dd}日（`})}).locator('.p-undo').click();
+      await $('#pendingList .rf-p-item').filter({has:page.locator('.p-to',{hasText:`${m}月${dd}日（`})}).locator('[data-action="rf-p-untie"]').click();
     },
+    // 集めた呟き・伝言の欄を畳む／ひらく（見出しを押す）、多い日の「すべて見る」
+    async toggleGathered(){ await $('#gToggle').click(); },
+    async toggleDengon(){ await $('#dengonToggle').click(); },
+    async showAllGathered(){ await $('#gMore').click(); await page.waitForTimeout(100); },
+    // 結ばれている文を押して、その日あての欄をひらく（書き直す）
+    async editPending(to){ await $(`#pendingList [data-action="rf-p-edit"][data-to="${to}"]`).click(); },
     // 呟きからAI下書き：共有シートを開き、貼り付けて反映（保存はしない）
     async aiDraft(text){ await $('#aiDraftBtn').click(); await bridgeReady(); await $('#bPaste').fill(text); await $('#bConfirm').click(); await waitSheetClosed(); await page.waitForTimeout(100); },
 
@@ -417,7 +427,7 @@ module.exports=function createDriver(page){
     // 結ばれている文（振り返り画面の一覧）：[{to（あて先の一行）, text}]。出ていなければ []
     async pendingLetters(){
       return page.evaluate(()=>{ const w=document.querySelector('#pendingWrap'); if(!w||!w.getClientRects().length) return [];
-        return [...document.querySelectorAll('#pendingList .p-item')].map(el=>({to:el.querySelector('.p-to').textContent.replace(/\s+/g,' ').trim(), text:el.querySelector('.p-text').textContent})); });
+        return [...document.querySelectorAll('#pendingList .rf-p-item')].map(el=>({to:(el.querySelector('.p-to').textContent+(el.querySelector('.badge')?' こころみ':'')).replace(/\s+/g,' ').trim(), text:el.querySelector('.p-text').textContent})); });
     },
   };
   // 操作の前に、出たままのお知らせを片づける（操作つきのお知らせは次の操作まで残り、下端のボタンに重なることがある）
