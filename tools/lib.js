@@ -21,18 +21,26 @@ const VIEWS={
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.md':'text/markdown; charset=utf-8'};
 
-// 静的サーバー。返り値の server.setRoot(dir) で配信するディレクトリを差し替えられる（版の入れ替えの確認用）。
+// 静的サーバー。返り値の server で、配信の中身を途中で変えられる（版の入れ替えの確認用）：
+//   server.setRoot(dir)        配信するディレクトリを差し替える
+//   server.setOverride(fn)     fn(パス) がディレクトリを返したら、そのファイルだけそこから出す（index.html だけ古い、など）
+//   server.hits                受けたリクエストのパス（順に）
 function serve(dir){
-  let root=path.resolve(dir);
+  let root=path.resolve(dir), override=null;
   return new Promise(res=>{
     const s=http.createServer((req,rsp)=>{
       let p=decodeURIComponent(req.url.split('?')[0]); if(p.endsWith('/')) p+='index.html';
-      const f=path.join(root,p);
-      if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){ rsp.writeHead(404); rsp.end('nf'); return; }
+      s.hits.push(p);
+      const alt=override?override(p):null;
+      const base=alt?path.resolve(alt):root;
+      const f=path.join(base,p);
+      if(!f.startsWith(base)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){ rsp.writeHead(404); rsp.end('nf'); return; }
       rsp.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});
       fs.createReadStream(f).pipe(rsp);
     }).listen(0,'127.0.0.1',()=>res(s));
+    s.hits=[];
     s.setRoot=d=>{ root=path.resolve(d); };
+    s.setOverride=fn=>{ override=fn||null; };
   });
 }
 
@@ -75,14 +83,23 @@ async function watchClipboard(page, cb){
   });
 }
 
-// pageerror と console error（gstatic・読み込み失敗は除く）を集める。
+/* pageerror・console.error・同一オリジンの 4xx / 5xx を集める。
+   数えないのは www.gstatic.com（Firebase。必ず遮断している）の読み込み失敗だけ。
+   自分のファイル（フォント・アイコン・JS で組み立てた URL）の 404 は、ここで失敗になる。 */
+const GSTATIC=/^https:\/\/www\.gstatic\.com\//;
 function collectErrors(page, label, errors){
   page.on('pageerror',e=>errors.push(label+': pageerror: '+e.message));
   page.on('console',msg=>{
     if(msg.type()!=='error') return;
-    const t=msg.text();
-    if(/gstatic|ERR_FAILED|ERR_BLOCKED|Failed to load resource/.test(t)) return;
-    errors.push(label+': console.error: '+t);
+    const t=msg.text(), url=(msg.location()||{}).url||'';
+    if(GSTATIC.test(url)||/www\.gstatic\.com/.test(t)) return;
+    errors.push(label+': console.error: '+t+(url?' ('+url+')':''));
+  });
+  page.on('response',r=>{
+    if(r.status()<400) return;
+    let same=false;
+    try{ same=new URL(r.url()).origin===new URL(page.url()).origin; }catch(e){}
+    if(same) errors.push(label+': HTTP '+r.status()+': '+r.url());
   });
 }
 

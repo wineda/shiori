@@ -431,6 +431,26 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<!-- 入口の JS を読めなかったとき（版の入れ替えの途中で通信が切れた、など）に、空の画面で止まらないための知らせ。
+     CSS も読めていないことがあるので、見た目はここに直接書く（色は端末の標準色）。記録（IndexedDB）には触れない。 -->
+<div id="bootFail" hidden role="alert" style="max-width:28em;margin:20vh auto 0;padding:24px;font:16px/1.9 sans-serif;color:CanvasText;background:Canvas;text-align:center">
+  <p style="margin:0 0 8px;font-size:18px">うまく開けませんでした</p>
+  <p style="margin:0 0 20px">通信のある所で、開き直してください。<br>記録はこの端末に残っています。</p>
+  <button type="button" onclick="location.reload()" style="font:inherit;min-height:44px;padding:0 24px;border:1px solid;border-radius:22px;background:none;color:inherit">開き直す</button>
+</div>
+<script type="module" src="js/main.js" id="entryScript"></script>
+<script>
+(function(){
+  // 入口（とその先の import）の読み込みに失敗したら error が来る。読めても動き出さない場合に備えて、時間でも確かめる。
+  function fail(){
+    if(window.__fumi) return;
+    var b=document.getElementById('bootFail'), a=document.getElementById('app');
+    if(b) b.hidden=false;
+    if(a) a.style.display='none';
+  }
+  document.getElementById('entryScript').addEventListener('error', fail);
+  setTimeout(fail, 12000);
+})();
+</script>
 </body>
 </html>

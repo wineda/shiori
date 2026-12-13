@@ -1,5 +1,5 @@
 /* 起動の順番を決める入口。
-   1. core/sync.js の読み込み（Store.set / Store.del に同期の送信を掛ける。最初の書き込みより前）
+   1. core/sync.js の読み込み（保存庫の書き込みフックに同期の送信を掛ける。最初の書き込みより前。掛かっていることをここで確かめる）
    2. シェルの取り付け（ナビ・日付ナビ・キー操作・見た目。データに依らない）
    3. 同期の表示とボタンの配線（起動の成否に関わらず）
    4. 保存庫を開く → サンプルの掃除 → 伝言の読込 → 旧形式の伝言の吸収 → 画面の取り付け
@@ -18,6 +18,8 @@ import * as shell from './ui/shell.js';
 import * as ui from './legacy-ui.js';
 
 const {Store}=store;
+// 書き込みが同期に流れる状態になっていること（掛かっていなければ、書き込む前に知らせる）
+if(!store.hasWriteHook()) console.error('[fumi] 同期フックが掛かっていません（core/sync.js の読み込みを確かめてください）');
 
 async function boot(){
   await Store.init();
@@ -38,6 +40,12 @@ window.__fumi={
   get fb(){ return sync.fb; }
 };
 
+// 「うまく開けませんでした」の知らせ（index.html）が先に出ていたら、引っ込める（読み込みが遅かっただけのとき）
+kit.safely('boot notice', ()=>{
+  const b=document.getElementById('bootFail'), a=document.getElementById('app');
+  if(b) b.hidden=true;
+  if(a) a.style.display='';
+});
 kit.safely('shell', ()=>shell.init());
 sync.setSyncUI(ui.syncHandlers);
 // ログインボタンの配線と同期の初期化は、アプリ初期化の成否に関わらず必ず走らせる

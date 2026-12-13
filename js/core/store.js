@@ -1,7 +1,8 @@
-/* IndexedDB（保存の正）。DB 名・バージョン・ストア名・キー体系は不変。
-   Store はオブジェクトのまま公開する：同期（sync.js）が Store.set / Store.del を差し替えて
-   クラウドへ流すので、呼び出し側は必ず `Store.set(...)` の形で呼ぶこと
-   （`const set=Store.set` のように関数を取り出すと、差し替え前の方を掴んで同期に流れなくなる）。 */
+/* IndexedDB（保存の正）と、書き込みの知らせ（同期フック）。DB 名・バージョン・ストア名・キー体系は不変。
+   Store はオブジェクトのまま公開する。Store.set / Store.del は、IndexedDB への書き込みが済んでから
+   書き込みフック（setWriteHook で差し込まれた関数＝同期の送信）を呼ぶ。フックの設置は import の順番に依らない：
+   sync.js が読み込み時に差し込み、差し込まれないまま書き込むと console.error で知らせる。
+   書き込みは必ず Store.set / Store.del を通すこと。rawStore（フックを通さない）は同期の受信専用。 */
 
 /* ============ storage (IndexedDB) ============
    保存の正はここ一つ。キー体系は不変（journal:day:* / journal:settings /
@@ -37,6 +38,24 @@ function idbReq(mode, fn){
   });
 }
 
+/* 書き込みフック：Store.set / Store.del のたびに hook(k, v)（消したときは v=null）を呼ぶ。書き込みの完了後に呼び、待たない。
+   同期を使わない確認用のページでは setWriteHook(()=>{}) と明示する（黙ってフック無しで書き込まないため）。 */
+let writeHook=null, warnedNoHook=false;
+export function setWriteHook(fn){ writeHook=(typeof fn==='function')?fn:null; }
+export function hasWriteHook(){ return !!writeHook; }
+function notifyWrite(k,v){
+  if(!writeHook){
+    if(!warnedNoHook){ warnedNoHook=true; console.error('[fumi] 同期フックが掛かる前に書き込みました（core/sync.js が読み込まれていません）: '+k); }
+    return;
+  }
+  try{ writeHook(k,v); }catch(e){ console.warn('[fumi] write hook failed:',k,e); }
+}
+/* フックを通さない書き込み。同期の受信専用（他の端末から受けたものを送り返さない）。画面・model からは使わない。 */
+export const rawStore = {
+  async set(k,v){ await idbReq('readwrite', os=>os.put(v, k)); },
+  async del(k){ await idbReq('readwrite', os=>os.delete(k)); }
+};
+
 export const Store = {
   async init(){
     _db = await openDB();
@@ -61,9 +80,11 @@ export const Store = {
   },
   async set(k,v){
     await idbReq('readwrite', os=>os.put(v, k));
+    notifyWrite(k,v);
   },
   async del(k){
     await idbReq('readwrite', os=>os.delete(k));
+    notifyWrite(k,null);
   },
   async listDays(){
     const keys = await idbReq('readonly', os=>os.getAllKeys());

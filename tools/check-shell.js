@@ -7,6 +7,7 @@
      ERROR 漏れ  … 参照されているのに SHELL に無い（オフラインで読めず白画面になる）
      ERROR 余り  … SHELL にあるのに、どこからも参照されていない（消し忘れ）
      ERROR 重複  … SHELL に同じものが2回ある
+     ERROR 版    … service-worker.js の indexMatches（index.html がこの版のものかの判定）が、この index.html を通さない
      WARN        … js/・css/ にあるのに、どこからも参照されていないファイル
    ERROR が1件でもあれば終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -97,6 +98,17 @@ for(const [p,from] of reach){
     else if(!reach.has(p)) warns.push('WARN  '+p+' は index.html から辿れない（配信はされるがキャッシュされない）');
   }
 })('js'), (function(){ const abs=path.join(root,'css'); if(fs.existsSync(abs)) for(const e of fs.readdirSync(abs)) if(!reach.has('css/'+e)) warns.push('WARN  css/'+e+' は index.html から辿れない'); })();
+
+// ---- Service Worker 自身の「index.html がこの版のものか」の判定（indexMatches）が、この index.html を通すこと ----
+// （通らないと、新しい Service Worker の取り込みが毎回やめになり、利用者の端末が永久に更新されない）
+if(/function\s+indexMatches\s*\(/.test(sw)){
+  try{
+    const stub={addEventListener(){}, location:{origin:'http://x'}, skipWaiting(){}, clients:{claim(){}}};
+    const api=new Function('self','caches', sw+'\n;return {indexMatches};')(stub,{});
+    if(!api.indexMatches(fs.readFileSync(path.join(root,'index.html'),'utf8'))) errors.push('版    service-worker.js の indexMatches が index.html を「この版のものではない」と判定する（install が毎回失敗する）');
+    if(api.indexMatches('<!doctype html><title>x</title>')) errors.push('版    service-worker.js の indexMatches が、JS を読まないページまで通してしまう');
+  }catch(e){ errors.push('版    service-worker.js の indexMatches を確かめられない: '+e.message); }
+}
 
 console.log('check-shell: '+rel(swPath)+'  CACHE='+cacheName+'  SHELL '+shell.size+' 件 / index.html から辿れるファイル '+reach.size+' 件');
 for(const w of warns) console.log(w);

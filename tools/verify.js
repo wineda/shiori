@@ -10,7 +10,8 @@
    5. validate-dump         … 形の検査（ERROR 0）
    6. forward（--baseline を付けたとき）… この版で操作した後の dump を改修前の版に読ませて起動し、値が変わらない
    7. sw-check              … Service Worker を実際に動かし、キャッシュに SHELL が揃い、オフラインで起動する
-                              （--baseline を付けたときは、改修前の版からの入れ替えも）
+                              （--baseline を付けたときは、改修前の版からの入れ替えと、
+                                index.html / service-worker.js の新旧がずれた 2 状態も）
    8. ui-check（新しい UI のみ）… Tab でずれない・0時またぎ・消す→もとに戻す・書きかけ・キー操作・見た目の切替
    どれかが失敗したら終了コード 1（最後まで回してから知らせる）。 */
 const {spawnSync}=require('child_process'), path=require('path'), fs=require('fs');
@@ -64,7 +65,15 @@ if(!skip.has('sync')){
 }
 if(!skip.has('sw')){
   run('sw-check（はじめて開く → オフライン）', [T('sw-check.js'),appDir,O('sw'),...drv]);
-  if(opt.baseline) run('sw-check（改修前の版から入れ替え → オフライン）', [T('sw-check.js'),appDir,O('sw-upgrade'),'--from='+path.resolve(opt.baseline),...drv]);
+  if(opt.baseline){
+    const from='--from='+path.resolve(opt.baseline);
+    run('sw-check（改修前の版から入れ替え → オフライン）', [T('sw-check.js'),appDir,O('sw-upgrade'),from,...drv]);
+    // 配信の途中で index.html と service-worker.js の新旧がずれた 2 状態（新しい UI のみ。入口の知らせは index.html にある）
+    if(driverName!=='old'){
+      run('sw-check（service-worker.js だけ古いまま届く）', [T('sw-check.js'),appDir,O('sw-stale-sw'),from,'--case=stale-sw',...drv]);
+      run('sw-check（index.html だけ古いまま届く）', [T('sw-check.js'),appDir,O('sw-stale-index'),from,'--case=stale-index',...drv]);
+    }
+  }
 }
 if(!skip.has('ui') && driverName!=='old') run('ui-check（枠と守り）', [T('ui-check.js'),appDir,O('ui')]);
 const bad=results.filter(r=>!r[1]);

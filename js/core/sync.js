@@ -1,7 +1,7 @@
 /* 同期（Firebase・任意）。UI には触れず、状態の変化を setSyncUI() で渡された関数へ知らせるだけ。
-   このモジュールを読み込んだ時点で Store.set / Store.del を差し替える（下の「フック」）。
-   最初の書き込みより前に読み込まれていること（main.js が起動の前に import する）。 */
-import {Store} from './store.js';
+   このモジュールを読み込んだ時点で、保存庫の書き込みフックに送信（syncPush）を差し込む（下の「フック」）。
+   最初の書き込みより前に読み込まれていること（main.js が起動の前に import し、掛かっていることも確かめる）。 */
+import {Store, rawStore, setWriteHook} from './store.js';
 import {mergeKeyValue, sameVal, stripSampleDay} from './merge.js';
 
 /* UI への知らせ先（main.js が起動前に setSyncUI で差し込む）：
@@ -28,11 +28,11 @@ const FIREBASE_CONFIG={
 };
 export let fb=null;                 // {auth, db, authM, fsM, user, unsub}
 let applyingRemote=false;    // リモート→ローカル反映中は押し返さない
-// フック：Store.set / Store.del を差し替えて、書き込みを同期へ流す。_storeSet / _storeDel（フックなし）は受信専用。
-const _storeSet=Store.set.bind(Store);
-const _storeDel=Store.del.bind(Store);
-Store.set=async(k,v)=>{ await _storeSet(k,v); syncPush(k,v); };
-Store.del=async(k)=>{ await _storeDel(k); syncPush(k,null); };
+// フック：Store.set / Store.del の書き込みを同期へ流す（書き込みの完了後に呼ばれる。待たない）。
+// _storeSet / _storeDel（フックなし）は受信専用。
+const _storeSet=rawStore.set;
+const _storeDel=rawStore.del;
+setWriteHook((k,v)=>{ syncPush(k,v); });
 
 // 未ログイン（または同期を準備できない）間に編集したキーの控え。
 // 次のログイン時にこのキーを含む全体マージで拾い、クラウドへ反映する。

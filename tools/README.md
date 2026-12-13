@@ -30,7 +30,7 @@ verify はこの台帳を読み、台帳に無い差・台帳にあるのに出�
 | `node tools/harness.js shots <app> <out>` | スマホ 390×844(dsf2)・タブレット 768×1024・PC 1280×800 × 明/暗 で、全タブ＋主なシート＋呟きの選択状態を撮る（78 枚）。`--views=phone --schemes=light` で絞れる |
 | `node tools/shots-diff.js <dirA> <dirB>` | 同名の PNG を画素単位で比べる。1画素でも違えば列挙して終了コード 1 |
 
-どれも pageerror と console.error（gstatic 由来は除く）を集め、1 件でもあれば終了コード 1。
+どれも pageerror・console.error・同一オリジンの 4xx / 5xx を集め、1 件でもあれば終了コード 1（数えないのは、遮断している www.gstatic.com の読み込み失敗だけ）。
 
 ## golden（`tools/golden/`）
 
