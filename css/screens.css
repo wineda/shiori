@@ -147,7 +147,15 @@
 .hist-cal{max-width:420px;margin-inline:auto}
 .cal-head{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-bottom:var(--sp-2)}
 .cal-title{flex:1;min-width:0;font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight);padding-left:var(--sp-1)}
+.cal-title{white-space:nowrap}
+.cal-back{flex:none}
 .cal-nav{display:flex;margin-right:calc(var(--sp-2) * -1)}
+/* 320px 幅：年月・「今月へ」・‹ › が 1 行に収まるよう、すきまと字間を詰める */
+@media (max-width:359px){
+  .cal-head{gap:var(--sp-1)}
+  .cal-title{letter-spacing:0;padding-left:0}
+  .cal-back{padding-inline:var(--sp-2)}
+}
 .cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:var(--sp-1)}
 .cal-week>span{text-align:center;font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -255,6 +263,13 @@
 .hd-actions .icon-btn:first-child{margin-left:calc(var(--sp-2) * -1)}
 @media (min-width:600px){ #detailSheet,#enikkiSheet{width:min(640px, calc(100vw - var(--sp-12)))} }
 @media (min-width:600px){ #detailSheet{height:min(86dvh, 780px)} }   /* 日を送っても窓の大きさが変わらないように */
+/* 背の低い画面（横向きのスマホ）：窓を画面いっぱい近くまで使い、下端の操作列を薄くして、読む所を広く */
+@media (max-height:500px){
+  #detailSheet,#enikkiSheet,#searchSheet{max-height:calc(100dvh - var(--sp-4))}
+  #detailSheet{height:calc(100dvh - var(--sp-4))}
+  #detailSheet .sheet-foot{padding-block:var(--sp-1)}
+  #detailSheet .sheet-body{padding-top:var(--sp-3);padding-bottom:var(--sp-4)}
+}
 
 /* 広い画面（1100px 以上）：カレンダー｜日の詳細 の 2 分割。左右は別々にスクロールする（js/ui/history.js の WIDE と対） */
 @media (min-width:1100px){
@@ -278,8 +293,9 @@
    ================================================================ */
 .ek{container-type:inline-size}
 .ek-tabs{margin-bottom:var(--sp-4)}
-.ek-img{display:block;width:100%;padding:0;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;background:var(--sunken);cursor:zoom-in}
-.ek-img img{display:block;width:100%;height:auto}
+.ek-img{display:block;width:fit-content;max-width:100%;margin-inline:auto;padding:0;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;background:var(--sunken);cursor:zoom-in}
+/* 画像は縦横比のまま、幅いっぱいまで。縦長でも、下の「差し替える・消す」が画面から出ていかない高さまで（全体は押して大きく見る） */
+.ek-img img{display:block;width:auto;height:auto;min-width:240px;max-width:100%;max-height:min(58dvh,720px);object-fit:contain}
 .ek-img:active{opacity:.9}
 .ek-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-1);min-height:var(--tap);margin-top:var(--sp-1)}
 .ek-meta{font-size:var(--fs-12);color:var(--ink-mute)}
@@ -338,4 +354,13 @@
 }
 .s-none{overflow-wrap:anywhere}
 @media (min-width:600px){ #searchSheet{width:min(640px, calc(100vw - var(--sp-12)));height:min(86dvh, 780px)} }
+/* 背の低い画面（横向きのスマホ）：種類と件数を 1 行にまとめて、結果を広く */
+@media (max-height:500px){
+  #searchSheet{height:calc(100dvh - var(--sp-4))}
+  .search-tools{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3);padding-bottom:var(--sp-1)}
+  .search-tools .search-field{flex:1 1 100%}
+  .search-kinds{flex:1 1 0;min-width:0;margin-inline:0;padding-inline:0}
+  .search-count{flex:none;padding-block:var(--sp-2)}
+  #searchBody{padding-top:var(--sp-2)}
+}
 }

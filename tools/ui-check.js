@@ -968,6 +968,8 @@ async function runHistory(browser, base){
     check(G,'絵日記（シート）：Esc で閉じるとフォーカスは入口の行へ戻る', (await active(page))==='#enikkiEntry', await active(page));
     // 下絵の願い：書きかけは控える／同期受信で上書きしない／空のままは断って欄へ戻す
     await d.gotoMonth(NEXT);
+    const small3=await smallTargets(page,'#screen-history');
+    check(G,'履歴（スマホ）：ほかの月を見ているとき（「今月へ」が出ている）も、操作対象は 44px 以上', small3.length===0&&await page.locator('#calBack').isVisible(), small3);
     await d.openEnikki();
     await page.locator('#ekWish').fill('書きかけの願い');
     await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(250);
