@@ -1,5 +1,5 @@
 /* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
-   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens,history,reflect,murmur]
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens,history,reflect,murmur,settings]
 
    tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
@@ -34,6 +34,11 @@
               空にする＝取り消し、伝言だけで出す）／壊れた日付を受け取らない／結ばれている文（ひらく・解く → もとに戻す）／
               AI 下書きの置き換え → もとに戻す／同期受信で上書きしない／過去日（late・source）／呟きの多い日・無い日／
               0時またぎで「出しました」と言わない／保存バーの置き場所とお知らせの位置（スマホ・PC・320px・横向き）／44px・12px・コントラスト（明・暗）。
+   settings … 作り直した設定（js/ui/settings.js）を、キーボードだけで操作する（PC）。構成と見出し／Tab の届く先／リマインド・見た目／
+              お願いの文（控え → 欄を離れると保存・お知らせなし・空は既定に戻る）／同期受信で書いている欄を上書きしない／
+              角度（足す・名前を空に・消す → もとに戻す）／プロンプトを既定に戻す（確認の文・やめる・もとに戻す）／
+              バックアップ（最後に保存した日）・Markdown・復元をやめる／日々の記録をすべて消す（確認の文・消える範囲は journal:day:* だけ）／
+              書きかけの復旧（読み直し → ひらくと保存）／雲からの入口／スマホ全画面・320px・横向き・タブレット（44px・12px・はみ出し）／コントラスト（明・暗）。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
 const L=require('./lib.js');
@@ -383,7 +388,7 @@ async function runKeys(browser, base){
   check('keys','カレンダーの日：Enter でひらく', (await page.locator('#histDate').textContent()).startsWith((Number(D(-1).slice(5,7)))+'月'), await page.locator('#histDate').textContent());
   // 設定の欄はフォーカスが外れたときに保存する。入力したまま Esc で閉じても保存されること
   await d.openSettings();
-  await page.locator('#settingsSheet summary',{hasText:'AIへのお願い'}).click();
+  await page.locator('#settingsSheet summary',{hasText:'今週の読み解き'}).click();
   await page.locator('#setPromptWeek').fill('Esc の前に書いたお願い文');
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
@@ -1935,12 +1940,264 @@ async function runMurmur(browser, base){
   }
 }
 
+/* ============ 設定（js/ui/settings.js） ============ */
+async function runSettings(browser, base){
+  const G='settings';
+  const desc=`(()=>{ const a=document.activeElement; if(!a||a===document.body) return 'BODY';
+    const ds=a.dataset||{};
+    if(ds.angle){ return 'angle-'+ds.angle+'@'+a.closest('.angle-item').dataset.id; }
+    if(a.id) return '#'+a.id;
+    if(ds.themeValue) return 'theme:'+ds.themeValue;
+    if(ds.action) return '['+ds.action+']';
+    if(a.tagName==='SUMMARY'){ const f=a.parentElement; return 'summary:'+(f.dataset.id||(f.querySelector('textarea')||{}).id||f.className); }
+    if(a.hasAttribute('data-sheet-close')) return 'close';
+    return a.tagName.toLowerCase()+(a.className&&typeof a.className==='string'?'.'+a.className.split(' ')[0]:''); })()`;
+  const active=page=>page.evaluate(desc);
+  const tabStops=async(page,n)=>{ const out=[]; for(let i=0;i<n;i++){ await page.keyboard.press('Tab'); const x=await active(page); if(!out.includes(x)) out.push(x); } return out; };
+  const tabTo=async(page,sel,max)=>{ for(let i=0;i<(max||90);i++){ if(await page.evaluate(sel=>{ const a=document.activeElement; return !!(a&&a.matches&&a.matches(sel)); }, sel)) return true; await page.keyboard.press('Tab'); } return false; };
+  const key=async(page,k,ms)=>{ await page.keyboard.press(k); await page.waitForTimeout(ms||250); };
+  const toastNow=page=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
+  const drafts=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')).sort());
+  const cfg=async page=>(await L.waitIdle(page))['journal:settings'];
+  const stateOf=(page,sel)=>page.evaluate(sel=>{ const f=document.querySelector(sel).closest('.st-fold'); const s=f.querySelector('.st-state'); return {open:f.open, text:s.textContent, on:s.classList.contains('is-on')}; }, sel);
+  const openAll=page=>page.evaluate(()=>document.querySelectorAll('#settingsSheet details').forEach(x=>{ x.open=true; }));
+  const smallTargets=page=>page.evaluate(()=>{
+    const out=[], root='#settingsSheet'; for(const el of document.querySelectorAll(root+' button,'+root+' summary,'+root+' input:not([type=file]),'+root+' textarea')){
+      if(!el.getClientRects().length) continue; const r=el.getBoundingClientRect(); let w=r.width, h=r.height;
+      for(const p of ['::before','::after']){ const cs=getComputedStyle(el,p); if(cs.content&&cs.content!=='none'&&cs.position==='absolute'){ const ph=parseFloat(cs.height), pw=parseFloat(cs.width); if(ph>h) h=ph; if(pw>w) w=pw; } }
+      if(h<43.5||w<43.5) out.push((el.id||el.dataset.action||el.dataset.themeValue||el.className||el.tagName)+' '+Math.round(w)+'x'+Math.round(h)); }
+    return out; });
+  const minFont=page=>page.evaluate(()=>{ let min=99, who=''; const w=document.createTreeWalker(document.querySelector('#settingsSheet'), NodeFilter.SHOW_TEXT);
+    for(let n=w.nextNode(); n; n=w.nextNode()){ if(!n.textContent.trim()) continue; const el=n.parentElement; if(!el.getClientRects().length||el.closest('.visually-hidden')) continue;
+      const f=parseFloat(getComputedStyle(el).fontSize); if(f<min){ min=f; who=el.className||el.tagName; } } return {min, who}; });
+  const inputFonts=page=>page.evaluate(()=>[...document.querySelectorAll('#settingsSheet input:not([type=file]), #settingsSheet textarea')].filter(e=>e.getClientRects().length).map(e=>parseFloat(getComputedStyle(e).fontSize)).filter(f=>f<16));
+  const overflow=page=>page.evaluate(()=>{ const b=document.querySelector('#settingsBody'); return (b.scrollWidth>b.clientWidth+1?['body']:[]).concat(document.documentElement.scrollWidth>innerWidth+1?['html']:[])
+    .concat([...document.querySelectorAll('#settingsBody *')].filter(el=>el.getClientRects().length&&el.getBoundingClientRect().right>b.getBoundingClientRect().right+1).slice(0,5).map(el=>el.id||el.className)); });
+  const contrasts=(page,sels)=>page.evaluate(sels=>{
+    const rgb=s=>{ const m=String(s).match(/[\d.]+/g)||[]; return m.map(Number); };
+    const lum=([r,g,b])=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); };
+    const bgOf=el=>{ for(let n=el; n; n=n.parentElement){ const c=rgb(getComputedStyle(n).backgroundColor); if(c.length>=3&&(c.length===3||c[3]>0.99)) return c; } return [255,255,255]; };
+    const out={}; for(const s of sels){ const el=document.querySelector(s); if(!el||!el.getClientRects().length){ out[s]=null; continue; }
+      const a=lum(rgb(getComputedStyle(el).color)), b=lum(bgOf(el)); out[s]=Math.round(((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05))*100)/100; } return out; }, sels);
+  const S0=seed['journal:settings'];
+
+  /* ---------- PC・キーボードだけ ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-pc'});
+    page.on('filechooser',()=>{});   // ファイル選択の横取りを先に有効にしておく（キーで押す直前に待ち受けを足すと、有効になる前に開いてしまうことがある）
+    const idb0=await L.waitIdle(page);
+    const A0=await page.evaluate(()=>window.__fumi.model.settings.anglePrompts.map(a=>a.id));   // 種の d1・d8・u1 と、起動時に足される既定の角度
+    // 起動の時点で、ログインボタンは配線済み（設定をひらく前。同期の準備ができないこの環境では無効）
+    const wired=await page.evaluate(()=>{ const b=document.querySelector('#syncLoginBtn'); return {on:typeof b.onclick==='function', disabled:b.disabled, text:b.textContent, detail:document.querySelector('#syncDetail').textContent, status:document.querySelector('#syncStatus').textContent, rendered:!!b.getClientRects().length}; });
+    check(G,'同期：#syncLoginBtn は起動の時点で配線済み（閉じたシートの中にあり、描画はされない）。準備できない環境では無効＋理由', wired.on&&wired.disabled&&wired.text==='同期を準備できません'&&/読み込みに失敗/.test(wired.detail)&&wired.status==='未ログイン'&&!wired.rendered, wired);
+    await tabTo(page,'#openSettingsRail'); await key(page,'Enter',500);
+    const s0=await page.evaluate(()=>{ const sh=document.querySelector('#settingsSheet'), r=sh.getBoundingClientRect();
+      return {open:sh.open, focusIn:sh.contains(document.activeElement), h2:[...sh.querySelectorAll('h2')].map(h=>h.textContent.trim()), h3:[...sh.querySelectorAll('h3')].map(h=>h.textContent.trim()), h4:[...sh.querySelectorAll('h4')].map(h=>h.firstChild.textContent.trim()),
+        folds:sh.querySelectorAll('details.st-fold').length, opened:sh.querySelectorAll('details[open]').length, acc:sh.querySelectorAll('details.acc').length, primary:sh.querySelectorAll('.btn--primary').length,
+        center:Math.abs((r.left+r.right)/2-innerWidth/2)<1&&Math.abs((r.top+r.bottom)/2-innerHeight/2)<1, w:r.width, remNote:document.querySelector('#remNote').textContent, resetNote:document.querySelector('#resetNote').textContent, resetBtn:document.querySelector('#resetData').textContent,
+        sections:[...sh.querySelectorAll('[data-section]')].map(s=>s.dataset.section)}; });
+    check(G,'構成：レールの「設定」を Enter → 中央の窓。見出し h2「設定」→ h3「日々・見た目・AIへのお願い・記録を守る・あぶない操作」→ h4「読み解きの角度」。まとめて畳む段（details.acc）は無く、ひらく行は全部とじている', s0.open&&s0.focusIn&&s0.h2.join()==='設定'&&s0.h3.join()==='日々,見た目,AIへのお願い,記録を守る,あぶない操作'&&s0.h4.join()==='読み解きの角度'&&s0.acc===0&&s0.opened===0&&s0.folds===6+A0.length&&s0.center&&s0.w===600&&s0.sections.join()==='daily,look,ai,keep,danger', s0);
+    check(G,'文言：リマインドは「通知はまだ届きません」、消す操作は「日々の記録（呟き・振り返り）」だけで、届いた文・文箱・読み解き・絵日記・設定は残ると書いてある。紅の塗りのボタンは無い', /通知はまだ届きません/.test(s0.remNote)&&/届いた文・文箱・読み解き・絵日記・設定は残ります/.test(s0.resetNote)&&/日々の記録をすべて消す/.test(s0.resetBtn)&&s0.primary===0, {rem:s0.remNote, reset:s0.resetNote});
+    const stops=await tabStops(page, 60);
+    const need=['close','#remToggle','#remTime','theme:auto','theme:light','theme:dark'].concat(['Draft','Week','Month','Custom','Enikki','Shitae'].map(k=>'summary:setPrompt'+k), A0.map(id=>'summary:'+id), ['#addAngle','#resetPrompts','summary:st-more','#backupBtn','#restoreBtn','#exFrom','#exTo','#exportBtn','#resetData']);
+    const fi=await focusInfo(page);
+    check(G,'Tab だけで設定の全操作に届く（'+need.length+' か所。無効のログインボタンには止まらない）。フォーカスは窓の外へ出ない', need.every(x=>stops.includes(x))&&!stops.includes('#syncLoginBtn')&&fi.inOpenDialog&&!stops.some(x=>/^nav:|openSettings/.test(x)), {missing:need.filter(x=>!stops.includes(x)), extra:stops.filter(x=>!need.includes(x))});
+
+    // リマインド：Space で切り替え。時刻の行が隠れ、すぐ保存。お知らせは出ない
+    await tabTo(page,'#remToggle'); await key(page,'Space');
+    const r1=await page.evaluate(()=>({checked:document.querySelector('#remToggle').getAttribute('aria-checked'), rowHidden:document.querySelector('#remTimeRow').hidden, label:document.querySelector('#remToggle').getAttribute('aria-labelledby')}));
+    const c1=await cfg(page), t1=await toastNow(page);
+    await key(page,'Enter');
+    await page.evaluate(()=>{ const el=document.querySelector('#remTime'); el.value='06:45'; el.dispatchEvent(new Event('change',{bubbles:true})); });
+    const c2=await cfg(page), t2=await toastNow(page);
+    check(G,'リマインド：Space で切（時刻の行は隠れる）→ Enter で入 → 時刻を変える。そのたびに rem / remTime を保存し、お知らせは出さない', r1.checked==='false'&&r1.rowHidden&&c1.rem===false&&t1===''&&c2.rem===true&&c2.remTime==='06:45'&&t2===''&&c2.promptWeek===S0.promptWeek&&sameVal(c2.anglePrompts.slice(0,3), S0.anglePrompts), {r1,t1,t2,rem:c2.rem,remTime:c2.remTime});
+
+    // 見た目：Enter で切り替え（保存は fumi:theme。journal:settings には書かない）
+    await tabTo(page,'[data-theme-value="dark"]'); await key(page,'Enter');
+    const th=await page.evaluate(()=>({attr:document.documentElement.dataset.theme, ls:localStorage.getItem('fumi:theme'), pressed:document.querySelector('[data-theme-value="dark"]').getAttribute('aria-pressed')}));
+    await page.locator('[data-theme-value="auto"]').focus(); await key(page,'Space');
+    const th2=await page.evaluate(()=>({attr:document.documentElement.dataset.theme||'', ls:localStorage.getItem('fumi:theme')}));
+    check(G,'見た目：Enter / Space で切り替わる（fumi:theme。journal:settings は変わらない）', th.attr==='dark'&&th.ls==='dark'&&th.pressed==='true'&&th2.attr===''&&th2.ls===null&&sameVal(await cfg(page), c2), {th,th2});
+
+    // お願いの文：行を Enter でひらく → 書く（控え）→ 欄を離れると保存。お知らせは出ず、欄の下に「保存しました」
+    await tabTo(page,'#promptList details:nth-of-type(2) > summary'); await key(page,'Enter'); await key(page,'Tab');
+    const p0=await active(page);
+    await page.keyboard.press('Control+a'); await page.keyboard.type('キーボードで書き換えた今週のお願い');
+    const dr1=await drafts(page), cMid=await cfg(page);
+    await key(page,'Tab');
+    const c3=await cfg(page), dr2=await drafts(page), t3=await toastNow(page), st3=await stateOf(page,'#setPromptWeek');
+    check(G,'お願いの文：行を Enter でひらき、書いている間は控え（prompt:promptWeek）だけ。欄を離れると保存して控えを消す。お知らせは出さず、欄の下に「保存しました」', p0==='#setPromptWeek'&&dr1.includes('fumi:draft:prompt:promptWeek')&&cMid.promptWeek===S0.promptWeek&&c3.promptWeek==='キーボードで書き換えた今週のお願い'&&!dr2.some(k=>/prompt:/.test(k))&&t3===''&&st3.text==='保存しました'&&st3.on, {p0,dr1,dr2,t3,st3});
+    // 空にして離れる → 既定の文に戻る（欄にも出る）
+    const def=await page.evaluate(()=>window.__fumi.ai.DEFAULT_PROMPTS.week);
+    await page.locator('#setPromptWeek').focus(); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await page.keyboard.type('   '); await key(page,'Tab');
+    const c4=await cfg(page), v4=await page.locator('#setPromptWeek').inputValue(), st4=await stateOf(page,'#setPromptWeek');
+    check(G,'お願いの文：空にして離れると、はじめの文に戻る（保存される値も欄も）。そのことを欄の下に書く', c4.promptWeek===def&&v4===def&&/はじめの文に戻しました/.test(st4.text), st4);
+
+    // 同期の受信の描き直し：書いている途中の欄は上書きしない。ほかの欄は新しい値になる
+    await page.locator('#setPromptWeek').focus(); await page.keyboard.press('Control+a'); await page.keyboard.type('書いている途中');
+    await page.evaluate(async()=>{ const f=window.__fumi; await f.Store.set('journal:settings', {...f.model.settings, promptWeek:'ほかの端末の今週', promptMonth:'ほかの端末の今月', remTime:'05:05'}); await f.settingsUi.syncRefreshUI(); });
+    await page.waitForTimeout(150);
+    const rf=await page.evaluate(()=>({week:document.querySelector('#setPromptWeek').value, month:document.querySelector('#setPromptMonth').value, rem:document.querySelector('#remTime').value, focus:document.activeElement.id, open:document.querySelector('#setPromptWeek').closest('details').open}));
+    await key(page,'Tab');
+    const c5=await cfg(page);
+    check(G,'同期の受信：書いている途中の欄はそのまま（フォーカスも、ひらいた行も）。ほかの欄は受信した値になる。離れると、書いた文が保存される', rf.week==='書いている途中'&&rf.month==='ほかの端末の今月'&&rf.rem==='05:05'&&rf.focus==='setPromptWeek'&&rf.open&&c5.promptWeek==='書いている途中'&&c5.promptMonth==='ほかの端末の今月', rf);
+
+    // 角度を足す：Enter → 名前の欄へ。Enter でお願いの欄へ。離れると保存
+    const nA=c5.anglePrompts.length;
+    await tabTo(page,'#addAngle'); await key(page,'Enter',350);
+    const a1=await active(page);
+    const newId=await page.evaluate(()=>document.activeElement.closest('.angle-item').dataset.id);
+    await page.keyboard.type('ことばの癖'); await key(page,'Enter');
+    const a2=await active(page);
+    await page.keyboard.type('よく使うことばを 3 つ挙げてください。');
+    const dr3=await drafts(page);
+    await key(page,'Tab');
+    const c6=await cfg(page), added=c6.anglePrompts[c6.anglePrompts.length-1];
+    const ttl=await page.evaluate(id=>({title:document.querySelector('.angle-item[data-id="'+id+'"] .a-title').textContent, count:document.querySelector('#angleCount').textContent}), newId);
+    check(G,'角度を足す（キーボード）：Enter で名前の欄へ → Enter でお願いの欄へ → 離れると保存（{id,name,text} が末尾に 1 件）。行の題と件数が変わり、控えは残らない。お知らせは出ない', a1==='angle-name@'+newId&&a2==='angle-text@'+newId&&dr3.includes('fumi:draft:angle:'+newId+':text')&&c6.anglePrompts.length===nA+1&&added.id===newId&&/^u\d+$/.test(newId)&&added.name==='ことばの癖'&&added.text==='よく使うことばを 3 つ挙げてください。'&&Object.keys(added).sort().join()==='id,name,text'&&ttl.title==='ことばの癖'&&ttl.count===(nA+1)+' 件'&&!(await drafts(page)).some(k=>/angle:/.test(k))&&(await toastNow(page))==='', {a1,a2,added,ttl});
+    // 名前を空にすると、前の名前のまま
+    await page.locator(`.angle-item[data-id="${newId}"] [data-angle="name"]`).fill(''); await key(page,'Tab');
+    const c6b=await cfg(page);
+    check(G,'角度の名前を空にして離れると、前の名前に戻る', c6b.anglePrompts.find(a=>a.id===newId).name==='ことばの癖'&&(await page.locator(`.angle-item[data-id="${newId}"] [data-angle="name"]`).inputValue())==='ことばの癖');
+    // 角度を消す → もとに戻す：同じ位置・同じ値。フォーカスは落ちない
+    const before=raw(await L.waitIdle(page));
+    await tabTo(page,`.angle-item[data-id="d8"] > summary`); await key(page,'Enter'); await tabTo(page,`.angle-item[data-id="d8"] [data-action="st-angle-del"]`); await key(page,'Enter',350);
+    const c7=await cfg(page), t7=await toastNow(page), f7=await active(page), lost7=await page.evaluate(()=>window.__fumi.kit.focusLost());
+    await page.locator('.toast.is-on .toast-action').focus(); await key(page,'Enter',350);
+    const after=raw(await L.waitIdle(page));
+    check(G,'角度を消す → もとに戻す：一覧から消え、戻すと IndexedDB は消す前と完全に一致。消したあとフォーカスは次の角度の行へ', !c7.anglePrompts.some(a=>a.id==='d8')&&c7.angleSeeded.includes('d8')&&t7==='角度を消しました'&&f7==='summary:u1'&&!lost7&&after===before, {t7,f7});
+    await page.evaluate(()=>window.__fumi.kit.dismissToast());
+
+    // プロンプトを既定に戻す：確認に、自分で足した角度も置き換わると書いてある。やめる → 変わらない。戻す → もとに戻す
+    await tabTo(page,'#resetPrompts'); await key(page,'Enter',350);
+    const dlg=await page.evaluate(()=>{ const g=document.querySelector('dialog.dialog[open]'); return g?{title:g.querySelector('.dialog-title').textContent, body:g.querySelector('.dialog-body').textContent, note:g.querySelector('.dialog-note').textContent, btns:[...g.querySelectorAll('.dialog-actions button')].map(b=>b.textContent.trim()), focus:document.activeElement.textContent.trim()}:null; });
+    await key(page,'Enter',400);   // 初期フォーカスは「やめる」
+    const cancel=raw(await L.waitIdle(page))===before;
+    await d.resetPrompts();
+    const c8=await cfg(page), t8=await toastNow(page);
+    const defs=await page.evaluate(()=>({p:window.__fumi.ai.DEFAULT_PROMPTS, a:window.__fumi.ai.DEFAULT_ANGLES}));
+    const fields=await page.evaluate(()=>({week:document.querySelector('#setPromptWeek').value, n:document.querySelectorAll('#angleList .angle-item').length}));
+    await d.undo(); await page.waitForTimeout(200);
+    const undone=raw(await L.waitIdle(page))===before;
+    const fields2=await page.evaluate(()=>({week:document.querySelector('#setPromptWeek').value, n:document.querySelectorAll('#angleList .angle-item').length}));
+    check(G,'プロンプトを既定に戻す：確認の文に「自分で足した角度 2 件も、一覧から無くなります」と「もとに戻す」で取り消せること。初期フォーカスの「やめる」で何も変わらない', !!dlg&&/自分で足した角度 2 件も、一覧から無くなります/.test(dlg.body)&&/角度の一覧/.test(dlg.body)&&/もとに戻す/.test(dlg.note)&&dlg.btns.join()==='既定に戻す,やめる'&&dlg.focus==='やめる'&&cancel, dlg);
+    check(G,'既定に戻す → お願い 6 つと角度の一覧が既定に（自作の角度も消える＝現行どおり）。欄も既定の文に。「もとに戻す」で IndexedDB は戻す前と完全に一致し、欄も戻る', c8.promptWeek===defs.p.week&&c8.promptMonth===defs.p.month&&sameVal(c8.anglePrompts, defs.a)&&!c8.anglePrompts.some(a=>a.id===newId)&&t8==='プロンプトを既定に戻しました'&&fields.week===defs.p.week&&fields.n===defs.a.length&&undone&&fields2.week==='書いている途中'&&fields2.n===nA+1, {t8,fields,fields2});
+    await page.evaluate(()=>window.__fumi.kit.dismissToast());
+
+    // 記録を守る：バックアップを保存（最後に保存した日が出る）／Markdown／復元をやめる。どれも記録は変わらない
+    const last0=await page.evaluate(()=>({text:document.querySelector('#lastBackup').textContent, ls:localStorage.getItem('fumi:lastBackupAt')}));
+    await tabTo(page,'#backupBtn');
+    const [dl]=await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    const bk=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+    await page.waitForTimeout(200);
+    const last1=await page.evaluate(()=>({text:document.querySelector('#lastBackup').textContent, ls:localStorage.getItem('fumi:lastBackupAt')}));
+    const idbNow=await L.waitIdle(page);
+    check(G,'バックアップを保存（Enter）：{app,schemaVersion,exportedAt,data} のファイル。「最後に保存した日」が出る（fumi:lastBackupAt。端末の中だけ）。記録は変わらない', last0.ls===null&&/まだ保存していません/.test(last0.text)&&bk.app==='shiori'&&bk.schemaVersion===1&&sameVal(bk.data, idbNow)&&!!last1.ls&&/最後に保存した日：12月12日/.test(last1.text)&&raw(idbNow)===before&&/^fumi_backup_.*\.json$/.test(dl.suggestedFilename()), {last0,last1,name:dl.suggestedFilename()});
+    await page.evaluate(()=>window.__fumi.kit.dismissToast());
+    await tabTo(page,'#exportBtn');
+    const lim=await page.evaluate(()=>({from:document.querySelector('#exFrom').value, to:document.querySelector('#exTo').value, max:document.querySelector('#exTo').max, maxF:document.querySelector('#exFrom').max}));
+    const [dl2]=await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    const md=fs.readFileSync(await dl2.path(),'utf8');
+    check(G,'読みものとして書き出す（Enter）：はじめは「きょうまでの 30 日」、上限はきょう。Markdown のファイルが出て、記録は変わらない', lim.from===D(-29)&&lim.to===L.TODAY&&lim.max===L.TODAY&&lim.maxF===L.TODAY&&/\.md$/.test(dl2.suggestedFilename())&&md.length>100&&raw(await L.waitIdle(page))===before, lim);
+    await page.evaluate(()=>window.__fumi.kit.dismissToast());
+    await tabTo(page,'#restoreBtn');
+    const [fc]=await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+    await fc.setFiles(L.jsonFile('b.json', bk));
+    await page.waitForSelector('dialog.dialog[open]');
+    const rd=await page.evaluate(()=>{ const g=document.querySelector('dialog.dialog[open]'); return {body:g.querySelector('.dialog-body').textContent, btns:[...g.querySelectorAll('.dialog-actions button')].map(b=>b.textContent.trim())}; });
+    await key(page,'Escape',400);
+    const days=Object.keys(idb0).filter(k=>k.startsWith('journal:day:')).length;
+    check(G,'バックアップから復元（Enter → ファイル）：確認に日数と「マージ／上書き」。Esc でやめると何も変わらず、設定はひらいたまま', rd.body.includes(days+' 日分')&&rd.btns.join()==='マージして取り込む（おすすめ）,全部を上書きする,やめる'&&raw(await L.waitIdle(page))===before&&(await page.evaluate(()=>document.querySelector('#settingsSheet').open)), rd);
+
+    // あぶない操作：確認（件数・最後のバックアップ・先に保存）→ 消えるのは journal:day:* だけ
+    await tabTo(page,'#resetData'); await key(page,'Enter',350);
+    const dd=await page.evaluate(()=>{ const g=document.querySelector('dialog.dialog[open]'); return {body:g.querySelector('.dialog-body').textContent, note:g.querySelector('.dialog-note').textContent, btns:[...g.querySelectorAll('.dialog-actions button')].map(b=>b.textContent.trim()), focus:document.activeElement.textContent.trim()}; });
+    await page.locator('dialog.dialog .dialog-actions button[data-i="1"]').focus(); await key(page,'Enter',900);
+    const idb9=await L.waitIdle(page);
+    const rest=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!k.startsWith('journal:day:')));
+    const ui9=await page.evaluate(()=>({sheet:!!document.querySelector('dialog[open]'), toast:(document.querySelector('.toast.is-on .toast-msg')||{}).textContent, rows:document.querySelectorAll('#murmurFeed .murmur').length, lost:window.__fumi.kit.focusLost()}));
+    check(G,'日々の記録をすべて消す：確認に「'+days+' 日分」・残るもの・最後にバックアップを保存した日・「先にバックアップを保存する」。初期フォーカスは「やめる」', dd.body.includes(days+' 日分の呟きと振り返りが消えます')&&/届いた文・文箱・読み解き・絵日記・設定は残ります/.test(dd.body)&&/最後にバックアップを保存したのは 12月12日/.test(dd.note)&&dd.btns.join()==='先にバックアップを保存する,'+days+' 日分をすべて消す,やめる'&&dd.focus==='やめる', dd);
+    check(G,'消す：journal:day:* が全部（'+days+' 件）消え、ほかのキー（届いた文・文箱・読み解き・絵日記・設定）は 1 文字も変わらない。設定は閉じ、呟きの一覧は空になる', Object.keys(idb9).filter(k=>k.startsWith('journal:day:')).length===0&&raw(rest(idb9))===raw(rest(JSON.parse(before)))&&!ui9.sheet&&ui9.toast==='まっさらにしました'&&ui9.rows===0, ui9);
+    await ctx.close();
+  }
+
+  /* ---------- 書きかけの復旧・雲からの入口・Esc ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-draft'});
+    const idb0=raw(await L.waitIdle(page));
+    await d.openSettings();
+    await page.locator('#promptList details:nth-of-type(3) > summary').click();
+    await page.locator('#setPromptMonth').fill('書きかけの今月のお願い（保存の前に読み直す）');
+    const dr=await drafts(page), same=raw(await L.waitIdle(page))===idb0;
+    await page.reload(); await d.waitReady();
+    const same2=raw(await L.waitIdle(page))===idb0;
+    await d.openSettings(); await page.waitForTimeout(300);
+    const c=await cfg(page);
+    const ui=await page.evaluate(()=>({month:document.querySelector('#setPromptMonth').value, open:document.querySelector('#setPromptMonth').closest('details').open, state:document.querySelector('#setPromptMonth').closest('details').querySelector('.st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
+    check(G,'書きかけ（お願いの文）：欄を離れる前に読み直しても控え（prompt:promptMonth）に残り、起動では書き込まない。設定をひらくと欄に戻してそのまま保存し、行をひらいて「書きかけを保存しました」', dr.join()==='fumi:draft:prompt:promptMonth'&&same&&same2&&c.promptMonth==='書きかけの今月のお願い（保存の前に読み直す）'&&ui.month===c.promptMonth&&ui.open&&ui.state==='書きかけを保存しました'&&ui.drafts.length===0, {dr,ui});
+    const idb1=raw(await L.waitIdle(page));
+    await page.locator('.angle-item[data-id="d1"] > summary').click();
+    await page.locator('.angle-item[data-id="d1"] [data-angle="text"]').focus(); await page.keyboard.press('Control+a'); await page.keyboard.type('書きかけの角度の文');
+    const drA=await drafts(page);
+    await page.reload(); await d.waitReady();
+    const sameA=raw(await L.waitIdle(page))===idb1;
+    await d.openSettings(); await page.waitForTimeout(300);
+    const cA=await cfg(page);
+    const uiA=await page.evaluate(()=>({angle:document.querySelector('.angle-item[data-id="d1"] [data-angle="text"]').value, aopen:document.querySelector('.angle-item[data-id="d1"]').open, state:document.querySelector('.angle-item[data-id="d1"] .st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
+    check(G,'書きかけ（角度）：同じく控え（angle:d1:text）に残り、設定をひらくと保存される', drA.join()==='fumi:draft:angle:d1:text'&&sameA&&cA.anglePrompts.find(a=>a.id==='d1').text==='書きかけの角度の文'&&uiA.angle==='書きかけの角度の文'&&uiA.aopen&&uiA.state==='書きかけを保存しました'&&uiA.drafts.length===0, {drA,uiA});
+    // Esc で閉じる → フォーカスは開いたボタンへ。入力したまま閉じても保存される
+    await page.locator('#setPromptDraft').evaluate(el=>{ el.closest('details').open=true; }); await page.locator('#setPromptDraft').fill('Esc の前の下書きのお願い');
+    await key(page,'Escape',600);
+    const back=await page.evaluate(()=>({open:!!document.querySelector('dialog[open]'), id:document.activeElement.id}));
+    check(G,'Esc で閉じる：入力したままでも保存され、フォーカスは「設定」のボタンへ戻る', !back.open&&back.id==='openSettingsRail'&&(await cfg(page)).promptDraft==='Esc の前の下書きのお願い'&&(await drafts(page)).length===0, back);
+    // 雲のボタン（同期の異常の知らせ）からひらくと、「記録を守る」まで送られる
+    await page.evaluate(()=>{ const b=document.querySelector('#syncBadge'); b.hidden=false; b.click(); });
+    await page.waitForSelector('#settingsSheet[open]'); await page.waitForTimeout(450);
+    const go=await page.evaluate(()=>{ const h=document.querySelector('#stKeep'), b=document.querySelector('#settingsBody'), r=h.getBoundingClientRect(), br=b.getBoundingClientRect(); return {focus:document.activeElement.id, top:Math.round(r.top-br.top), seen:r.top>=br.top&&r.bottom<=br.bottom, sync:document.querySelector('#syncLoginBtn').getBoundingClientRect().bottom<=br.bottom}; });
+    check(G,'雲のボタンからひらくと「記録を守る」の見出しへ送り、フォーカスを置く（同期の欄が見えている）', go.focus==='stKeep'&&go.seen&&go.top<40&&go.sync, go);
+    await ctx.close();
+  }
+
+  /* ---------- 幅ごと：スマホは全画面・320px・横向き。44px・12px・はみ出し ---------- */
+  for(const view of ['phone','small','land','tablet']){
+    const ctx=await L.newContext(browser,{view, dsf:1});
+    const page=await ctx.newPage(); L.collectErrors(page,'settings-'+view,errors);
+    await L.seedPage(page, base, {...seed, 'journal:settings':{...S0, anglePrompts:S0.anglePrompts.concat([{id:'u2', name:'とても長い名前の角度：https://example.com/a-very-long-url-without-any-break-opportunities-0123456789', text:'長い英数字 '+'x'.repeat(120)}])}});
+    await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await d.openSettings();
+    const g=await page.evaluate(()=>{ const sh=document.querySelector('#settingsSheet'), r=sh.getBoundingClientRect(), c=sh.querySelector('[data-sheet-close]').getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height, vw:innerWidth, vh:innerHeight, close:c.right<=innerWidth&&c.top>=0&&c.width>=44, grip:!!(sh.querySelector('.sheet-grip')||{getClientRects:()=>[]}).getClientRects().length}; });
+    if(view==='phone'||view==='small') check(G,view+'：全画面（'+g.vw+'×'+g.vh+'）で、右上に「とじる」', g.x===0&&g.y===0&&g.w===g.vw&&g.h===g.vh&&g.close, g);
+    else check(G,view+'：中央の窓（画面に収まる）で、右上に「とじる」', g.w<g.vw&&g.h<=g.vh&&g.x>0&&g.y>=0&&g.close, g);
+    await openAll(page); await page.waitForTimeout(150);
+    const small=await smallTargets(page), mf=await minFont(page), inf=await inputFonts(page), of=await overflow(page);
+    check(G,view+'：行を全部ひらいても、44px 未満の操作対象 0・12px 未満の文字 0・16px 未満の入力欄 0・横へのはみ出し 0', small.length===0&&mf.min>=12&&inf.length===0&&of.length===0, {small:small.slice(0,6), mf, inf, of});
+    await ctx.close();
+  }
+
+  /* ---------- コントラスト（明・暗） ---------- */
+  for(const scheme of ['light','dark']){
+    const ctx=await L.newContext(browser,{view:'phone', dsf:1, colorScheme:scheme});
+    const page=await ctx.newPage(); L.collectErrors(page,'settings-contrast-'+scheme,errors);
+    await L.seedPage(page, base, seed);
+    await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await d.openSettings(); await openAll(page);
+    await page.evaluate(()=>{ const s=document.querySelector('#settingsSheet .st-state'); s.textContent='保存しました'; s.classList.add('is-on'); });
+    await page.waitForTimeout(300);
+    const c=await contrasts(page,['#settingsTitle','.st-head','.st-subhead','.st-count','.st-lead','.st-row-title','.st-row-sub','#remTime','#themeSeg [aria-pressed="true"]','#themeSeg [aria-pressed="false"]','.st-fold-title','.st-fold-sub','#setPromptDraft','.st-state','.angle-item .field-label','[data-action="st-angle-del"]','#addAngle','#resetPrompts','#syncStatus','#syncDetail','#syncLoginBtn','.st-block .field-hint','.st-more > summary','#lastBackup','#backupBtn','#restoreBtn','.st-dates .field-label','#exFrom','#exportBtn','#resetData','.st-about']);
+    const low=Object.entries(c).filter(([k,v])=>v===null||v<4.5);
+    check(G,(scheme==='light'?'明':'暗')+'：文字のコントラストは 4.5:1 以上（'+Object.keys(c).length+' か所。最小 '+Math.min(...Object.values(c).filter(v=>v!==null))+'）', low.length===0, low.length?low:undefined);
+    await ctx.close();
+  }
+}
+
 (async()=>{
   fs.mkdirSync(outDir,{recursive:true});
   const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await L.launch();
-  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens, history:runHistory, reflect:runReflect, murmur:runMurmur};
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens, history:runHistory, reflect:runReflect, murmur:runMurmur, settings:runSettings};
   try{
     for(const [name,fn] of Object.entries(jobs)){
       if(only&&!only.has(name)) continue;

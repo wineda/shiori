@@ -5,7 +5,7 @@
    ■ まとまり（上から。data-section の名前で呼べる）
      daily   日々          リマインド（rem / remTime を控えるだけ。通知はまだ届かない、と書いてある）
      look    見た目        明るい／暗い（保存は localStorage の fumi:theme。切り替えは shell）
-     ai      AI へのお願い  お願いの文 6 つ・読み解きの角度（欄を離れたとき＝change で保存。お知らせは出さず、欄の下に「保存しました」）
+     ai      AIへのお願い   お願いの文 6 つ・読み解きの角度（欄を離れたとき＝change で保存。お知らせは出さず、欄の下に「保存しました」）
      keep    記録を守る    同期の状態とログイン／バックアップの保存と復元（最後に保存した日＝fumi:lastBackupAt）／Markdown の書き出し
      danger  あぶない操作  日々の記録（journal:day:*）をすべて消す。消す範囲はこれだけ（届いた文・文箱・読み解き・絵日記・設定は残る）
    ■ 守り
@@ -71,8 +71,8 @@ function renderAngles(){
       <div class="st-fold-body">
         <label class="field-label" for="angleName${i}">角度の名前</label>
         <input class="field" id="angleName${i}" data-angle="name" autocomplete="off" enterkeyhint="done">
-        <label class="field-label" for="angleText${i}">AI へのお願い</label>
-        <textarea class="field st-prompt" id="angleText${i}" data-angle="text" rows="4" placeholder="AI へのお願いを書く"></textarea>
+        <label class="field-label" for="angleText${i}">AIへのお願い</label>
+        <textarea class="field st-prompt" id="angleText${i}" data-angle="text" rows="4" placeholder="AIへのお願いを書く"></textarea>
         <div class="st-fold-foot">
           <span class="st-state" role="status"></span>
           <button class="btn btn--quiet btn--sm" type="button" data-action="st-angle-del">この角度を消す</button>
@@ -251,8 +251,8 @@ async function confirmResetPrompts(){
   const own=(settings.anglePrompts||[]).filter(a=>!/^d\d+$/.test(a.id)).length;
   const ok=await kit.confirmDialog({
     title:'プロンプトを既定に戻しますか',
-    body:'AI へのお願い 6 つと、読み解きの角度の一覧が、はじめの内容に戻ります。\n書き換えた文は消え、角度の一覧もはじめの 8 つに置き換わります'
-      +(own?'（自分で足した角度 '+own+' 件も、一覧から無くなります）':'（自分で足した角度も、一覧から無くなります）')+'。',
+    body:'AIへのお願い 6 つと、読み解きの角度の一覧が、はじめの内容に戻ります。\n書き換えた文は消え、角度の一覧も置き換わります'
+      +(own?'（自分で足した角度 '+own+' 件も、一覧から無くなります）':'（自分で足した角度があれば、それも一覧から無くなります）')+'。',
     note:'戻したあと、お知らせの「もとに戻す」で取り消せます。',
     actions:[{label:'既定に戻す', value:'reset', kind:'secondary'}]
   });
