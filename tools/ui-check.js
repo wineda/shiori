@@ -1,5 +1,5 @@
 /* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
-   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens]
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens,history]
 
    tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
@@ -12,6 +12,10 @@
               確認の中でバックアップを保存すると注記が差し替わる。
    draft    … 書きかけ（振り返り・呟き・伝言・行内の追伸）が、タブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る。
               保存すると控えが消える。控えは localStorage の fumi:draft:* だけ（IndexedDB には書かない）。
+   history  … 作り直した履歴・ことばで探す・月の絵日記を、キーボードだけ（スマホ幅は指も）で操作する。
+              カレンダー（Tab・矢印・読み上げ名・月送りの連打・未来の日）、日の詳細（中身・前後の日・払う・ひらく）、
+              絵日記（消す→戻す・取り込み先の月は押した時点・願いの控え）、横断検索（種類・飛び先・上限・はみ出し）、
+              ヒートマップの数字のコントラスト（明・暗の実測）、900〜1099px・横向き・768px・320px の収まり。
    keys     … ← → / N / / / Esc / Ctrl+Enter、IME 変換中の Enter で送信しない。
               シート・確認ダイアログの中の Ctrl+Enter は背面の主ボタンを押さない。ヘッダーの検索ボタンは呟きと履歴だけ。
    touch    … 指で払う日めくり（向き・誤爆しない条件）、シートを下へ引いて閉じる／背面を押して閉じる（スマホ幅・指の操作は模擬）。
@@ -774,6 +778,321 @@ async function runScreens(browser, base){
   }
 }
 
+/* 作り直した画面（履歴・ことばで探す・月の絵日記）：キーボードだけの操作と守り */
+async function runHistory(browser, base){
+  const G='history';
+  const desc=`(()=>{ const a=document.activeElement; if(!a||a===document.body) return 'BODY';
+    if(a.id) return '#'+a.id; const ds=a.dataset||{};
+    if(ds.action) return '['+ds.action+(ds.ds?':'+ds.ds:ds.tab?':'+ds.tab:ds.kind?':'+ds.kind:'')+']';
+    if(ds.screen) return 'nav:'+ds.screen; if(a.hasAttribute('data-sheet-close')) return '[close]';
+    return a.tagName.toLowerCase()+(a.className&&typeof a.className==='string'?'.'+a.className.split(' ')[0]:''); })()`;
+  const active=page=>page.evaluate(desc);
+  const tabStops=async(page,n)=>{ const out=[]; for(let i=0;i<n;i++){ await page.keyboard.press('Tab'); out.push(await active(page)); } return out; };
+  const tabTo=async(page,sel,max)=>{ for(let i=0;i<(max||70);i++){ if(await page.evaluate(sel=>{ const a=document.activeElement; return !!(a&&a.matches&&a.matches(sel)); }, sel)) return true; await page.keyboard.press('Tab'); } return false; };
+  const key=async(page,k,ms)=>{ await page.keyboard.press(k); await page.waitForTimeout(ms||350); };
+  const sheetId=page=>page.evaluate(()=>{ const s=document.querySelector('dialog.sheet[open]:not(.is-closing)'); return s?s.id:null; });
+  const waitClosed=page=>page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:5000});
+  const toastNow=page=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
+  const st=page=>page.evaluate(()=>window.__fumi.state);
+  const txt=(page,sel)=>page.evaluate(sel=>{ const el=document.querySelector(sel); return el?el.textContent.replace(/\s+/g,' ').trim():null; }, sel);
+  const md=ds=>Number(ds.slice(5,7))+'月'+Number(ds.slice(8))+'日';
+  const YM=L.TODAY.slice(0,7), NEXT=D(25).slice(0,7), PREV=D(-34).slice(0,7);
+  const daysIn=ym=>{ const [y,m]=ym.split('-').map(Number); return new Date(y,m,0).getDate(); };
+  // 当たり判定が 44px 未満の操作対象（::before/::after で広げているものは、その大きさで測る）
+  const smallTargets=(page,root)=>page.evaluate(root=>{
+    const out=[]; for(const el of document.querySelectorAll(root+' button,'+root+' select,'+root+' input:not([type=file]),'+root+' textarea,'+root+' summary')){
+      if(!el.getClientRects().length) continue; const r=el.getBoundingClientRect(); let w=r.width, h=r.height;
+      for(const p of ['::before','::after']){ const cs=getComputedStyle(el,p); if(cs.content&&cs.content!=='none'&&cs.position==='absolute'){ const ph=parseFloat(cs.height), pw=parseFloat(cs.width); if(ph>h) h=ph; if(pw>w) w=pw; } }
+      if(h<43.5||w<43.5) out.push((el.id||el.dataset.action||el.tagName)+' '+Math.round(w)+'x'+Math.round(h)); }
+    return out; }, root);
+  // はみ出し（横スクロール）が無いこと
+  const overflow=(page,sels)=>page.evaluate(sels=>sels.filter(s=>{ const el=document.querySelector(s); return el&&el.scrollWidth>el.clientWidth+1; }).concat(document.documentElement.scrollWidth>innerWidth+1?['html']:[]), sels);
+
+  /* ---------- PC（2 分割）・キーボードだけ ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'history-pc'});
+    await d.gotoScreen('history');
+    await page.waitForTimeout(300);
+    const stops=await tabStops(page, 40);
+    const need=['#prevMonth','#nextMonth','[cal-day:'+L.TODAY+']','#enikkiEntry','[hd-prev]','[hd-open:'+L.TODAY+']'];
+    const calStops=[...new Set(stops.filter(x=>x.startsWith('[cal-day')))];
+    check(G,'履歴（PC）：Tab だけで 月送り・カレンダー（1 日ぶんだけ）・絵日記の入口・右欄の 前の日／この日をひらく に届く', need.every(x=>stops.includes(x))&&calStops.length===1, {missing:need.filter(x=>!stops.includes(x)), calStops});
+    // 読み上げ名・今日・未来
+    const cells=await page.evaluate(([t,y,f])=>{ const g=ds=>{ const c=document.querySelector('.cal-day[data-ds="'+ds+'"]'); return c?{label:c.getAttribute('aria-label'), cur:c.getAttribute('aria-current'), pressed:c.getAttribute('aria-pressed'), disabled:c.disabled, tag:c.tagName}:null; }; return {today:g(t), yest:g(y), future:g(f)}; }, [L.TODAY, D(-1), D(1)]);
+    check(G,'カレンダー：日は button。読み上げ名に件数と振り返り／きょうは aria-current／えらんだ日は aria-pressed／未来の日は押せない',
+      cells.yest.tag==='BUTTON'&&/^12月11日.*、呟き3件・振り返りあり/.test(cells.yest.label)&&cells.today.cur==='date'&&cells.today.pressed==='true'&&cells.yest.pressed==='false'&&cells.future.disabled&&/まだ来ていない日/.test(cells.future.label), cells);
+    // 矢印キー
+    await tabTo(page,'.cal-day');
+    await key(page,'ArrowLeft');
+    const a1={f:await active(page), pane:await txt(page,'#histDate'), sel:(await st(page)).detailDay};
+    await key(page,'ArrowRight'); await key(page,'ArrowRight');
+    const a2=await active(page);
+    await key(page,'ArrowUp');
+    const a3={f:await active(page), pane:await txt(page,'#histDate')};
+    await key(page,'Home'); const a4=await active(page);
+    await key(page,'End'); const a5=await active(page);
+    const wd=new Date(D(-7)+'T12:00:00+09:00').getDay();
+    check(G,'カレンダー：← → ↑ ↓・Home・End で日を移る（未来へは行かない）。2 分割では右欄も付いてくる',
+      a1.f==='[cal-day:'+D(-1)+']'&&a1.pane.startsWith(md(D(-1)))&&a1.sel===D(-1)&&a2==='[cal-day:'+L.TODAY+']'&&a3.f==='[cal-day:'+D(-7)+']'&&a3.pane.startsWith(md(D(-7)))&&a4==='[cal-day:'+D(-7-wd)+']'&&a5==='[cal-day:'+D(-7-wd+6)+']', {a1,a2,a3,a4,a5});
+    await key(page,'PageUp',600);
+    const pu={title:await txt(page,'#calTitle'), f:await active(page), n:await page.locator('#calGrid .cal-day').count(), back:await page.locator('#calBack').isVisible()};
+    await tabTo(page,'#calBack',80); await key(page,'Enter',600);
+    const back={title:await txt(page,'#calTitle'), hidden:!(await page.locator('#calBack').isVisible()), f:await active(page)};
+    check(G,'カレンダー：PageUp で前の月の同じ日へ／「今月へ」で戻る（フォーカスはきょうのマスへ）', pu.title.includes(Number(PREV.slice(5))+'月')&&pu.f.startsWith('[cal-day:'+PREV)&&pu.n===daysIn(PREV)&&pu.back&&back.title.includes(Number(YM.slice(5))+'月')&&back.hidden&&back.f==='[cal-day:'+L.TODAY+']', {pu,back});
+    // 月送りの連打：最後の 1 回だけが描く（マスが二重にならない）
+    await page.evaluate(()=>{ const p=document.querySelector('#prevMonth'); for(let i=0;i<7;i++) p.click(); });
+    await page.waitForTimeout(900);
+    const [ty,tm]=YM.split('-').map(Number), tgt=new Date(ty,tm-1-7,1), tgtYM=tgt.getFullYear()+'-'+String(tgt.getMonth()+1).padStart(2,'0');
+    const rapid=await page.evaluate(()=>({title:document.querySelector('#calTitle').textContent, n:document.querySelectorAll('#calGrid .cal-day').length, uniq:new Set([...document.querySelectorAll('#calGrid .cal-day')].map(c=>c.dataset.ds)).size, first:document.querySelector('#calGrid .cal-day').dataset.ds, blanks:document.querySelectorAll('#calGrid .cal-blank').length}));
+    check(G,'カレンダー：月送りを 7 回続けて押しても、マスは 1 か月ぶんだけ（見出しと中身が同じ月）', rapid.n===daysIn(tgtYM)&&rapid.uniq===rapid.n&&rapid.first===tgtYM+'-01'&&rapid.title===tgt.getFullYear()+'年 '+(tgt.getMonth()+1)+'月'&&rapid.blanks===new Date(tgt.getFullYear(),tgt.getMonth(),1).getDay(), {rapid, want:tgtYM});
+    await d.gotoMonth(YM);
+    // 右欄：内容（改修前に出ていたもの全部）
+    await d.openDayDetail(D(-1));
+    const body1=await page.locator('#histBody').innerText();
+    const has1=['今日は電車で本を読めたのがうれしかった。','会議の前に、言いたいことを一行だけ書いておいて。','傘を持って出ること。','持って出た。降らなかったけど、安心して歩けた。','電車で本を読めた。ひさしぶり。','30分早く眠れた。朝がらくだった。','母から電話。声が元気そうでよかった。'];
+    await d.openDayDetail(D(-3));
+    const body3=await page.locator('#histBody').innerText();
+    const orig=await page.locator('#histBody [data-action="hd-img"]').count();
+    await d.openDayDetail(D(-2));
+    const body2=await page.locator('#histBody').innerText();
+    check(G,'日の詳細：振り返り・出した文・届いた文と返事・呟き・追伸（結果）・手書き／あとから の印・原本の画像 が出る。未読の文は中身を出さない',
+      has1.every(t=>body1.includes(t))&&/結果/.test(body1)&&body3.includes('手書き')&&orig===2&&body2.includes('あとから')&&body2.includes('まだひらいていません')&&!body2.includes('朝、5分だけ机の上を片づけてみる'), {missing:has1.filter(t=>!body1.includes(t)), orig});
+    // 原本の画像：Enter でビューア、Esc で閉じてフォーカスが戻る
+    await d.openDayDetail(D(-3));
+    await tabTo(page,'[data-action="hd-img"]'); await key(page,'Enter',500);
+    const v1=await page.evaluate(()=>!!document.querySelector('dialog.viewer[open]'));
+    await key(page,'Escape',500);
+    check(G,'日の詳細：「原本を見る」を Enter で画像ビューア、Esc で閉じるとフォーカスが戻る', v1&&!(await page.evaluate(()=>!!document.querySelector('dialog.viewer[open]')))&&(await active(page))==='[hd-img:'+D(-3)+']', await active(page));
+    // 前後の日（右欄のボタン）
+    await tabTo(page,'[data-action="hd-prev"]'); await key(page,'Enter');
+    const p1={pane:await txt(page,'#histDate'), f:await active(page)};
+    await d.openDayDetail(L.TODAY);
+    const nextDis=await page.locator('#histActions [data-action="hd-next"]').isDisabled();
+    check(G,'日の詳細：‹ で前の日へ（フォーカスはボタンに残る）／きょうでは › が押せない', p1.pane.startsWith(md(D(-4)))&&p1.f==='[hd-prev]'&&nextDis, {p1,nextDis});
+    // 記録の無い過去の日：開ける →「この日に書き足す」で呟きのその日へ
+    await d.openDayDetail(D(-4));
+    const e1={sub:await txt(page,'#histSub'), btn:await txt(page,'#histActions [data-action="hd-open"]')};
+    await tabTo(page,'[data-action="hd-open"]'); await key(page,'Enter',700); await settled(page);
+    const e2=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay()}));
+    check(G,'記録の無い過去の日も開ける／「この日に書き足す」で呟きの画面のその日へ', e1.sub==='記録はありません'&&e1.btn==='この日に書き足す'&&e2.screen==='murmur'&&e2.day===D(-4), {e1,e2});
+    await d.gotoDay(L.TODAY); await d.gotoScreen('history');
+    await d.openDayDetail(D(-1));
+    await tabTo(page,'[data-action="hd-reflect"]'); await key(page,'Enter',700); await settled(page);
+    const e3=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay()}));
+    check(G,'振り返りの「ひらく」で振り返りの画面のその日へ', e3.screen==='reflect'&&e3.day===D(-1), e3);
+    await d.gotoDay(L.TODAY); await d.gotoScreen('history');
+
+    /* 絵日記・下絵（右欄） */
+    await tabTo(page,'#enikkiEntry'); await key(page,'Enter',500);
+    const ek1={title:await txt(page,'#histDate'), mode:(await st(page)).histPane, pressed:await page.evaluate(()=>[...document.querySelectorAll('.cal-day[aria-pressed="true"]')].length)};
+    const ekStops=[...new Set(await tabStops(page, 12))];
+    const needEk=['[ek-tab:enikki]','[ek-tab:shitae]','[ek-view:shitae]','[ek-import:shitae]','[ek-del:shitae]'];
+    check(G,'絵日記（PC）：入口を Enter で右欄に開く／切り替え・画像・差し替える・消す に Tab で届く', ek1.title==='十二月'&&ek1.mode==='enikki'&&ek1.pressed===0&&needEk.every(x=>ekStops.includes(x)), {ek1, missing:needEk.filter(x=>!ekStops.includes(x))});
+    await tabTo(page,'[data-action="ek-view"]'); await key(page,'Enter',500);
+    const v2=await page.evaluate(()=>!!document.querySelector('dialog.viewer[open]'));
+    await key(page,'Escape',500);
+    check(G,'絵日記：画像を Enter で大きく見る、Esc で閉じるとフォーカスが戻る', v2&&(await active(page))==='[ek-view:shitae]', await active(page));
+    // 消す → もとに戻す（キーボードだけ）
+    const b0=await L.waitIdle(page);
+    await tabTo(page,'[data-action="ek-del"]'); await key(page,'Enter',600);
+    const del={has:!!(await L.waitIdle(page))['journal:shitae:'+YM], toast:await toastNow(page), f:await active(page), sub:await txt(page,'#enikkiSub')};
+    await tabTo(page,'.toast-action',80); await key(page,'Enter',600);
+    const a0=await L.waitIdle(page);
+    check(G,'下絵を消す → お知らせの「もとに戻す」に Tab で届き、戻すと完全に一致（入口のひとことも戻る）', !del.has&&del.toast==='下絵を消しました'&&del.f!=='BODY'&&raw(a0)===raw(b0)&&(await txt(page,'#enikkiSub'))==='下絵があります・絵日記はまだ', {del, sub:await txt(page,'#enikkiSub'), diff:L.diff(b0,a0,5)});
+    // 取り込み先の月は、押した時点で決まる（ファイルを選んでいる間に月を送っても、押した月へ入る）。願いも一緒に
+    await d.gotoMonth(NEXT); await page.waitForTimeout(300);
+    const future={title:await txt(page,'#histDate'), tabs:await page.locator('#histBody [data-action="ek-tab"]').count()};
+    await page.locator('#ekWish').fill('来月はよく歩く');
+    const b1=await L.waitIdle(page);
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'), (async()=>{ await tabTo(page,'#skImport'); await page.keyboard.press('Enter'); })()]);
+    const kindAtPress=(await st(page)).enikkiImportKind;
+    await page.locator('#prevMonth').click(); await page.waitForTimeout(400);
+    const shownWhilePicking=await txt(page,'#histDate');
+    await chooser.setFiles(L.makePng(40,30,[200,180,160],'shitae.png'));
+    await page.waitForFunction(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t&&/貼りました|読み込めません/.test(t.textContent); }, null, {timeout:10000});
+    const a1b=await L.waitIdle(page);
+    const changedKeys=Object.keys(a1b).filter(k=>raw(a1b[k])!==raw(b1[k]));
+    const sv=a1b['journal:shitae:'+NEXT]||{};
+    check(G,'未来の月は下絵だけ／取り込み先の月は「画像を取り込む」を押した時点の月（選んでいる間に月を送っても変わらない）。書いた願いも一緒に入り、控えは消える',
+      future.title==='一月の下絵'&&future.tabs===0&&kindAtPress==='shitae'&&shownWhilePicking==='十二月'&&changedKeys.join()==='journal:shitae:'+NEXT&&typeof sv.img==='string'&&sv.img.startsWith('data:image/')&&sv.wish==='来月はよく歩く'&&(await toastNow(page))==='下絵を貼りました'&&(await page.evaluate(k=>window.__fumi.kit.draft.get(k),'wish:'+NEXT))===null, {future, kindAtPress, shownWhilePicking, changedKeys, wish:sv.wish});
+    await d.gotoMonth(YM);
+    await ctx.close();
+  }
+
+  /* ---------- スマホ（シート）・キーボードと指 ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'phone', label:'history-phone'});
+    await d.gotoScreen('history');
+    const stops=[...new Set(await tabStops(page, 30))];
+    const need=['#murmurSearchBtn','#prevMonth','#nextMonth','[cal-day:'+L.TODAY+']','#enikkiEntry'];
+    check(G,'履歴（スマホ）：Tab だけで 虫めがね・月送り・カレンダー・絵日記の入口 に届く', need.every(x=>stops.includes(x)), {missing:need.filter(x=>!stops.includes(x))});
+    check(G,'履歴（スマホ）：操作対象は 44px 以上（当たり判定）', (await smallTargets(page,'#screen-history')).length===0, await smallTargets(page,'#screen-history'));
+    // Enter でシート → 中の Tab → ← → → Esc でマスへ戻る
+    await tabTo(page,'.cal-day'); await key(page,'ArrowLeft'); await key(page,'Enter',600);
+    const s1={sheet:await sheetId(page), title:await txt(page,'#detailDate'), sel:(await st(page)).detailDay};
+    const inSheet=[...new Set(await tabStops(page, 8))];
+    const needS=['[close]','[hd-reflect:'+D(-1)+']','[hd-prev]','[hd-next]','[hd-open:'+D(-1)+']'];
+    const small1=await smallTargets(page,'#detailSheet');
+    check(G,'日の詳細（シート）：Enter で開く／とじる・振り返りをひらく・前の日・次の日・この日をひらく に Tab で届く（背面へは出ない・44px 以上）', s1.sheet==='detailSheet'&&s1.title.startsWith(md(D(-1)))&&needS.every(x=>inSheet.includes(x))&&!inSheet.some(x=>x.startsWith('nav:')||x.startsWith('[cal-'))&&small1.length===0, {s1, inSheet, small1});
+    await key(page,'ArrowLeft',500);
+    const s2=await txt(page,'#detailDate');
+    await key(page,'ArrowRight',500); await key(page,'ArrowRight',500); await key(page,'ArrowRight',500);
+    const s3=await txt(page,'#detailDate');
+    await key(page,'ArrowLeft',500); await key(page,'ArrowLeft',500);
+    await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
+    const s4={f:await active(page), sel:(await st(page)).detailDay, pressed:await page.evaluate(()=>document.querySelectorAll('.cal-day[aria-pressed="true"]').length)};
+    check(G,'日の詳細（シート）：← → で前後の日へ（きょうより先へは行かない）／Esc で閉じると、さいごに見ていた日のマスへフォーカス', s2.startsWith(md(D(-2)))&&s3.startsWith(md(L.TODAY))&&s4.f==='[cal-day:'+D(-2)+']'&&s4.sel===null&&s4.pressed===0, {s2,s3,s4});
+    // 指で払う：日の詳細は前後の日へ。月をまたぐとカレンダーも付いてくる
+    await d.openDayDetail(D(-1)); await page.waitForTimeout(450);
+    await d.swipeDetail(160);
+    const w1=await txt(page,'#detailDate');
+    await d.swipeDetail(-160);
+    const w2=await txt(page,'#detailDate');
+    check(G,'日の詳細（シート）：指で払うと前後の日へ', w1.startsWith(md(D(-2)))&&w2.startsWith(md(D(-1))), {w1,w2});
+    await tabTo(page,'[data-action="hd-open"]',20); await key(page,'Enter',900); await settled(page);
+    const o1=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay(), sheet:!!document.querySelector('dialog.sheet[open]')}));
+    check(G,'「この日をひらく」：シートを閉じて、呟きの画面のその日へ', o1.screen==='murmur'&&o1.day===D(-1)&&!o1.sheet, o1);
+    await d.gotoDay(L.TODAY); await d.gotoScreen('history');
+    // 絵日記のシートを払っても、日の詳細に化けない
+    await tabTo(page,'#enikkiEntry'); await key(page,'Enter',600);
+    const k0={sheet:await sheetId(page), title:await txt(page,'#enikkiTitle')};
+    await d._swipe('#enikkiSheet', 160, 0); await d._swipe('#enikkiSheet', -160, 0);
+    const k1={sheet:await sheetId(page), title:await txt(page,'#enikkiTitle'), detail:(await st(page)).detailDay, month:await txt(page,'#calTitle')};
+    const small2=await smallTargets(page,'#enikkiSheet');
+    check(G,'絵日記（シート）：指で払っても日の詳細に化けない（月も変わらない）／操作対象は 44px 以上', k0.sheet==='enikkiSheet'&&k1.sheet==='enikkiSheet'&&k1.title===k0.title&&k1.detail===null&&k1.month===k0.title.replace('十二月','')+YM.slice(0,4)+'年 '+Number(YM.slice(5))+'月'&&small2.length===0, {k0,k1,small2});
+    // 絵日記が白紙の月：共有 → AI 共有シート／記録の無い月は断る
+    await tabTo(page,'[data-action="ek-tab"][data-tab="enikki"]',20); await key(page,'Enter',400);
+    const emptyStops=[...new Set(await tabStops(page, 8))];
+    check(G,'絵日記が白紙のとき：この月をAIへ・画像を取り込む に Tab で届く', ['#ekShare','#ekImport'].every(x=>emptyStops.includes(x)), emptyStops);
+    await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
+    check(G,'絵日記（シート）：Esc で閉じるとフォーカスは入口の行へ戻る', (await active(page))==='#enikkiEntry', await active(page));
+    // 下絵の願い：書きかけは控える／同期受信で上書きしない／空のままは断って欄へ戻す
+    await d.gotoMonth(NEXT);
+    await d.openEnikki();
+    await page.locator('#ekWish').fill('書きかけの願い');
+    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(250);
+    const wv1=await page.locator('#ekWish').inputValue();
+    await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
+    const b2=await L.waitIdle(page);
+    await d.openEnikki();
+    const wv2=await page.locator('#ekWish').inputValue();
+    check(G,'下絵の願い：同期受信の描き直しで書いている途中の欄を上書きしない／閉じても書きかけは控えてあり、開き直すと戻る（保存はまだ）', wv1==='書きかけの願い'&&wv2==='書きかけの願い'&&!b2['journal:shitae:'+NEXT], {wv1,wv2});
+    await page.locator('#ekWish').fill('');
+    await tabTo(page,'#skShare',20); await key(page,'Enter',400);
+    check(G,'下絵：願いが空のまま共有は断り、願いの欄へフォーカスを戻す', (await toastNow(page))==='願いをひとこと書いてください'&&(await active(page))==='#ekWish'&&raw(await L.waitIdle(page))===raw(b2), {toast:await toastNow(page), f:await active(page)});
+    await d.closeSheets(); await d.gotoMonth(YM);
+    await ctx.close();
+  }
+
+  /* ---------- ことばで探す（PC・キーボードだけ） ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'search-pc'});
+    await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+    await key(page,'/',600);
+    const o={sheet:await sheetId(page), f:await active(page), screen:await page.evaluate(()=>window.__fumi.shell.getScreen())};
+    await page.keyboard.type('ほっとした'); await page.waitForTimeout(500);
+    const r=await page.evaluate(()=>({kinds:[...document.querySelectorAll('#searchBody .s-item')].map(el=>el.dataset.kind), marks:document.querySelectorAll('#searchBody mark').length, count:document.querySelector('#searchCount').textContent, chips:[...document.querySelectorAll('#searchKinds .chip')].map(c=>c.textContent.replace(/\s+/g,''))}));
+    check(G,'ことばで探す：「/」で開き入力欄へ／呟き・振り返り・文箱を横断して新しい順、一致に印、種類ごとの件数', o.sheet==='searchSheet'&&o.f==='#searchInput'&&o.screen==='murmur'&&r.kinds.join()==='fubako,reflect,murmur'&&r.marks>=3&&r.count==='3 件'&&r.chips.join()==='すべて3,呟き1,振り返り1,文箱1', {o,r});
+    await key(page,'ArrowDown',150); const k1=await page.evaluate(()=>document.activeElement.dataset.i);
+    await key(page,'ArrowDown',150); const k2=await page.evaluate(()=>document.activeElement.dataset.i);
+    await key(page,'ArrowUp',150); await key(page,'ArrowUp',150); const k3=await active(page);
+    const sStops=[...new Set(await tabStops(page, 12))];
+    check(G,'ことばで探す：↓ で結果へ、↑ で入力欄へ戻る／消す・種類・結果・とじる に Tab で届く（背面へは出ない）', k1==='0'&&k2==='1'&&k3==='#searchInput'&&['#searchClear','[s-kind:all]','[s-kind:murmur]','[s-go:fubako]','[s-go:reflect]','[s-go:murmur]','[close]'].every(x=>sStops.includes(x))&&!sStops.some(x=>x.startsWith('nav:')), {k1,k2,k3,sStops});
+    // 種類でしぼる（フォーカスはチップに残る）
+    await tabTo(page,'[data-action="s-kind"][data-kind="murmur"]',30); await key(page,'Enter',250);
+    const f1={n:await page.locator('#searchBody .s-item').count(), f:await active(page), pressed:await page.evaluate(()=>document.querySelector('#searchKinds [aria-pressed="true"]').dataset.kind)};
+    check(G,'ことばで探す：種類のチップでしぼる（フォーカスはチップに残る）', f1.n===1&&f1.f==='[s-kind:murmur]'&&f1.pressed==='murmur', f1);
+    // 呟きへ飛ぶ：その日の呟き画面で、該当の呟きが光ってフォーカスされる
+    await tabTo(page,'.s-item',20); await page.keyboard.press('Enter');
+    await waitClosed(page); await settled(page); await page.waitForTimeout(500);
+    const j1=await page.evaluate(()=>{ const a=document.activeElement, f=document.querySelector('#murmurFeed .murmur.found'); return {screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay(), found:f?f.textContent.includes('ほっとした'):false, focusOnIt:!!(f&&(a===f||f.contains(a)))}; });
+    check(G,'ことばで探す：呟きの結果を Enter → 呟きの画面のその日へ。該当の呟きが光り、フォーカスもそこへ', j1.screen==='murmur'&&j1.day===D(-9)&&j1.found&&j1.focusOnIt, j1);
+    // 開き直すと同じことば（選択済み）→ 振り返りへ
+    await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+    await key(page,'/',600);
+    const again={v:await page.locator('#searchInput').inputValue(), n:await page.locator('#searchBody .s-item').count()};
+    await d.filterSearch('reflect'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
+    await waitClosed(page); await settled(page); await page.waitForTimeout(400);
+    const j2=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay()}));
+    check(G,'ことばで探す：開き直すと同じことばが残っている／振り返りの結果 → 振り返りの画面のその日へ', again.v==='ほっとした'&&again.n>=1&&j2.screen==='reflect'&&j2.day===D(-9), {again,j2});
+    // 文箱へ
+    await d.gotoDay(L.TODAY);
+    await d.openSearch(); await d.filterSearch('fubako'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
+    await page.waitForSelector('#fubakoSheet[open]',{timeout:5000}).catch(()=>{}); await page.waitForTimeout(300);
+    const j3={screen:await page.evaluate(()=>window.__fumi.shell.getScreen()), sheet:await sheetId(page), body:(await page.locator('#fbBody').innerText().catch(()=>'')).includes('ほっとした')};
+    check(G,'ことばで探す：文箱の結果 → 文箱のその便りが開く', j3.screen==='fubako'&&j3.sheet==='fubakoSheet'&&j3.body, j3);
+    await d.closeSheets();
+    // 文（伝言・返事）へ：書いた日の詳細
+    await d.gotoScreen('history');
+    await d.openSearch(); await d.typeSearch('安心して歩けた');
+    const lr=await page.evaluate(()=>[...document.querySelectorAll('#searchBody .s-item')].map(el=>el.dataset.kind+':'+el.textContent.replace(/\s+/g,' ').trim().slice(0,60)));
+    await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
+    await page.waitForSelector('#searchSheet:not([open])',{state:'attached'}); await settled(page); await page.waitForTimeout(600);
+    const j4={screen:await page.evaluate(()=>window.__fumi.shell.getScreen()), pane:await txt(page,'#histDate'), body:(await page.locator('#histBody').innerText()).includes('安心して歩けた')};
+    check(G,'ことばで探す：文の返事でも見つかる → 履歴の、その文を書いた日の詳細へ', lr.length===1&&lr[0].startsWith('letter:')&&/返事/.test(lr[0])&&j4.screen==='history'&&j4.pane.startsWith(md(D(-2)))&&j4.body, {lr,j4});
+    // 追伸・1 文字・長い語・0 件・未読の文
+    await page.evaluate(async()=>{ const f=window.__fumi; await f.model.saveFubakoNote(f.model.newFubakoNote('', 'ChatGPT に聞いたことの控え。', '')); });
+    await d.openSearch(); await d.typeSearch('上出来');
+    const echo=await page.evaluate(()=>[...document.querySelectorAll('#searchBody .s-item')].map(el=>el.dataset.kind+':'+!!el.querySelector('.s-sub mark')));
+    await d.typeSearch('た');
+    const one={n:await page.locator('#searchBody .s-item').count(), over:await overflow(page,['#searchBody','#searchSheet','#searchKinds'])};
+    await d.typeSearch('abcdefghij'.repeat(30));
+    const long={count:await txt(page,'#searchCount'), over:await overflow(page,['#searchBody','#searchSheet']), empty:await txt(page,'#searchBody .empty-title')};
+    await d.typeSearch('CHATgpt');
+    const upper=await page.locator('#searchBody .s-item').count();
+    await d.typeSearch('chatGPT');
+    const lower=await page.locator('#searchBody .s-item').count();
+    check(G,'ことばで探す：追伸でも見つかる／1 文字・とても長い語・0 件でも横にはみ出さない／大文字小文字を区別しない', echo.includes('murmur:true')&&one.n>10&&one.over.filter(x=>x!=='#searchKinds').length===0&&long.count==='0 件'&&long.over.length===0&&long.empty==='見つかりませんでした'&&upper===1&&lower===1, {echo,one,long,upper,lower});
+    await tabTo(page,'#searchClear',30); await key(page,'Enter',400);
+    const cleared={v:await page.locator('#searchInput').inputValue(), f:await active(page), n:await page.locator('#searchBody .s-item').count()};
+    await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
+    check(G,'ことばで探す：「消す」で空に戻り入力欄へ／Esc で閉じる', cleared.v===''&&cleared.f==='#searchInput'&&cleared.n===0&&(await sheetId(page))===null, cleared);
+    // 上限 100 件
+    await page.evaluate(async()=>{ const f=window.__fumi; const ms=Array.from({length:130},(_,i)=>({id:'lim'+i, text:'上限の確認 '+i, ts:Date.now()-i*1000, time:'10:00'})); await f.model.setDay('2026-10-01', {murmurs:ms, reflection:null}); });
+    await d.openSearch(); await d.typeSearch('上限の確認');
+    const lim={n:await page.locator('#searchBody .s-item').count(), count:await txt(page,'#searchCount')};
+    check(G,'ことばで探す：結果は 100 件まで（その旨を添える）', lim.n===100&&/100 件まで/.test(lim.count), lim);
+    await d.closeSheets();
+    await ctx.close();
+  }
+
+  /* ---------- 色と幅：ヒートマップの数字のコントラスト（明・暗）、900〜1099px・横向き・320px ---------- */
+  for(const scheme of ['light','dark']){
+    const ctx=await L.newContext(browser,{view:'phone', colorScheme:scheme, dsf:1});
+    const page=await ctx.newPage(); L.collectErrors(page,'history-contrast-'+scheme,errors);
+    // 今月に 5 つの段階がそろうよう、記録の無い日に呟きを 1 件だけ足した種で測る
+    const seed5={...seed, ['journal:day:'+D(-4)]:{murmurs:[{id:'lv1', text:'ひとこと。', ts:new Date(D(-4)+'T09:00:00+09:00').getTime(), time:'09:00'}], reflection:null}};
+    await L.seedPage(page, base, seed5); await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady(); await d.gotoScreen('history'); await page.waitForTimeout(300);
+    const res=await page.evaluate(()=>{
+      const cv=document.createElement('canvas'); cv.width=cv.height=1; const g=cv.getContext('2d',{willReadFrequently:true});
+      const rgb=(c,under)=>{ g.clearRect(0,0,1,1); if(under){ g.fillStyle=under; g.fillRect(0,0,1,1); } g.fillStyle=c; g.fillRect(0,0,1,1); const p=g.getImageData(0,0,1,1).data; return [p[0],p[1],p[2]]; };
+      const lum=([r,gg,b])=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(r)+0.7152*f(gg)+0.0722*f(b); };
+      const ratio=(a,b)=>{ const x=lum(a), y=lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); };
+      const paper=getComputedStyle(document.querySelector('.app')).backgroundColor, base=getComputedStyle(document.body).backgroundColor;
+      const out={};
+      for(const lv of [0,1,2,3,4]){ const c=document.querySelector('#calGrid .cal-day.lv'+lv+':not(:disabled) .cal-day-box'); if(!c){ out['lv'+lv]=null; continue; }
+        const cs=getComputedStyle(c), bg=cs.backgroundColor==='rgba(0, 0, 0, 0)'?rgb(paper, base):rgb(cs.backgroundColor, base);
+        out['lv'+lv]=Math.round(ratio(rgb(cs.color), bg)*100)/100; }
+      const fu=document.querySelector('#calGrid .cal-day:disabled .cal-day-box'); if(fu){ out.future=Math.round(ratio(rgb(getComputedStyle(fu).color), rgb(paper, base))*100)/100; }
+      return out; });
+    const vals=Object.values(res);
+    check(G,'ヒートマップ（'+(scheme==='light'?'明':'暗')+'）：0〜4 段階と未来の日の数字が、どれも地の色に対して 4.5:1 以上（実測）', vals.length===6&&vals.every(v=>v!==null&&v>=4.5), res);
+    await ctx.close();
+  }
+  for(const [label,vp,max] of [['1000px（900〜1099px）',{width:1000,height:800},60.5],['横向き 844x390',{width:844,height:390},60.5],['タブレット 768px',{width:768,height:1024},60.5],['320px',{width:320,height:568},60.5]]){
+    const {ctx,page,d}=await open(browser, base, {view:vp.width>=900?'pc':'phone', label:'history-'+vp.width});
+    await page.setViewportSize(vp); await page.waitForTimeout(200);
+    await d.gotoScreen('history'); await page.waitForTimeout(300);
+    const m=await page.evaluate(()=>{ const c=document.querySelector('#calGrid .cal-day').getBoundingClientRect(), g=document.querySelector('#histCal').getBoundingClientRect(), s=document.querySelector('#screen-history');
+      return {cell:[Math.round(c.width*10)/10, Math.round(c.height*10)/10], cal:Math.round(g.width), over:s.scrollWidth>s.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1, pane:getComputedStyle(document.querySelector('#histDetail')).display!=='none', fits:s.scrollHeight<=s.clientHeight+1}; });
+    await d.openDayDetail(D(-1)); await page.waitForTimeout(450);
+    const sh=await page.evaluate(()=>{ const el=document.querySelector('#detailSheet[open]'); if(!el) return null; const r=el.getBoundingClientRect(), b=document.querySelector('#detailSheet [data-action="hd-open"]').getBoundingClientRect(); return {inView:r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=-1, btnIn:b.bottom<=innerHeight+1&&b.right<=innerWidth+1&&b.left>=0, over:el.scrollWidth>el.clientWidth+1}; });
+    check(G,'幅 '+label+'：横にはみ出さない／マスは 44〜60px に収まる／日の詳細はシートで、下端の「この日をひらく」が画面内', !m.over&&m.cell[0]>=39.5&&m.cell[0]<=max&&m.cell[1]>=43.5&&m.cell[1]<=max&&!m.pane&&sh&&sh.inView&&sh.btnIn&&!sh.over, {m,sh});
+    await ctx.close();
+  }
+}
+
 /* ソフトキーボード相当（可視高さが縮む）と、ピンチ拡大。実機のキーボードは出せないので、表示領域を縮めて模擬する。 */
 async function runKeyboardShrink(browser, base){
   const kb=page=>page.evaluate(()=>({kb:document.querySelector('.app').classList.contains('kb-open'), nav:document.querySelector('.nav').getClientRects().length>0}));
@@ -823,7 +1142,7 @@ async function runKeyboardShrink(browser, base){
   const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await L.launch();
-  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens};
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens, history:runHistory};
   try{
     for(const [name,fn] of Object.entries(jobs)){
       if(only&&!only.has(name)) continue;

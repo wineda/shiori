@@ -192,8 +192,8 @@ async function showDay(ds, opts){
   const v=dayView(ds, day), pane=paneActive();
   const t=pane?{title:$('histDate'), sub:$('histSub'), body:$('histBody'), actions:$('histActions')}
               :{title:$('detailDate'), sub:$('detailSub'), body:$('detailBody'), actions:$('detailFoot')};
-  // ‹ › を押して日を送ったあとも、同じボタンにフォーカスを残す
-  const a=document.activeElement, holdAction=(a&&t.actions.contains(a))?a.dataset.action:null;
+  // ‹ › を押して（または ← → で）日を送ったあとも、同じ役目のボタンにフォーカスを残す
+  const a=document.activeElement, holdAction=(a&&(t.actions.contains(a)||t.body.contains(a)))?(a.dataset.action||'hd-prev'):null;
   if(pane){ if(paneMode==='enikki') enikki.leavePane(); paneMode='day'; }
   t.title.textContent=v.title;
   t.sub.textContent=v.sub;
@@ -209,7 +209,9 @@ async function showDay(ds, opts){
     }});
   }
   if(holdAction&&kit.focusLost()){
-    const b=t.actions.querySelector('[data-action="'+holdAction+'"]:not(:disabled)')||t.actions.querySelector('[data-action="hd-prev"]');
+    // 送った先に同じものが無ければ（振り返りの無い日の「ひらく」など）、見出しへ。フォーカスを画面の外へ落とさない
+    const b=(holdAction==='hd-img'?null:t.body.querySelector('[data-action="'+holdAction+'"]'))||t.actions.querySelector('[data-action="'+holdAction+'"]:not(:disabled)')
+      ||(t.actions.contains(a)?t.actions.querySelector('[data-action="hd-prev"]'):null)||t.title;
     if(b) try{ b.focus({preventScroll:true}); }catch(e){}
   }
   return true;
