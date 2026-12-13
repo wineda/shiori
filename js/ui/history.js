@@ -225,6 +225,8 @@ async function gotoDay(ds, opts){
     sel=ds;
     if(paneMode==='enikki'&&paneActive()){ enikki.leavePane(); paneMode='day'; }
     await renderGrid();
+    // 描くのを待つあいだに、さらに先の日へ送られていたら（‹ › の連打）、古いほうは出さない
+    if(sel!==ds) return false;
   }
   return showDay(ds, opts);
 }

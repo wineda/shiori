@@ -40,7 +40,8 @@
   --toast-ink:#F7F5F0;
   --toast-action:#F0B9BD;
   --scrim:color-mix(in srgb, #1E201E 36%, transparent);
-  --viewer-bg:color-mix(in srgb, #181917 90%, transparent);
+  --window-line:transparent;   /* 窓（600px 以上のシート・確認）の縁。暗い配色でだけ見える */
+  --viewer-bg:#181917;   /* 不透明（透かすと、背面の文字が画像に重なって二重に見える） */
   --viewer-ink:#ECE7DD;
   --viewer-btn:color-mix(in srgb, #0B0A09 40%, transparent);
   --shadow-color:30 24 16;
@@ -131,7 +132,7 @@
     --accent:#E39CA1; --on-accent:#2A1618; --knob:#ECE7DD;
     --toast-bg:#ECE7DD; --toast-ink:#262422; --toast-action:#8C3F45;
     --scrim:color-mix(in srgb, #0B0A09 60%, transparent);
-    --viewer-bg:color-mix(in srgb, #0B0A09 92%, transparent);
+    --viewer-bg:#0B0A09; --window-line:var(--line-strong);
     --shadow-color:0 0 0;
     --heat-1:color-mix(in srgb, var(--accent) 16%, var(--paper));
     --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
@@ -148,7 +149,7 @@
   --accent:#E39CA1; --on-accent:#2A1618; --knob:#ECE7DD;
   --toast-bg:#ECE7DD; --toast-ink:#262422; --toast-action:#8C3F45;
   --scrim:color-mix(in srgb, #0B0A09 60%, transparent);
-  --viewer-bg:color-mix(in srgb, #0B0A09 92%, transparent);
+  --viewer-bg:#0B0A09; --window-line:var(--line-strong);
   --shadow-color:0 0 0;
   --heat-1:color-mix(in srgb, var(--accent) 16%, var(--paper));
   --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));

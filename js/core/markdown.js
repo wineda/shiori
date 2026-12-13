@@ -74,6 +74,12 @@ export function mdStrip(text){
     .replace(/\n{2,}/g,'\n').trim();
 }
 
+// 探す・抜き出すための平文：mdStrip に加えて、表の区切り行（|---|:---:|）も落とす。
+// mdStrip そのものは変えない（題の決め方＝保存される値に関わるため）。
+export function mdPlain(text){
+  return mdStrip((text||'').replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/gm, m=>m.includes('|')?'':m));
+}
+
 // 検索語の強調（エスケープしてから <mark> で囲む）
 export function msHighlight(text,q){
   const esc=escapeHtml(text||''), eq=escapeHtml(q);

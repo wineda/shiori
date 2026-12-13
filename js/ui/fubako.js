@@ -17,7 +17,7 @@
 import * as kit from './kit.js';
 import * as shell from './shell.js';
 import {fmtKey, jpMD, today} from '../core/dates.js';
-import {mdToHtml, mdStrip} from '../core/markdown.js';
+import {mdToHtml, mdPlain} from '../core/markdown.js';
 import {getFubako, fubakoTitleOf, saveFubakoNote, newFubakoNote, deleteFubakoNote, snapshotFubakoNote, restoreFubakoNote} from '../core/model.js';
 
 const {html, raw, toast, bus}=kit;
@@ -28,6 +28,7 @@ let query='';
 let view=null;      // シートの中身：{mode:'read'|'edit'|'new', id}
 let lastId=null;    // さいごに開いた便り（閉じたあと、その札へフォーカスを戻す）
 let seq=0;
+let busy=false;     // 仕舞う・消すの最中（続けて押されても 1 回だけ）
 
 /* ============ 小さな道具 ============ */
 const titleOf=n=>n.title||fubakoTitleOf(n.text);
@@ -40,13 +41,13 @@ const mark=kit.highlight;
 const has=(s,q)=>(s||'').toLowerCase().includes(q.toLowerCase());
 // 札の冒頭。題が本文の 1 行目から来ているときは、同じ行を繰り返さない。本文の先のほうに一致があるときは、その前後を見せる
 function excerpt(n, q){
-  let plain=mdStrip(n.text||'');
+  let plain=mdPlain(n.text||'');
   const nl=plain.indexOf('\n'), first=(nl<0?plain:plain.slice(0,nl)).trim();
   if(first===titleOf(n)) plain=nl<0?'':plain.slice(nl+1);
   if(!q) return plain.slice(0,400);
   const i=plain.toLowerCase().indexOf(q.toLowerCase());
   if(i<60) return plain.slice(0,400);
-  return '…'+plain.slice(i-40, i+360);
+  return '…\u2060'+plain.slice(i-40, i+360);   // 「…」だけが行に残らないよう、次の文字とつなぐ
 }
 const draftKey=id=>'fubako:'+(id||'new');
 const hasDraft=id=>kit.draft.get(draftKey(id))!==null||kit.draft.get(draftKey(id)+':title')!==null;
@@ -58,7 +59,8 @@ export async function render(){
   const all=[...await getFubako()].sort((a,b)=>(b.ts||0)-(a.ts||0));
   if(my!==seq) return;
   const q=query.trim();
-  const arr=q?all.filter(n=>has(n.title,q)||has(n.text,q)||has(n.from,q)):all;
+  // 本文は、札に出す抜粋と同じ平文で探す（「**」「#」などの記号だけでは当たらない。ことばで探すと同じ）
+  const arr=q?all.filter(n=>has(n.title,q)||has(mdPlain(n.text),q)||has(n.from,q)):all;
   $('fbSearchClear').hidden=!query;
   $('fbCount').textContent=q?`「${q}」を含む便り ${arr.length} 通（全 ${all.length} 通）`:(all.length?`便り ${all.length} 通`:'');
   const a=document.activeElement;
@@ -173,19 +175,22 @@ function openEditor(n){
   body.scrollTop=0;
 }
 async function save(){
-  if(!view||view.mode==='read') return;
+  if(busy||!view||view.mode==='read') return;
   const ti=$('fbTitleIn'), tx=$('fbText'), n=view.note, dk=draftKey(view.id);
   const text=tx.value.trim();
   if(!text){ toast('本文が空です'); tx.focus(); return; }
-  const title=ti.value.trim()||fubakoTitleOf(text);
-  const note=n?{...n, title, text}:newFubakoNote(title, text, '');
-  await saveFubakoNote(note);
-  kit.draft.clear(dk); kit.draft.clear(dk+':title');
-  lastId=note.id;
-  toast(n?'便りをなおしました':'文箱に仕舞いました');
-  kit.closeSheet();
-  if(!n&&query) await setQuery('');   // 仕舞ったばかりの便りが、絞り込みで隠れないように
-  else await render();
+  busy=true;
+  try{
+    const title=ti.value.trim()||fubakoTitleOf(text);
+    const note=n?{...n, title, text}:newFubakoNote(title, text, '');
+    await saveFubakoNote(note);
+    kit.draft.clear(dk); kit.draft.clear(dk+':title');
+    lastId=note.id;
+    toast(n?'便りをなおしました':'文箱に仕舞いました');
+    await kit.closeSheet();
+    if(!n&&query) await setQuery('');   // 仕舞ったばかりの便りが、絞り込みで隠れないように
+    else await render();
+  } finally { busy=false; }
 }
 // やめる：書きかけを捨てて、読む側へ戻る（あたらしい便りなら閉じる）。捨てたものは、お知らせから戻せる。
 async function cancel(){
@@ -206,16 +211,19 @@ async function cancel(){
   }
 }
 async function remove(){
-  if(!view||view.mode!=='read') return;
+  if(busy||!view||view.mode!=='read') return;
   const id=view.id;
-  const snap=await snapshotFubakoNote(id);
-  if(!snap) return;
-  // 消したあとは隣の札へ（戻したら、その札へ）
-  const cards=[...$('fbList').querySelectorAll('.fb-card')], i=cards.findIndex(c=>c.dataset.id===id);
-  const near=i<0?null:((cards[i+1]||cards[i-1]||{}).dataset||{}).id;
-  await kit.closeSheet();
-  await kit.undoable(()=>deleteFubakoNote(id), ()=>restoreFubakoNote(snap), '便りを消しました',
-    {after:async()=>{ await render(); if(visible()&&!kit.anyModalOpen()) refocus(id, near); }});
+  busy=true;
+  try{
+    const snap=await snapshotFubakoNote(id);
+    if(!snap) return;
+    // 消したあとは隣の札へ（戻したら、その札へ）
+    const cards=[...$('fbList').querySelectorAll('.fb-card')], i=cards.findIndex(c=>c.dataset.id===id);
+    const near=i<0?null:((cards[i+1]||cards[i-1]||{}).dataset||{}).id;
+    await kit.closeSheet();
+    await kit.undoable(()=>deleteFubakoNote(id), ()=>restoreFubakoNote(snap), '便りを消しました',
+      {after:async()=>{ await render(); if(visible()&&!kit.anyModalOpen()) refocus(id, near); }});
+  } finally { busy=false; }
 }
 
 /* ============ 取り付け ============ */

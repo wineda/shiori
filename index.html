@@ -355,7 +355,7 @@
   <div class="sheet-body" id="importBody">
     <ol class="steps">
       <li class="step" id="bStep1">
-        <h3 class="step-title"><span class="step-num" aria-hidden="true">1</span><span class="visually-hidden">手順 1：</span>お願いを AI に渡す</h3>
+        <h3 class="step-title"><span class="step-num" aria-hidden="true">1</span><span class="visually-hidden">手順 1：</span>お願いを AI に渡す<span class="visually-hidden step-done">（済み）</span></h3>
         <label class="field-label" for="bridgePrompt">AI へのお願い（ここで書き換えられます）</label>
         <textarea class="field share-prompt" id="bridgePrompt"></textarea>
         <details class="share-context" id="bContextWrap">
@@ -369,7 +369,7 @@
         <p class="field-hint">AI アプリ（Claude・ChatGPT・Gemini など）に渡し、返ってきた文章をコピーして、ここへ戻ってきてください。</p>
       </li>
       <li class="step" id="bStep2">
-        <h3 class="step-title"><span class="step-num" aria-hidden="true">2</span><span class="visually-hidden">手順 2：</span><label for="bPaste">AI の返事を貼る</label></h3>
+        <h3 class="step-title"><span class="step-num" aria-hidden="true">2</span><span class="visually-hidden">手順 2：</span><label for="bPaste">AI の返事を貼る</label><span class="visually-hidden step-done">（済み）</span></h3>
         <textarea class="field share-paste" id="bPaste" placeholder="ここに AI の文章を貼り付け"></textarea>
         <button class="btn btn--quiet btn--sm" id="bPasteBtn" type="button" data-action="b-paste"><svg class="ico" aria-hidden="true"><use href="#i-paste"/></svg>クリップボードから貼り付ける</button>
       </li>

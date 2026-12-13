@@ -39,7 +39,8 @@
    ■ 読む本文（Markdown）  <div class="md">${raw(mdToHtml(text))}</div>
              AI の文章をペン字で読む（文箱・うつろい）。見出し・箇条書き・引用・コード・表・罫に対応。表とコードは横にスクロールする。
    ■ 手順  <ol class="steps"><li class="step"><h3 class="step-title"><span class="step-num" aria-hidden="true">1</span>…</h3>…</li>…</ol>
-             番号つきの流れ（AI 共有シート）。済んだ手順は li に .is-done（番号が ✓ の色になる）。
+             番号つきの流れ（AI 共有シート）。済んだ手順は li に .is-done（番号の丸が塗られ、数字が ✓ に替わる）。
+             読み上げ用に、見出しの末尾へ <span class="visually-hidden step-done">（済み）</span> を置いておく（.is-done のときだけ読まれる）。
    ■ シートの操作列  <footer class="sheet-foot"><div class="sheet-actions">[消す（.btn--quiet）] <span class="sheet-actions-gap"></span> [副] [主]</div></footer>
              右端が主ボタン。左に離して置くもの（消す）との間に .sheet-actions-gap。 */
 
@@ -247,6 +248,7 @@ dialog.sheet.is-settling{animation:none;transition:translate var(--dur-2) var(--
     inset:0;margin:auto;width:min(600px, calc(100vw - var(--sp-12)));height:fit-content;
     max-height:min(86dvh, 780px);border-radius:var(--r-lg);
   }
+  dialog.sheet{border:1px solid var(--window-line)}   /* 暗い配色では、暗くした背面との境に罫を 1 本（明るい配色では透明） */
   dialog.sheet[open]{animation-name:window-in}
   dialog.sheet.is-closing{animation-name:window-out}
   .sheet-grip{display:none}
@@ -266,6 +268,7 @@ dialog.dialog{
   max-height:calc(100dvh - var(--sp-10));overflow-y:auto;
   background:var(--paper);color:var(--ink);border-radius:var(--r-lg);box-shadow:var(--shadow-3);
   padding:var(--sp-6) var(--sp-5) var(--sp-4);
+  border:1px solid var(--window-line);
 }
 dialog.dialog[open]{animation:window-in var(--dur-2) var(--ease-out)}
 dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwards}
@@ -399,6 +402,10 @@ dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上で
   transition:background-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out);
 }
 .step.is-done .step-num,.step-num.is-done{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+/* 済みは色だけにしない：数字を ✓ に替える（線で描く。字形に頼らない）。読み上げには .step-done（済んでいない間は出さない） */
+.step.is-done .step-num{font-size:0}
+.step.is-done .step-num::after{content:"";width:5px;height:10px;margin-top:-2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;rotate:45deg}
+.step:not(.is-done) .step-done{display:none}
 
 /* ---------- シートの操作列 ---------- */
 .sheet-actions{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}

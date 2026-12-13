@@ -139,12 +139,16 @@ async function generate(){
 }
 
 /* ============ 文箱に仕舞う ============ */
+let keeping=false;   // 仕舞っている最中（続けて押されても 1 回だけ）
 async function keep(key){
-  const it=shown.get(key); if(!it) return;
-  if((await getFubako()).some(n=>n.text===it.text)){ toast('もう仕舞ってあります'); await refreshKept(); return; }
-  await saveFubakoNote(newFubakoNote(fubakoTitleOf(it.text), it.text, it.from));
-  toast('文箱に仕舞いました');
-  await refreshKept();
+  const it=shown.get(key); if(!it||keeping) return;
+  keeping=true;
+  try{
+    if((await getFubako()).some(n=>n.text===it.text)){ toast('もう仕舞ってあります'); await refreshKept(); return; }
+    await saveFubakoNote(newFubakoNote(fubakoTitleOf(it.text), it.text, it.from));
+    toast('文箱に仕舞いました');
+    await refreshKept();
+  } finally { keeping=false; }
 }
 async function refreshKept(){
   await render();

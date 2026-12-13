@@ -29,7 +29,7 @@
 .u-letter-meta{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
 .u-letter-title+.u-letter-meta{margin-top:var(--sp-1);color:var(--ink-soft)}
 .u-letter-foot{
-  display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);   /* 折り返したとき、上下の当たり判定（44px）が重ならない段の間 */
   min-height:var(--tap);margin-top:var(--sp-4);padding-top:var(--sp-2);border-top:1px solid var(--line);
 }
 .u-letter-foot>.btn--quiet{margin-left:calc(var(--sp-3) * -1)}
@@ -85,11 +85,6 @@
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;
 }
 @media (hover:hover){ .fb-card:hover{border-color:var(--control)} }
-/* 広い画面：2 列（縦の長さを半分に） */
-@media (min-width:1200px){
-  #screen-fubako .pad{max-width:960px}
-  .fb-list{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 /* 便りのシート */
 #fubakoSheet .sheet-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .fb-note{
@@ -135,10 +130,24 @@
 .step-foot .btn{flex:1}
 /* 窓のとき：手順 1・2 が一目に入るよう、ほかのシートより背を高く取る */
 @media (min-width:600px){ #importSheet{width:min(640px, calc(100vw - var(--sp-12)));max-height:min(calc(100dvh - var(--sp-8)), 860px)} }
-/* 背の低い画面（横向きのスマホ）：お願いの欄を低くして、貼り付け欄をすぐ下に */
+/* 背の低い画面（横向きのスマホ・拡大中）：窓を画面いっぱい近くまで使い、頭と下端を薄くして、書く所・読む所を広く。
+   AI 共有シートは、お願いの欄を 2 行ぶんに抑えて、貼り付け欄をすぐ下に */
 @media (max-height:500px){
-  .share-prompt{max-height:5.5em}
+  #importSheet,#fubakoSheet,#insightSheet{max-height:calc(100dvh - var(--sp-4))}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-head{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-foot{padding-block:var(--sp-1)}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-body{padding-top:var(--sp-3);padding-bottom:var(--sp-4)}
+  .share-prompt{min-height:0;max-height:calc(2lh + var(--sp-5))}
   .steps{gap:var(--sp-4)}
+  .step-title{margin-bottom:var(--sp-2)}
+  .share-paste{min-height:5em}
+  .fb-form{gap:var(--sp-3)}
+}
+/* 背が低く、幅はある（横向きのスマホ・拡大中の窓）：手順 1 と 2 を左右に並べて、開いてすぐ貼り付け欄まで見えるように */
+@media (max-height:500px) and (min-width:600px){
+  #importSheet{width:min(820px, calc(100vw - var(--sp-12)))}
+  #importSheet .steps{flex-direction:row;align-items:flex-start;gap:var(--sp-6)}
+  #importSheet .step{flex:1 1 0}
 }
 /* ================================================================
    履歴：カレンダー（ヒートマップ）・凡例・日の詳細（js/ui/history.js）
@@ -330,8 +339,8 @@
    ================================================================ */
 #searchSheet .sheet-head{border-bottom:none;padding-bottom:0}
 .search-tools{flex-shrink:0;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2) var(--gutter) var(--sp-3);border-bottom:1px solid var(--line)}
-.search-kinds{display:flex;gap:var(--sp-2);overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--gutter) * -1);padding:6px var(--gutter)}
-.search-kinds::-webkit-scrollbar{display:none}
+/* 種類のチップ：入り切らなければ段を分ける（横へ流すと、画面の外に続きがあると分からない） */
+.search-kinds{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-2);padding-block:6px}
 .search-kinds .chip{flex-shrink:0}
 .search-count{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
 .search-count:empty{display:none}
@@ -353,13 +362,14 @@
   font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere;
 }
 .s-none{overflow-wrap:anywhere}
+.s-unread{font-family:var(--sans);font-size:var(--fs-13);color:var(--ink-soft)}
 @media (min-width:600px){ #searchSheet{width:min(640px, calc(100vw - var(--sp-12)));height:min(86dvh, 780px)} }
 /* 背の低い画面（横向きのスマホ）：種類と件数を 1 行にまとめて、結果を広く */
 @media (max-height:500px){
   #searchSheet{height:calc(100dvh - var(--sp-4))}
   .search-tools{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3);padding-bottom:var(--sp-1)}
   .search-tools .search-field{flex:1 1 100%}
-  .search-kinds{flex:1 1 0;min-width:0;margin-inline:0;padding-inline:0}
+  .search-kinds{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .search-count{flex:none;padding-block:var(--sp-2)}
   #searchBody{padding-top:var(--sp-2)}
 }

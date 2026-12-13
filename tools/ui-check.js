@@ -776,6 +776,68 @@ async function runScreens(browser, base){
     check(G,'スマホ幅：うつろい・文箱の操作対象は 44px 以上（当たり判定）', small.length===0&&small2.length===0, [...small,...small2]);
     await ctx.close();
   }
+  /* ---------- 修正の確認：続けて押しても 1 回／手順の「済み」／320px の当たり判定／背の低い画面／PC の文箱は 1 列／暗い配色の窓の縁 ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'phone', label:'screens-fix'});
+    await page.evaluate(()=>{ window.__seen=[]; new MutationObserver(ms=>{ for(const m of ms){ const t=m.target; if(t&&t.id==='toast'&&m.addedNodes.length){ const x=t.querySelector('.toast-msg'); if(x) window.__seen.push(x.textContent); } } }).observe(document,{childList:true,subtree:true}); });
+    const seen=()=>page.evaluate(()=>window.__seen.splice(0));
+    const nFb=async()=>(await L.waitIdle(page))['journal:fubako'].length;
+    // 320px：「AIに送り直す」「文箱に仕舞う」が 2 段に折れても、上下 ±21px の当たりが相手に取られない
+    await page.setViewportSize({width:320, height:568}); await d.gotoScreen('utsuroi'); await page.waitForTimeout(200);
+    const hit=await page.evaluate(()=>{ const out={}; for(const id of ['uRegen','uKeep']){ const x=document.getElementById(id); if(!x){ out[id]=null; continue; } x.scrollIntoView({block:'center'}); const r=x.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; out[id]=[-21,0,21].every(dy=>{ const e=document.elementFromPoint(cx,cy+dy); return !!e&&e.closest('button')===x; }); } return out; });
+    check(G,'320px：折り返した「AIに送り直す」「文箱に仕舞う」の当たり判定（上下 44px）が重ならない', hit.uRegen===true&&hit.uKeep===true, hit);
+    await page.setViewportSize({width:390, height:844});
+    await d.gotoScreen('utsuroi'); const n0=await nFb();
+    await page.locator('#uKeep').dblclick(); await page.waitForTimeout(700);
+    const r1={n:await nFb()-n0, toasts:await seen()};
+    await ctx.clock.setFixedTime(new Date(L.FIXED_NOW+60000));
+    await d.gotoScreen('fubako'); await page.locator('#fbAdd').click(); await page.locator('#fbText').fill('連打で仕舞う'); await page.locator('#fbSave').dblclick(); await page.waitForTimeout(900);
+    const r2={n:await nFb()-n0, toasts:await seen()};
+    await d.openFubako('f1'); await page.locator('#fbEdit').click(); await page.locator('#fbText').fill('連打でなおす'); await page.locator('#fbSave').dblclick(); await page.waitForTimeout(900);
+    const r3={n:await nFb()-n0, toasts:await seen()};
+    await d.openFubako('f1'); await page.locator('#fbDel').dblclick({timeout:3000}).catch(()=>{}); await page.waitForTimeout(900);
+    const r4={n:await nFb()-n0, toasts:await seen()};
+    check(G,'続けて 2 回押しても 1 回だけ：文箱に仕舞う／仕舞う／なおして仕舞う／消す（お知らせも 1 回）',
+      r1.n===1&&r1.toasts.join()==='文箱に仕舞いました'&&r2.n===2&&r2.toasts.join()==='文箱に仕舞いました'&&r3.n===2&&r3.toasts.join()==='便りをなおしました'&&r4.n===1&&r4.toasts.join()==='便りを消しました', {r1,r2,r3,r4});
+    // AI 共有シート：済んだ手順は、色だけでなく ✓ と読み上げ用の「（済み）」で示す
+    await d.gotoScreen('utsuroi'); await d.openInsightBridge();
+    const stp=()=>page.evaluate(()=>[1,2].map(n=>{ const li=document.querySelector('#bStep'+n), dn=li.querySelector('h3 .step-done'), num=li.querySelector('.step-num'); return {done:li.classList.contains('is-done'), said:!!dn&&getComputedStyle(dn).display!=='none'&&dn.textContent==='（済み）', mark:getComputedStyle(num,'::after').content!=='none'&&getComputedStyle(num).fontSize==='0px'}; }));
+    const s0=await stp(); await d.fillBridgePaste('返事'); const s1=await stp();
+    check(G,'AI 共有シート：済んだ手順は ✓ と「（済み）」（読み上げ）で分かる。済んでいない手順には出ない', s0.every(x=>!x.done&&!x.said&&!x.mark)&&s1[1].done&&s1[1].said&&s1[1].mark&&!s1[0].said, {s0,s1});
+    await d.closeSheets();
+    // 背の低い画面（横向き 844×390・拡大相当 640×400）：なおす欄は本文 3 行以上、AI 共有シートは開いてすぐ貼り付け欄が見える
+    const low=[];
+    for(const [w,h] of [[844,390],[640,400]]){
+      await page.setViewportSize({width:w, height:h}); await d.gotoScreen('fubako'); await d.openFubakoEditor('f2'); await page.waitForTimeout(300);
+      const e=await page.evaluate(()=>{ const tx=document.querySelector('#fbText'), b=document.querySelector('#fbBody'), r=tx.getBoundingClientRect(), br=b.getBoundingClientRect(), ti=document.querySelector('#fbTitleIn').getBoundingClientRect(); return {rows:(Math.min(r.bottom,br.bottom)-Math.max(r.top,br.top))/parseFloat(getComputedStyle(tx).lineHeight), titleSeen:ti.top>=br.top&&ti.bottom<=br.bottom, save:document.querySelector('#fbSave').getBoundingClientRect().bottom<=innerHeight}; });
+      await d.closeSheets(); await d.gotoScreen('utsuroi'); await d.openInsightBridge(); await page.waitForTimeout(300);
+      const g=await page.evaluate(()=>{ const ps=document.querySelector('#bPaste').getBoundingClientRect(), br=document.querySelector('#importBody').getBoundingClientRect(), bt=document.querySelector('#bCopy').getBoundingClientRect(); return {paste:Math.round(Math.min(ps.bottom,br.bottom)-Math.max(ps.top,br.top)), copySeen:bt.bottom<=br.bottom+1, confirm:document.querySelector('#bConfirm').getBoundingClientRect().bottom<=innerHeight, over:document.documentElement.scrollWidth>innerWidth+1}; });
+      await d.closeSheets();
+      low.push({w,h,e,g});
+    }
+    check(G,'背の低い画面（844×390・640×400）：文箱の「なおす」は題が見えて本文 3 行以上／AI 共有シートは開いてすぐ貼り付け欄とコピーが見える', low.every(x=>x.e.rows>=3&&x.e.titleSeen&&x.e.save&&x.g.paste>=60&&x.g.copySeen&&x.g.confirm&&!x.g.over), low);
+    await ctx.close();
+  }
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'screens-fix-pc'});
+    await d.gotoScreen('fubako'); await page.waitForTimeout(200);
+    const col=await page.evaluate(()=>{ const l=document.querySelector('.fb-list'), xs=new Set([...l.children].map(c=>Math.round(c.getBoundingClientRect().left))); return {w:Math.round(l.getBoundingClientRect().width), cols:xs.size}; });
+    check(G,'PC の文箱：中央寄せ 1 列・最大 760px（ブリーフ §3.1）', col.cols===1&&col.w<=760, col);
+    await ctx.close();
+  }
+  {
+    const ctx=await L.newContext(browser,{view:'pc', colorScheme:'dark', dsf:1});
+    const page=await ctx.newPage(); L.collectErrors(page,'screens-fix-dark',errors);
+    await L.seedPage(page, base, seed); await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await d.gotoScreen('fubako'); await d.openFubako('f1'); await page.waitForTimeout(300);
+    const edge=await page.evaluate(()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=1; const g=cv.getContext('2d',{willReadFrequently:true}); const rgb=c=>{ g.clearRect(0,0,1,1); g.fillStyle=c; g.fillRect(0,0,1,1); const p=g.getImageData(0,0,1,1).data; return [p[0],p[1],p[2],p[3]]; };
+      const lum=([r,gg,b])=>{ const f=v=>{ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(r)+0.7152*f(gg)+0.0722*f(b); };
+      const cs=getComputedStyle(document.querySelector('#fubakoSheet')), line=rgb(cs.borderTopColor), face=rgb(cs.backgroundColor); const a=lum(line), b=lum(face);
+      return {width:cs.borderTopWidth, alpha:line[3], ratio:Math.round((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)*100)/100}; });
+    check(G,'暗い配色の窓（600px 以上のシート）：縁に罫が 1 本ある（面より明るい線）', edge.width==='1px'&&edge.alpha===255&&edge.ratio>1.3, edge);
+    await ctx.close();
+  }
 }
 
 /* 作り直した画面（履歴・ことばで探す・月の絵日記）：キーボードだけの操作と守り */
@@ -1015,8 +1077,8 @@ async function runHistory(browser, base){
     const again={v:await page.locator('#searchInput').inputValue(), n:await page.locator('#searchBody .s-item').count()};
     await d.filterSearch('reflect'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
     await waitClosed(page); await settled(page); await page.waitForTimeout(400);
-    const j2=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay()}));
-    check(G,'ことばで探す：開き直すと同じことばが残っている／振り返りの結果 → 振り返りの画面のその日へ', again.v==='ほっとした'&&again.n>=1&&j2.screen==='reflect'&&j2.day===D(-9), {again,j2});
+    const j2=await page.evaluate(()=>({screen:window.__fumi.shell.getScreen(), day:window.__fumi.shell.getDay(), focusInScreen:!!(document.activeElement&&document.activeElement.closest('#screen-reflect')), focusTag:document.activeElement.tagName}));
+    check(G,'ことばで探す：開き直すと同じことばが残っている／振り返りの結果 → 振り返りの画面のその日へ（フォーカスは画面の見出しへ。body に落ちない）', again.v==='ほっとした'&&again.n>=1&&j2.screen==='reflect'&&j2.day===D(-9)&&j2.focusInScreen&&j2.focusTag==='H2', {again,j2});
     // 文箱へ
     await d.gotoDay(L.TODAY);
     await d.openSearch(); await d.filterSearch('fubako'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
@@ -1044,7 +1106,7 @@ async function runHistory(browser, base){
     const upper=await page.locator('#searchBody .s-item').count();
     await d.typeSearch('chatGPT');
     const lower=await page.locator('#searchBody .s-item').count();
-    check(G,'ことばで探す：追伸でも見つかる／1 文字・とても長い語・0 件でも横にはみ出さない／大文字小文字を区別しない', echo.includes('murmur:true')&&one.n>10&&one.over.filter(x=>x!=='#searchKinds').length===0&&long.count==='0 件'&&long.over.length===0&&long.empty==='見つかりませんでした'&&upper===1&&lower===1, {echo,one,long,upper,lower});
+    check(G,'ことばで探す：追伸でも見つかる／1 文字・とても長い語・0 件でも横にはみ出さない／大文字小文字を区別しない', echo.includes('murmur:true')&&one.n>10&&one.over.length===0&&long.count==='0 件'&&long.over.length===0&&long.empty==='見つかりませんでした'&&upper===1&&lower===1, {echo,one,long,upper,lower});
     await tabTo(page,'#searchClear',30); await key(page,'Enter',400);
     const cleared={v:await page.locator('#searchInput').inputValue(), f:await active(page), n:await page.locator('#searchBody .s-item').count()};
     await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
@@ -1054,7 +1116,60 @@ async function runHistory(browser, base){
     await d.openSearch(); await d.typeSearch('上限の確認');
     const lim={n:await page.locator('#searchBody .s-item').count(), count:await txt(page,'#searchCount')};
     check(G,'ことばで探す：結果は 100 件まで（その旨を添える）', lim.n===100&&/100 件まで/.test(lim.count), lim);
+    // 種類でしぼると、その種類だけで探し直す（まとめての 100 件から漏れた古い便りにも届く）。チップの数は一致の総数
+    await page.evaluate(async()=>{ const f=window.__fumi; for(let i=0;i<30;i++) await f.model.saveFubakoNote({id:'lf'+i, title:'古い便り '+i, text:'上限の確認 の便り '+i, ts:new Date('2026-09-01T09:00:00+09:00').getTime()+i*1000}); });
+    await d.typeSearch(''); await d.typeSearch('上限の確認');
+    const k0={n:await page.locator('#searchBody .s-item').count(), fb:await page.locator('#searchBody .s-item[data-kind="fubako"]').count(), count:await txt(page,'#searchCount'), chips:await page.evaluate(()=>[...document.querySelectorAll('#searchKinds .chip')].map(c=>c.textContent.replace(/\s+/g,'')))};
+    await d.filterSearch('fubako'); await page.waitForTimeout(300);
+    const k1x={n:await page.locator('#searchBody .s-item').count(), fb:await page.locator('#searchBody .s-item[data-kind="fubako"]').count(), count:await txt(page,'#searchCount')};
+    await d.filterSearch('murmur'); await page.waitForTimeout(300);
+    const k2x={n:await page.locator('#searchBody .s-item').count(), count:await txt(page,'#searchCount')};
+    check(G,'ことばで探す：種類のチップは、その種類だけで 100 件まで探し直す（古い文箱 30 通に届く）。打ち切りの添え書きは、しぼった種類が 100 件を超えたときだけ',
+      k0.n===100&&k0.fb===0&&k0.chips.join()==='すべて160,呟き130,文箱30'&&/100 件まで/.test(k0.count)&&k1x.n===30&&k1x.fb===30&&k1x.count==='30 件'&&k2x.n===100&&/100 件まで/.test(k2x.count), {k0,k1x,k2x});
+    await d.filterSearch('all');
+    // 届いていて、まだひらいていない文：本文を出さない（日の詳細の「届いた文」と同じ）
+    await d.typeSearch('机の上');
+    const un=await page.evaluate(()=>[...document.querySelectorAll('#searchBody .s-item')].map(el=>el.dataset.kind+':'+el.textContent.replace(/\s+/g,' ').trim()));
+    check(G,'ことばで探す：届いていて未読の文は、本文を出さない', un.length===1&&un[0].startsWith('letter:')&&un[0].includes('まだひらいていない文です')&&!un[0].includes('片づけて'), un);
+    // 文箱：記号を外した平文で探す（「**」だけでは当たらない。表の区切り行は抜粋に出ない）
+    await page.evaluate(async()=>{ const f=window.__fumi; await f.model.saveFubakoNote({id:'ltb', title:'表の便り', text:'| x | y |\n|---|:---:|\n| 表のなかみ | 1 |\n\n**強調**', ts:new Date('2026-09-02T09:00:00+09:00').getTime()}); });
+    await d.typeSearch('**'); const sym=await page.locator('#searchBody .s-item').count();
+    await d.typeSearch('表のなかみ'); const tb=await page.evaluate(()=>[...document.querySelectorAll('#searchBody .s-item')].map(el=>el.textContent.replace(/\s+/g,' ').trim()+' marks='+el.querySelectorAll('mark').length));
+    check(G,'ことばで探す：文箱は記号を外した文で探す（「**」は 0 件）／表の区切り（---）は抜粋に出ない', sym===0&&tb.length===1&&!tb[0].includes('---')&&/marks=1$/.test(tb[0]), {sym,tb});
+    // 差出日が壊れた文：届いたあて先の日の詳細へ。どちらの日も使えなければ、閉じずに知らせる
+    await page.evaluate(async(to)=>{ const f=window.__fumi; f.model.LETTERS.push({from:'こわれた日付', to, text:'壊れた差出日の文', ts:5, readAt:6}, {from:'xx', to:'yy', text:'両方こわれた文', ts:7}); }, D(-5));
+    await d.typeSearch('壊れた差出日'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter');
+    await page.waitForSelector('#searchSheet:not([open])',{state:'attached'}); await settled(page); await page.waitForTimeout(600);
+    const bad1={screen:await page.evaluate(()=>window.__fumi.shell.getScreen()), pane:await txt(page,'#histDate'), body:(await page.locator('#histBody').innerText()).includes('壊れた差出日の文')};
+    await d.openSearch(); await d.typeSearch('両方こわれた'); await tabTo(page,'.s-item',30); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+    const bad2={sheet:await sheetId(page), toast:await toastNow(page), f:await active(page)};
+    check(G,'ことばで探す：差出日が壊れた文 → あて先の日の詳細へ／日付がどちらも無ければ「この文の日付が分かりません」（シートは閉じない）', bad1.screen==='history'&&bad1.pane.startsWith(md(D(-5)))&&bad1.body&&bad2.sheet==='searchSheet'&&bad2.toast==='この文の日付が分かりません', {bad1,bad2});
     await d.closeSheets();
+    await ctx.close();
+  }
+
+  /* ---------- 修正の確認：種類チップの折り返し（390・320）／日送りの連打／画像ビューア ---------- */
+  for(const [w,h] of [[390,844],[320,568]]){
+    const {ctx,page,d}=await open(browser, base, {label:'chips-'+w});
+    await page.setViewportSize({width:w, height:h});
+    await d.openSearch(); await d.typeSearch('の'); await page.waitForTimeout(300);
+    const cs=await page.evaluate(()=>({n:document.querySelectorAll('#searchKinds .chip').length, out:[...document.querySelectorAll('#searchKinds .chip')].filter(c=>{ const r=c.getBoundingClientRect(); return r.left<0||r.right>innerWidth; }).length, scroll:document.querySelector('#searchKinds').scrollWidth>document.querySelector('#searchKinds').clientWidth+1}));
+    check(G,'ことばで探す（'+w+'px）：種類のチップ 5 個がすべて画面の中にある（横へ流れない）', cs.n===5&&cs.out===0&&!cs.scroll, cs);
+    await ctx.close();
+  }
+  for(const view of ['phone','pc']){
+    const {ctx,page,d}=await open(browser, base, {view, label:'daystep-'+view});
+    await d.gotoScreen('history'); await d.openDayDetail(D(-1));
+    await page.evaluate(()=>{ for(let i=0;i<15;i++) document.querySelector('[data-action="hd-prev"]').click(); });
+    await page.waitForTimeout(1200);
+    const ds15=await page.evaluate(()=>({title:(document.querySelector('#detailSheet[open] #detailDate')||document.querySelector('#histDate')).textContent, sel:[...document.querySelectorAll('.cal-day[aria-pressed="true"]')].map(x=>x.dataset.ds), cells:document.querySelectorAll('.cal-day').length}));
+    check(G,'日の詳細（'+view+'）：月をまたいで「前の日」を続けて 15 回 → 押した回数ぶん進む（'+md(D(-16))+'）', ds15.title.startsWith(md(D(-16)))&&ds15.sel.join()===D(-16)&&ds15.cells===30, ds15);
+    if(view==='phone'){
+      // 画像ビューア：読み上げ名は渡した名前。背面は透けない（不透明）
+      await d.closeSheets(); await d.gotoMonth(L.TODAY.slice(0,7)); await d.openEnikki(); await page.locator('.ek-img').first().click(); await page.waitForTimeout(500);
+      const vw=await page.evaluate(()=>{ const v=document.querySelector('dialog.viewer[open]'); if(!v) return null; const bg=getComputedStyle(v).backgroundColor, m=bg.match(/\/\s*([\d.]+)\)|rgba\([^)]*,\s*([\d.]+)\)/); return {label:v.getAttribute('aria-label'), alt:v.querySelector('img').alt, bg, alpha:m?Number(m[1]||m[2]):1}; });
+      check(G,'画像ビューア：読み上げ名が渡した名前（「画像」固定でない）／背面が透けない', !!vw&&vw.label===vw.alt&&/^この月の/.test(vw.label)&&vw.alpha===1, vw);
+    }
     await ctx.close();
   }
 

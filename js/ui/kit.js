@@ -89,7 +89,8 @@ export function excerpt(text, q, max){
   const lead=Math.floor(max/4);
   if(i<=lead) return text.length>max?text.slice(0,max)+'…':text;
   const cut=text.slice(i-lead, i-lead+max);
-  return '…'+cut+(i-lead+max<text.length?'…':'');
+  // 先頭の「…」は次の文字から離さない（長い英数字が続くと「…」だけが行に残るため、U+2060 でつなぐ）
+  return '…\u2060'+cut+(i-lead+max<text.length?'…':'');
 }
 
 /* ============ イベント ============ */
@@ -380,7 +381,6 @@ export function openViewer(src, alt){
   if(!viewer){
     viewer=document.createElement('dialog');
     viewer.className='viewer';
-    viewer.setAttribute('aria-label','画像');
     viewer.innerHTML=html`<img alt=""><button type="button" class="icon-btn" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>`;
     const close=async()=>{
       if(!viewer.open||viewer.classList.contains('is-closing')) return;
@@ -398,6 +398,7 @@ export function openViewer(src, alt){
   viewer._opener=document.activeElement;
   const img=viewer.querySelector('img');
   img.src=src; img.alt=alt||'';
+  viewer.setAttribute('aria-label', alt||'画像');   // 読み上げ名は、渡された名前（無ければ「画像」）
   (topModal()||document.body).appendChild(viewer);
   if(!viewer.open) viewer.showModal();
   pushModal(viewer);

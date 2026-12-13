@@ -7,7 +7,7 @@
 import {Store, dayKey} from './store.js';
 import {fmtKey, today, todayKey, nextDayKey, elapsedLabel, echoTime} from './dates.js';
 import {DEFAULT_PROMPTS, DEFAULT_ANGLES} from './ai.js';
-import {mdStrip} from './markdown.js';
+import {mdStrip, mdPlain} from './markdown.js';
 
 /* ============ 日（呟き・振り返り） ============ */
 export async function getDay(ds){ return (await Store.get(dayKey(ds))) || {murmurs:[], reflection:null}; }
@@ -196,40 +196,62 @@ export async function gatherRange(fromDs,toDs){
 }
 
 /* 横断検索（読むだけ）：呟き（追伸・結果も）・振り返り・文（伝言。返事も）・文箱の便りから q を含むものを、新しい順に limit 件まで。
-   大文字小文字は区別しない。返すもの：{hits:[…], more}（more＝limit で打ち切った）。
+   大文字小文字は区別しない。kind（'murmur'|'reflect'|'letter'|'fubako'）を渡すと、その種類だけを limit 件まで（古いものにも届く）。
+   文箱の本文は、記号を外した平文（mdPlain）で見る（画面に出す抜粋と同じ文。「**」や「#」だけでは当たらない）。
+   返すもの：{hits:[…], more, counts}
+     more＝返した種類の中で limit を超えて打ち切った／counts＝種類ごとの一致の総数（打ち切る前の数。kind を渡しても全種類ぶん）
      {kind:'murmur',  ds, ts, m, echoHits}      呟き（本文か、追伸・結果のどれかに一致）
      {kind:'reflect', ds, ts, text}             振り返り
      {kind:'letter',  ds, ts, letter, inText, inReply}   文。ds は書いた日（from）
      {kind:'fubako',  ds, ts, note}             文箱の便り。ds は仕舞った日 */
-export async function searchAll(q, limit){
+export async function searchAll(q, limit, kind){
   const needle=String(q||'').toLowerCase();
-  if(!needle) return {hits:[], more:false};
+  const counts={murmur:0, reflect:0, letter:0, fubako:0};
+  if(!needle) return {hits:[], more:false, counts};
+  const only=(kind&&kind!=='all')?kind:null, want=k=>!only||only===k;
   const has=s=>typeof s==='string'&&s.toLowerCase().includes(needle);
   const hits=[];
-  let n=0, cut=false;
-  const keys=(await Store.listDays()).sort().reverse();   // 新しい日から。日の記録は limit 件たまったら、それより古い日は読まない
-  for(const k of keys){
-    const day=await Store.get(k);
+  let n=0;
+  const keys=(await Store.listDays()).sort().reverse();   // 新しい日から。limit 件たまったあとの古い日は、数えるだけ
+  // 一致の総数を出すために全部の日を読むので、まとめて並べて読む（1 日ずつ待つより速い）
+  const STEP=64;
+  for(let i=0;i<keys.length;i+=STEP){
+   const part=keys.slice(i, i+STEP), days=await Promise.all(part.map(k=>Store.get(k)));
+   for(let j=0;j<part.length;j++){
+    const k=part[j], day=days[j];
     if(!day) continue;
-    const ds=k.slice('journal:day:'.length);
-    if(day.reflection&&has(day.reflection.text)){ hits.push({kind:'reflect', ds, ts:day.reflection.savedAt||0, text:day.reflection.text}); n++; }
+    const ds=k.slice('journal:day:'.length), keep=n<limit;
+    if(day.reflection&&has(day.reflection.text)){
+      counts.reflect++;
+      if(keep&&want('reflect')){ hits.push({kind:'reflect', ds, ts:day.reflection.savedAt||0, text:day.reflection.text}); n++; }
+    }
     for(const m of [...(day.murmurs||[])].sort((a,b)=>b.ts-a.ts)){
       const echoHits=(m.echoes||[]).filter(e=>has(e.text));
-      if(has(m.text)||echoHits.length){ hits.push({kind:'murmur', ds, ts:m.ts||0, m, echoHits}); n++; }
+      if(has(m.text)||echoHits.length){
+        counts.murmur++;
+        if(keep&&want('murmur')){ hits.push({kind:'murmur', ds, ts:m.ts||0, m, echoHits}); n++; }
+      }
     }
-    if(n>=limit){ cut=true; break; }
+   }
   }
   for(const l of LETTERS){
     const inText=has(l.text), inReply=!!(l.reply&&has(l.reply.text));
-    if(inText||inReply) hits.push({kind:'letter', ds:l.from||'', ts:l.ts||0, letter:l, inText, inReply});
+    if(inText||inReply){
+      counts.letter++;
+      if(want('letter')) hits.push({kind:'letter', ds:l.from||'', ts:l.ts||0, letter:l, inText, inReply});
+    }
   }
   for(const note of await getFubako()){
-    if(has(note.title)||has(note.text)||has(note.from)) hits.push({kind:'fubako', ds:fmtKey(new Date(note.ts||0)), ts:note.ts||0, note});
+    if(has(note.title)||has(mdPlain(note.text))||has(note.from)){
+      counts.fubako++;
+      if(want('fubako')) hits.push({kind:'fubako', ds:fmtKey(new Date(note.ts||0)), ts:note.ts||0, note});
+    }
   }
   // 新しい日から。同じ日の中は、振り返り → 新しい時刻の順
   const rank=h=>h.kind==='reflect'?1:0;
   hits.sort((a,b)=>a.ds<b.ds?1:a.ds>b.ds?-1:(rank(b)-rank(a))||(b.ts-a.ts));
-  return {hits:hits.slice(0,limit), more:cut||hits.length>limit};
+  const total=only?counts[only]:counts.murmur+counts.reflect+counts.letter+counts.fubako;
+  return {hits:hits.slice(0,limit), more:total>limit, counts};
 }
 // 「まっさらに」：日の記録（journal:day:*）だけをすべて消す。伝言・文箱・読み解き・絵日記・下絵・設定は残る。
 export async function resetDays(){
