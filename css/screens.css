@@ -133,7 +133,8 @@
 /* 手順 3：いつも見える下端 */
 .step-foot{display:flex;align-items:center;gap:var(--sp-3)}
 .step-foot .btn{flex:1}
-@media (min-width:600px){ #importSheet{width:min(640px, calc(100vw - var(--sp-12)))} }
+/* 窓のとき：手順 1・2 が一目に入るよう、ほかのシートより背を高く取る */
+@media (min-width:600px){ #importSheet{width:min(640px, calc(100vw - var(--sp-12)));max-height:min(calc(100dvh - var(--sp-8)), 860px)} }
 /* 背の低い画面（横向きのスマホ）：お願いの欄を低くして、貼り付け欄をすぐ下に */
 @media (max-height:500px){
   .share-prompt{max-height:5.5em}
