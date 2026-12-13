@@ -1884,6 +1884,17 @@ async function runMurmur(browser, base){
     many['journal:day:'+L.TODAY]={murmurs:Array.from({length:120},(_,i)=>({id:'mm'+i, text:'たくさん書いた日の呟き '+i+'。'+(i%7===0?'すこし長めに書いた行。'.repeat(4):''), ts:base0+i*10*60000, time:String(Math.floor((5+i*10)/60)).padStart(2,'0')+':'+String((5+i*10)%60).padStart(2,'0')})), reflection:null};
     for(const view of ['phone','pc']){
       const {ctx,page,d}=await open(browser, base, {view, seed:many, label:'murmur-many-'+view});
+      // 見える範囲のいちばん下（入力欄や画面の端に半分隠れた）行を選ぶ → 操作列が見える所まで送られる。欄を開いても「保存」が隠れない
+      const edge=await page.evaluate(()=>{ const sc=document.querySelector('#screen-murmur'), dk=document.querySelector('#composeDock').getBoundingClientRect(); const docked=getComputedStyle(document.querySelector('#composeDock')).getPropertyValue('--mm-docked').trim()==='1';
+        const bottom=docked?dk.top:sc.getBoundingClientRect().bottom; const li=[...sc.querySelectorAll('.murmur')].find(l=>l.getBoundingClientRect().bottom>bottom-10); return li.dataset.id; });
+      await page.locator(`#murmurFeed .murmur[data-id="${edge}"] .mm-text`).click({position:{x:20,y:6}}); await page.waitForTimeout(200);
+      const range=sel=>page.evaluate(sel=>{ const sc=document.querySelector('#screen-murmur'), dk=document.querySelector('#composeDock').getBoundingClientRect(); const docked=getComputedStyle(document.querySelector('#composeDock')).getPropertyValue('--mm-docked').trim()==='1';
+        const top=docked?sc.getBoundingClientRect().top:dk.bottom, bottom=docked?dk.top:sc.getBoundingClientRect().bottom; const r=document.querySelector(sel).getBoundingClientRect(); return {in:r.top>=top-1&&r.bottom<=bottom+1, t:Math.round(r.top), b:Math.round(r.bottom), top:Math.round(top), bottom:Math.round(bottom)}; }, sel);
+      const seenActs=await range(`#murmurFeed .murmur[data-id="${edge}"] > .mm-acts`);
+      await page.locator(`#murmurFeed .murmur[data-id="${edge}"] [data-action="mm-tsn"]`).click(); await page.waitForTimeout(250);
+      const seenSave=await range('#murmurFeed .mm-editor [data-action="mm-save"]');
+      await page.locator('#murmurFeed .mm-editor [data-action="mm-cancel"]').click(); await page.waitForTimeout(150); await page.keyboard.press('Escape');
+      check(G,view+'：見える範囲の下端の行を選ぶ → 操作列が、入力欄や画面の端に隠れない所まで送られる。追伸の欄を開いても「のこす」ボタンが見える', seenActs.in&&seenSave.in, {edge,seenActs,seenSave});
       const m=await page.evaluate(()=>{ const sc=document.querySelector('#screen-murmur'); sc.scrollTop=sc.scrollHeight; const vis=s=>{ const e=document.querySelector(s); if(!e||!e.getClientRects().length) return false; const r=e.getBoundingClientRect(); return r.top>=-1&&r.bottom<=innerHeight+1&&r.height>0; };
         const hit=s=>{ const e=document.querySelector(s), r=e.getBoundingClientRect(); const t=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return !!t&&(t===e||e.contains(t)); };
         return {rows:sc.querySelectorAll('.murmur').length, scrolled:sc.scrollTop>1000, input:vis('#murmurInput')&&hit('#murmurInput'), date:vis('#dayDate')&&hit('#dayDate'), prev:vis('#dayPrev'), cv:getComputedStyle(sc.querySelector('.murmur')).contentVisibility, appTop:document.querySelector('.app').scrollTop, docTop:document.documentElement.scrollTop}; });

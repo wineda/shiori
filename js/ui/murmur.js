@@ -260,6 +260,19 @@ async function renderDay(passive){
   await renderFeed({passive});
 }
 
+/* 見える範囲（器の上端・下端。入力欄が貼り付いている側はその内側）に、要素が入るだけ送る。
+   選んだ行の操作列や、開いた欄の「保存」が、入力欄や画面の端に隠れないように。 */
+function ensureSeen(el){
+  const sc=$('screen-murmur'), dock=$('composeDock');
+  if(!sc||!el||!el.getClientRects().length) return;
+  const box=sc.getBoundingClientRect(), dk=dock.getBoundingClientRect();
+  const docked=getComputedStyle(dock).getPropertyValue('--mm-docked').trim()==='1';
+  const top=(docked?box.top:dk.bottom)+8, bottom=(docked?dk.top:box.bottom)-8;
+  const r=el.getBoundingClientRect();
+  if(r.bottom>bottom) sc.scrollTop+=Math.min(r.bottom-bottom, Math.max(0, r.top-top));
+  else if(r.top<top) sc.scrollTop-=top-r.top;
+}
+
 /* ============ 選ぶ・解く ============ */
 // 別の欄が開いている間は、ほかの行の操作を受け付けない（書きかけを守る）。そのことを短く知らせる
 function busy(mid){
@@ -280,6 +293,7 @@ function select(mid, eid){
   if(prev&&prev.mid!==mid) repaintRow(prev.mid);
   repaintRow(mid);
   if(f) restoreFocus(f); else focusIn(mid, eid, eid?'mm-echo-select':'mm-select');
+  if(sel){ const li=liOf(mid); ensureSeen(li&&li.querySelector(eid?'.mm-echo.is-selected':':scope > .mm-acts')); }
 }
 function clearSelection(){
   if(!sel) return;
@@ -300,6 +314,7 @@ function openEditor(kind, mid, eid){
   if(prev&&prev.mid!==mid) repaintRow(prev.mid);
   repaintRow(mid);
   wireEditor();
+  const li=liOf(mid); ensureSeen(li&&li.querySelector('.mm-editor'));
 }
 async function closeEditor(){
   const ed=editor; if(!ed) return;
