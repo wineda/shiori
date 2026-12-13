@@ -1492,6 +1492,126 @@ async function runReflect(browser, base){
     check(G,'PC：保存バーは本文の列の下端（列と同じ幅）・お知らせはその上・本文欄は 9 行以上', g.bar.l===g.col.l&&g.bar.r===g.col.r&&Math.abs(g.bar.b-g.screen.b)<=1&&t.toastBottom<=t.barTop&&Math.abs(t.toastMid-t.barMid)<=2&&g.rows>=9, {g,t});
     await ctx.close();
   }
+  /* ---------- 読み込んだままの伝言欄は「書きかけ」にしない（解いた・同期で変わった文を、古い文面で結び直さない） ---------- */
+  {
+    const syncLetters=(page,fn,arg)=>page.evaluate(async({src,arg})=>{ const F=window.__fumi; const f=new Function('arr','arg','return ('+src+')(arr,arg)');
+      await F.Store.set('journal:letters', f(JSON.parse(JSON.stringify(F.LETTERS)), arg)); await F.settingsUi.syncRefreshUI(); }, {src:fn.toString(), arg});
+    const dg=page=>page.evaluate(()=>({v:document.querySelector('#dengonInput').value, kk:document.querySelector('#destKokoromi').getAttribute('aria-pressed')}));
+    // 解く → 欄は空・書きかけにならない → 本文だけ出す → 解いた文は戻らない
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-untie-save'});
+      await d.gotoScreen('reflect');
+      await d.untieLetter(TOM); await page.waitForTimeout(300);
+      const a=await dg(page), b=await bar(page), dr=await drafts(page);
+      await d.writeReflection('解いたあとの本文'); await d.saveReflection();
+      const ls=await letters(page);
+      check(G,'あした宛の文を解く → 欄は空・「書きかけ」にならず主ボタンは押せない → 本文だけ出しても、解いた文は結び直されない', a.v===''&&a.kk==='false'&&b.status===''&&b.disabled&&dr.length===0&&!ls.some(l=>l.to===TOM)&&ls.length===L0.length-1, {a,b,dr,tom:ls.find(l=>l.to===TOM)});
+      await ctx.close();
+    }
+    // あて先を日付にして、その文を解く → 同じ
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-untie-date'});
+      await d.gotoScreen('reflect'); await d.setDengonDest(D(10));
+      const a0=await dg(page);
+      await d.untieLetter(D(10)); await page.waitForTimeout(300);
+      const a=await dg(page), b=await bar(page);
+      await d.writeReflection('日付あてを解いたあと'); await d.saveReflection();
+      const ls=await letters(page);
+      check(G,'あて先を 10 日後にして、その文を解く → 欄は空 → 本文だけ出しても結び直されない（あした宛は 1 文字も変わらない）', a0.v===L0.find(l=>l.to===D(10)).text&&a.v===''&&b.status===''&&!ls.some(l=>l.to===D(10))&&raw(ls.find(l=>l.to===TOM))===raw(canon(L0.find(l=>l.to===TOM))), {a0,a,b});
+      await ctx.close();
+    }
+    // 解く →「もとに戻す」→ 欄も記録も解く前に戻る（書き直しかけの控えも）
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-untie-undo'});
+      const idb0=await L.waitIdle(page);
+      await d.gotoScreen('reflect');
+      await page.locator('#dengonInput').fill('書き直しかけの伝言'); await blur(page);
+      await page.locator('#pendingList [data-action="rf-p-untie"][data-to="'+TOM+'"]').click(); await page.waitForSelector('.toast.is-on .toast-action');
+      const a=await dg(page), dr1=await drafts(page), b1=await bar(page);
+      await page.locator('.toast.is-on .toast-action').click(); await page.waitForTimeout(400);
+      const c=await dg(page), dr2=await lsDraft(page,'dengon:'+TOM), b2=await bar(page);
+      const same=raw(await L.waitIdle(page))===raw(idb0);
+      check(G,'伝言を書き直しかけて、その文を解く → 欄と控えも空（書きかけにならない）→「もとに戻す」で記録は完全に戻り、書き直しかけも欄と控えに戻る', a.v===''&&dr1.length===0&&b1.status===''&&same&&c.v==='書き直しかけの伝言'&&dr2==='書き直しかけの伝言'&&b2.status==='書きかけ', {a,dr1,b1,c,dr2,b2,same});
+      await ctx.close();
+    }
+    // 同期の受信：ほかの端末で解かれた／書き直された → 触れていない欄は読み直す。出しても受信した文のまま
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-sync-removed'});
+      await d.gotoScreen('reflect');
+      await syncLetters(page, (arr,to)=>arr.filter(l=>l.to!==to), TOM); await page.waitForTimeout(300);
+      const a=await dg(page), b=await bar(page);
+      await d.writeReflection('同期で解かれたあと'); await d.saveReflection();
+      const ls=await letters(page);
+      check(G,'同期の受信で、あした宛の文がほかの端末で解かれた → 触れていない欄は空になる（こころみの印も外れる）→ 本文を出しても文は戻らない', a.v===''&&a.kk==='false'&&b.status===''&&!ls.some(l=>l.to===TOM), {a,b});
+      await ctx.close();
+    }
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-sync-changed'});
+      await d.gotoScreen('reflect');
+      const edit=(arr,to)=>{ const l=arr.find(l=>l.to===to); l.text='ほかの端末で書き直した文'; l.ts=1797077000000; delete l.kokoromi; return arr; };
+      // 欄にフォーカスがあるだけ（打っていない）でも読み直す
+      await page.locator('#dengonInput').focus();
+      await syncLetters(page, edit, TOM); await page.waitForTimeout(300);
+      const a=await dg(page), b=await bar(page);
+      const want=raw((await letters(page)).find(l=>l.to===TOM));
+      await d.writeReflection('同期で書き直されたあと'); await d.saveReflection();
+      const got=raw((await letters(page)).find(l=>l.to===TOM));
+      check(G,'同期の受信で、あした宛の文がほかの端末で書き直された → 触れていない欄（フォーカスだけ）は新しい文面になる → 本文を出しても、受信した文は 1 文字も変わらない', a.v==='ほかの端末で書き直した文'&&a.kk==='false'&&b.status===''&&got===want, {a,b,got});
+      await ctx.close();
+    }
+    // 打っている途中の受信：書きかけは保つ（出せば自分の文で上書き＝宛先日ごとに 1 通）
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-sync-typing'});
+      await d.gotoScreen('reflect');
+      await page.locator('#dengonInput').fill('自分で書き直している'); 
+      await syncLetters(page, (arr,to)=>{ arr.find(l=>l.to===to).text='ほかの端末の文'; return arr; }, TOM); await page.waitForTimeout(300);
+      const a=await dg(page), b=await bar(page);
+      check(G,'伝言を書いている途中の受信 → 書きかけの欄はそのまま（「書きかけ」）', a.v==='自分で書き直している'&&b.status==='書きかけ', {a,b});
+      await ctx.close();
+    }
+    // 過ぎた日あての控え：あしたに文が結ばれているときは、あした宛へ持ち越さない（結ばれている文を置き換えない）
+    {
+      const ctx=await L.newContext(browser,{view:'phone', dsf:1});
+      const page=await ctx.newPage(); L.collectErrors(page,'reflect-stale-draft',errors);
+      await L.seedPage(page, base, seed);
+      await page.evaluate(({k,v})=>localStorage.setItem(k,v), {k:'fumi:draft:dengon:'+D(-11), v:JSON.stringify({v:'過ぎた日の控え', at:L.FIXED_NOW})});
+      await page.goto(base+'/index.html');
+      const d=createDriver(page); await d.waitReady();
+      await d.gotoScreen('reflect'); await page.waitForTimeout(300);
+      const s1=await st(page), a=await dg(page), dr=await drafts(page), note=await page.locator('#destNote').textContent();
+      await d.writeReflection('控えがあっても'); await d.saveReflection();
+      const ls=await letters(page);
+      const moved=ls.find(l=>l.text==='過ぎた日の控え');
+      check(G,'過ぎた日あての控え＋あしたには結ばれた文 → 控えは空いているいちばん近い日あて（あさって）の書きかけになる。出しても、あした宛の文は 1 文字も変わらない', s1.dengonDest===D(2)&&a.v==='過ぎた日の控え'&&dr.join()==='fumi:draft:dengon:'+D(2)&&/あさって|2日後/.test(note)&&raw(ls.find(l=>l.to===TOM))===raw(canon(L0.find(l=>l.to===TOM)))&&!!moved&&moved.to===D(2)&&okTo(ls), {dest:s1.dengonDest, a, dr, note, moved});
+      await ctx.close();
+    }
+    // 壊れたあて先の文：読めない文として出し、解くだけできる。押しても記録は変わらない
+    {
+      const bad=JSON.parse(JSON.stringify(seed));
+      bad['journal:letters'].push({from:D(-1),to:'NaN-NaN-NaN',text:'NaN あて',ts:7},{from:D(-1),to:'2027-02-31',text:'実在しない日あて',ts:6});
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-bad-dest', seed:bad});
+      const idb0=await L.waitIdle(page);
+      await d.gotoScreen('reflect'); await page.waitForTimeout(200);
+      const rows=await page.evaluate(()=>[...document.querySelectorAll('#pendingList li')].map(li=>({to:li.dataset.to, head:li.querySelector('.rf-p-to').textContent, edit:!!li.querySelector('[data-action="rf-p-edit"]'), untie:(li.querySelector('[data-action="rf-p-untie"]')||{getAttribute(){return null;}}).getAttribute('aria-label')})));
+      const badRows=rows.filter(r=>r.to==='NaN-NaN-NaN'||r.to==='2027-02-31');
+      const txt=await page.locator('#pendingList').innerText();
+      const same0=raw(await L.waitIdle(page))===raw(idb0);
+      await page.locator('#pendingList li[data-to="NaN-NaN-NaN"] [data-action="rf-p-untie"]').click(); await page.waitForSelector('.toast.is-on .toast-action');
+      const ls1=await letters(page);
+      await page.locator('.toast.is-on .toast-action').click(); await page.waitForTimeout(400);
+      const same2=raw(await L.waitIdle(page))===raw(idb0);
+      check(G,'あて先が日付として読めない文は「あて先が読めない文」と出る（NaN・undefined を見せない。なおすボタンは無く、解くだけ）。解ける・戻せる。記録は書き換えない', badRows.length===2&&badRows.every(r=>r.head==='あて先が読めない文'&&!r.edit&&r.untie==='あて先が読めない文の結びを解く')&&!/NaN月|NaN日|NaN年|undefined/.test(txt)&&same0&&!ls1.some(l=>l.to==='NaN-NaN-NaN')&&ls1.some(l=>l.to==='2027-02-31')&&same2, {rows, same0, same2});
+      await ctx.close();
+    }
+    // 状態の括弧の印は、語の途中で折れない（390px・過去日の手書き）
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'reflect-status-wrap'});
+      await d.gotoScreen('reflect'); await d.gotoDay(D(-3)); await page.waitForTimeout(300);
+      const r=await page.evaluate(()=>{ const n=document.querySelector('#savedNote'), m=n.querySelector('.rf-bar-meta'); return {text:n.textContent, meta:m?m.textContent:null, lines:m?m.getClientRects().length:0, h:m?Math.round(m.getBoundingClientRect().height):0, lh:parseFloat(getComputedStyle(n).lineHeight)}; });
+      check(G,'390px：状態「…に出しました（手書き）」の括弧の印は、途中で折れない（ひとかたまり）', /に出しました（.*手書き.*）$/.test(r.text)&&r.meta&&r.lines===1&&r.h<=r.lh+2, r);
+      await ctx.close();
+    }
+  }
   // 文字のコントラスト（明・暗）：状態・小見出し・追伸の添え書き・あて先・ヒント
   for(const scheme of ['light','dark']){
     const ctx=await L.newContext(browser,{view:'phone', dsf:1, colorScheme:scheme});

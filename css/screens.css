@@ -393,6 +393,7 @@
   flex:1 1 6em;min-width:0;
   font-size:var(--fs-13);line-height:var(--lh-tight);color:var(--ink-mute);font-variant-numeric:tabular-nums;
 }
+.rf-bar-meta{display:inline-block;white-space:nowrap}   /* 括弧の印（あとから・手書き）は、語の途中で折らない */
 .rf-status.is-draft{color:var(--ink);display:flex;align-items:center;gap:var(--sp-2)}
 .rf-status.is-draft::before{content:"";flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .rf-save{min-width:11em;letter-spacing:var(--ls-head)}
@@ -491,8 +492,8 @@
 .rf-p-line .badge{flex-shrink:0}
 .rf-p-text{flex:1 1 auto;min-width:0;font-family:var(--hand);font-size:var(--fs-15);color:var(--ink);line-height:var(--lh-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rf-p-undo{flex-shrink:0;min-width:var(--tap);min-height:var(--tap)}
-.rf-p-main:active{background:var(--press)}
-@media (hover:hover){ .rf-p-main:hover .rf-p-text{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px} }
+.rf-p-main:not(.rf-p-main--plain):active{background:var(--press)}   /* --plain＝あて先が読めない文（押せない行） */
+@media (hover:hover){ .rf-p-main:not(.rf-p-main--plain):hover .rf-p-text{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px} }
 
 @media (forced-colors:active){
   .rf-bar{border-top:1px solid CanvasText}

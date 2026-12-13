@@ -13,6 +13,11 @@
        ・あて先に文があり、欄を空にした              → 取り消し
      欄に触れていない／触れたが結ばれている文と同じに戻した ときは dengon を渡さない（null）＝既存の伝言
      （from・ts・readAt・reply・relayTo）はそのまま残る。あて先は「書いた日より後の、実在する日付」だけ（isDateKey）。
+     「触れた」は、欄へ読み込んだときの値（dgBase）から利用者が変えたかで見る。読み込んだままの欄は、
+     結ばれている文があとから変わっても（解いた・同期で書き直された）書きかけにせず、描き直しで読み直す。
+     結びを解いたあて先が欄のあて先なら、欄と控えも空にする（「もとに戻す」で欄・控えも戻る）。
+     過ぎた日あての控えは「あした」あてへ移すが、あしたにすでに文が結ばれているときは、その先の空いている日あてへ移す
+     （結ばれている文を、古い控えで黙って置き換えない）。
    ■ 書きかけ（kit.draft。端末の中だけ）
      本文 'reflect:<日>'／伝言 'dengon:<あて先>'／こころみの印 'dengonkk:<あて先>'（'1'＝つける／'0'＝外す）。
      日付移動・タブ移動・再読み込み・同期の受信で消えない。出したら消える。
@@ -49,6 +54,7 @@ let savedMeta=[];          // 同・印（あとから・手書き）
 let gAll=false;            // 集めた呟きを全部見せているか（日が変わると戻る）
 let gFolded=false;
 let saving=false;
+let dgBase=null;           // 伝言の欄へ読み込んだときの値 {to, text, kk, fromDraft}（利用者が変えたかを見る元）
 let growReflect=()=>{}, growDengon=()=>{};
 
 const day=()=>shell.getDay();
@@ -64,6 +70,7 @@ const isHeld=()=>!!heldDay&&day()===heldDay;
 const writeTomorrowKey=()=>isHeld()?nextDayKey(heldDay):tomorrowKey();
 const destKey=()=>dengonDest==='tomorrow'?writeTomorrowKey():dengonDest;
 const letterTo=to=>LETTERS.find(l=>l.to===to)||null;
+const hasDengonDraft=to=>draft.get('dengon:'+to)!==null||draft.get('dengonkk:'+to)!==null;
 
 /* ============ 書きかけの伝言 ============ */
 // 欄の中身が、あて先に結ばれている文と違うか（＝保存で伝言に手を付けるか）
@@ -71,6 +78,8 @@ function dengonDirty(){
   if(!isWritingDay()) return false;
   const el=$('dengonInput'), to=destKey();
   if(!el||!isDateKey(to)||to<=day()) return false;
+  // 読み込んだままの欄（利用者が変えていない・控えも無い）は、結ばれている文があとから変わっていても「触れていない」
+  if(dgBase&&dgBase.to===to&&!dgBase.fromDraft&&el.value===dgBase.text&&dengonKokoromi===dgBase.kk&&!hasDengonDraft(to)) return false;
   const ex=letterTo(to), txt=el.value.trim();
   if(!ex) return !!txt;
   if(el.value===ex.text||txt===String(ex.text||'').trim()) return dengonKokoromi!==!!ex.kokoromi;
@@ -87,12 +96,19 @@ function saveDengonDraft(){
   else draft.clear('dengonkk:'+k);
 }
 /* 過ぎた日あてになった書きかけの伝言を片づける。文面は捨てず、「あした」あての書きかけが無ければそこへ移す
-   （いちばん新しいあて先のものを 1 つ。こころみの印も一緒に）。 */
+   （いちばん新しいあて先のものを 1 つ。こころみの印も一緒に）。
+   あしたにすでに文が結ばれているときは、その先で「文も控えも無い」いちばん近い日あてへ移す
+   （結ばれている文を、古い控えで置き換えない。欄にはその日あての書きかけとして出る）。 */
 function carryStaleDengonDrafts(){
   const limit=isHeld()?heldDay:todayKey;
   const stale=draft.keys().filter(k=>k.startsWith('dengon:')&&isDateKey(k.slice(7))&&k.slice(7)<=limit).sort();
-  const t=writeTomorrowKey();
-  const keep=stale.length&&draft.get('dengon:'+t)===null ? stale[stale.length-1].slice(7) : null;
+  let t=writeTomorrowKey();
+  let keep=stale.length&&draft.get('dengon:'+t)===null ? stale[stale.length-1].slice(7) : null;
+  if(keep&&letterTo(t)){
+    let free=null, k=t;
+    for(let i=0;i<60&&!free;i++){ k=nextDayKey(k); if(!letterTo(k)&&!hasDengonDraft(k)) free=k; }
+    if(free) t=free; else keep=null;
+  }
   if(keep){ draft.move('dengon:'+keep, 'dengon:'+t); draft.move('dengonkk:'+keep, 'dengonkk:'+t); }
   draft.keys().filter(k=>/^dengon(kk)?:/.test(k)&&(k.slice(k.indexOf(':')+1)<=limit||!isDateKey(k.slice(k.indexOf(':')+1)))).forEach(k=>draft.clear(k));
 }
@@ -177,13 +193,15 @@ function updateStatus(){
   btn.disabled=!txt&&!dgTxt;
   // 書きかけ＝出していない変更がある（本文が保存済みと違う／伝言が結ばれている文と違う）
   const pendingText=!!txt&&txt!==reflectSaved.trim();
-  let s='';
+  let s='', tail='';
   if(pendingText||dgDirty) s='書きかけ';
   else if(reflectSaved){
     const c=clockOf(savedAt);
-    s=(c?(/月/.test(c)?c+'に出しました':c+' に出しました'):'出してあります')+(savedMeta.length?'（'+savedMeta.join('・')+'）':'');
+    s=(c?(/月/.test(c)?c+'に出しました':c+' に出しました'):'出してあります');
+    if(savedMeta.length) tail='（'+savedMeta.join('・')+'）';
   }
-  if(note.textContent!==s) note.textContent=s;
+  // 括弧の印（あとから・手書き）は、語の途中で折らない（ひとかたまりで次の行へ）
+  if(note.textContent!==s+tail) note.innerHTML=html`${s}${tail?html`<span class="rf-bar-meta">${tail}</span>`:''}`;
   note.classList.toggle('is-draft', s==='書きかけ');
   // 出していない変更があるときだけ、主ボタンを紅に（出したあとは落ち着いた見た目。押せば出し直せる）
   const calm=!btn.disabled&&s!=='書きかけ';
@@ -221,11 +239,13 @@ function setDengonKokoromi(on){
   }
 }
 /* あて先を決め、その日の書きかけ → 無ければ、その日に結ばれている文を欄に呼び出す（こころみの印も一緒に）。
-   passive＝描き直し：書きかけ（結ばれている文と違う中身）と入力中の欄は上書きしない。 */
+   passive＝描き直し：利用者が変えた欄（読み込んだときの値 dgBase と違う中身）は上書きしない。
+   読み込んだままの欄は、いまの記録から読み直す（解いた・同期で書き直された文を、古い文面のまま残さない）。 */
 function setDengonDest(v, opts){
   const passive=!!(opts&&opts.passive);
   const el=$('dengonInput');
-  const wasDirty=passive&&dengonDirty();
+  const prevTo=destKey();
+  const userChanged=!!dgBase&&dgBase.to===prevTo&&(el.value!==dgBase.text||dengonKokoromi!==dgBase.kk);
   if(v!=='tomorrow'&&(!isDateKey(v)||v<writeTomorrowKey())) v='tomorrow';   // 過ぎた日・壊れた日付は あした に丸める
   dengonDest=v;
   const isT=v==='tomorrow', to=destKey();
@@ -242,11 +262,16 @@ function setDengonDest(v, opts){
   const ex=letterTo(to);
   const dv=draft.get('dengon:'+to), dk=draft.get('dengonkk:'+to);
   const val=dv!==null?dv:(ex?ex.text:'');
-  const keep=passive&&(document.activeElement===el||(wasDirty&&dv===null&&dk===null));
+  // 保つのは、利用者が変えた欄だけ：打っている最中（控えと同じ中身でも、入力位置を動かさない）と、
+  // 控えに残らない変更（空にした＝取り消しの意思・結ばれている文と同じ文面に打ち直した）
+  const keep=passive&&to===prevTo&&userChanged&&(document.activeElement===el||(dv===null&&dk===null));
   if(!keep){
     if(el.value!==val){ el.value=val; growDengon(); }
     // 控えた印があればそれを、結んだ文があればその印を、無ければ書きかけの意思をそのまま残す
-    setDengonKokoromi(dk!==null ? dk==='1' : (ex?!!ex.kokoromi:(dv!==null?false:dengonKokoromi)));
+    // （読み込んでいた文が無くなった＝解かれたときは、その文の印を引きずらない）
+    const gone=passive&&!ex&&!!dgBase&&dgBase.to===to&&dgBase.hadLetter;
+    setDengonKokoromi(dk!==null ? dk==='1' : (ex?!!ex.kokoromi:(dv!==null||gone?false:dengonKokoromi)));
+    dgBase={to, text:el.value, kk:dengonKokoromi, fromDraft:dv!==null||dk!==null, hadLetter:!!ex};
   }
   updateStatus();
 }
@@ -262,7 +287,17 @@ function renderPending(){
   const wrap=$('pendingWrap'), list=$('pendingList');
   const pend=isWritingDay()?pendingLetters():[];
   wrap.hidden=!pend.length;
-  list.innerHTML=html`${pend.map(l=>html`<li class="list-row rf-p-item" data-to="${l.to}">
+  list.innerHTML=html`${pend.map(l=>!isDateKey(l.to)
+    // あて先が日付として読めない文（壊れた記録）：開いて直すことはできないので、解くだけ。記録は書き換えない
+    ? html`<li class="list-row rf-p-item" data-to="${l.to}">
+    <svg class="ico rf-p-knot" aria-hidden="true"><use href="#i-knot"/></svg>
+    <div class="list-row-main rf-p-main rf-p-main--plain">
+      <span class="rf-p-to p-to">あて先が読めない文</span>
+      <span class="rf-p-line">${l.kokoromi?html`<span class="badge badge--accent">こころみ</span>`:''}<span class="rf-p-text p-text">${l.text}</span></span>
+    </div>
+    <button class="btn btn--quiet btn--sm rf-p-undo" type="button" data-action="rf-p-untie" data-to="${l.to}" aria-label="あて先が読めない文の結びを解く">解く</button>
+  </li>`
+    : html`<li class="list-row rf-p-item" data-to="${l.to}">
     <svg class="ico rf-p-knot" aria-hidden="true"><use href="#i-knot"/></svg>
     <button class="list-row-main rf-p-main" type="button" data-action="rf-p-edit" data-to="${l.to}" aria-label="${jpMD(l.to)}あての文をなおす">
       <span class="rf-p-to p-to">${jpMD(l.to)}（${aheadLabel(l.to)}）のわたしへ</span>
@@ -275,7 +310,29 @@ async function untie(to, el){
   const snap=snapshotLetter(to);
   if(!snap) return;
   const idx=[...$('pendingList').children].indexOf(el.closest('li'));
+  // 解いたあて先が、欄のあて先でもあるとき：欄と控えも空にする（解いた文や、その書き直しかけが残って、出すと結び直されないように）。
+  // 「もとに戻す」では、欄と控えも解く前に戻す。
+  const shown=isWritingDay()&&destKey()===to;
+  const held={dv:draft.get('dengon:'+to), dk:draft.get('dengonkk:'+to), val:$('dengonInput').value, kk:dengonKokoromi};
+  let undone=false;
   const after=()=>{
+    if(shown&&isWritingDay()&&destKey()===to){
+      if(!undone){
+        draft.clear('dengon:'+to); draft.clear('dengonkk:'+to);
+        dengonKokoromi=false;
+        setDengonDest(dengonDest);
+      } else if((x=>!!x&&x.ts===snap.item.ts&&x.text===snap.item.text)(letterTo(to))){   // 戻せたときだけ
+        if(held.dv!==null) draft.set('dengon:'+to, held.dv);
+        if(held.dk!==null) draft.set('dengonkk:'+to, held.dk);
+        setDengonDest(dengonDest);
+        // 控えに残らない変更（空にしていた・印だけ）も、解く前の欄に戻す
+        const inp=$('dengonInput');
+        if(inp.value!==held.val){ inp.value=held.val; growDengon(); }
+        if(dengonKokoromi!==held.kk) setDengonKokoromi(held.kk);
+        updateStatus();
+      }
+    }
+    undone=true;   // 次に呼ばれるのは「もとに戻す」のあと
     refreshLetters();
     bus.emit('letters:changed');   // 呟きの画面の便箋（つづきの表示など）も最新に
     // 押したボタンは消える：同じ位置の「解く」→ 無ければ伝言の見出しへ
@@ -408,8 +465,10 @@ function applyDraft(ds, text){
     inp.value=v; growReflect(); updateStatus();
   };
   put(text);
-  if(shown){ const n=$('aiNote'); n.dataset.ai='1'; n.textContent='AIの下書きを入れました。直してから出せます。'; }
-  if(prevVal&&prevVal.trim()&&prevVal!==text){
+  const replaced=!!(prevVal&&prevVal.trim()&&prevVal!==text);
+  // 置き換えたときは、お知らせ（「本文を下書きに置き換えました」）が同じことを言うので、添え書きは 1 行に収まる短さに
+  if(shown){ const n=$('aiNote'); n.dataset.ai='1'; n.textContent=replaced?'AIの下書きです。':'AIの下書きを入れました。直してから出せます。'; }
+  if(replaced){
     toast('本文を下書きに置き換えました', {action:{label:'もとに戻す', run:async()=>{
       if(prevDraft!==null) draft.set('reflect:'+ds, prevDraft); else draft.clear('reflect:'+ds);
       if(ds===day()){
