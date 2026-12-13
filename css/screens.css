@@ -721,9 +721,9 @@ button.lt-closed:active{transform:scale(.985)}
 .st-lead{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
 .st-card{padding:0;overflow:hidden}
 /* 行：左に題と添え書き、右に操作 */
-.st-row{display:flex;align-items:center;gap:var(--sp-4);min-height:var(--h-lg);padding:var(--sp-3) var(--sp-4)}
+.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4);min-height:var(--h-lg);padding:var(--sp-3) var(--sp-4)}
 .st-row+.st-row,.st-fold+.st-fold{border-top:1px solid var(--line)}
-.st-row-main{flex:1;min-width:0}
+.st-row-main{flex:1 1 8em;min-width:0}   /* 題が 8em を切るほど狭いときは、操作を次の行へ落とす（題を 1 字ずつ縦に折らない） */
 .st-row-title{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink)}
 .st-row-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute);margin-top:2px}
 .st-badge{margin-left:var(--sp-2)}

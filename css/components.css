@@ -283,6 +283,8 @@ dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwar
 /* 背の低い画面（横向きのスマホ）：幅を広げ、ボタンを横に並べて収める */
 @media (max-height:500px){
   dialog.dialog{width:min(520px, calc(100vw - var(--sp-10)));padding-top:var(--sp-4)}
+}
+@media (max-height:500px) and (min-width:480px){   /* 横に並べるのは、幅があるときだけ（狭くて低い表示＝拡大時は縦のまま） */
   .dialog-actions{flex-direction:row;flex-wrap:wrap}
   .dialog-actions .btn{flex:1 1 40%;width:auto}
 }

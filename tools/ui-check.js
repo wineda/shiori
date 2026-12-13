@@ -38,7 +38,7 @@
               お願いの文（控え → 欄を離れると保存・お知らせなし・空は既定に戻る）／同期受信で書いている欄を上書きしない／
               角度（足す・名前を空に・消す → もとに戻す）／プロンプトを既定に戻す（確認の文・やめる・もとに戻す）／
               バックアップ（最後に保存した日）・Markdown・復元をやめる／日々の記録をすべて消す（確認の文・消える範囲は journal:day:* だけ）／
-              書きかけの復旧（読み直し → ひらくと保存）／雲からの入口／スマホ全画面・320px・横向き・タブレット（44px・12px・はみ出し）／コントラスト（明・暗）。
+              書きかけの復旧（読み直し → ひらくと欄へ戻す → 離れると保存）・同期の受信と書きかけ・同じ id の角度・確認の二重・狭くて低い表示／雲からの入口／スマホ全画面・320px・横向き・タブレット（44px・12px・はみ出し）／コントラスト（明・暗）。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
 const L=require('./lib.js');
@@ -2365,6 +2365,107 @@ async function runSettings(browser, base){
     await ctx.close();
   }
 
+  /* ---------- 同期の受信と書きかけ・角度の取り違え・確認の二重・狭くて低い表示（修正の段） ---------- */
+  {
+    // ほかの端末の変更を受信した体で、保存庫を直接書き換えて読み直す
+    const push=(page,src)=>page.evaluate(async(src)=>{ const db=await new Promise(r=>{ const q=indexedDB.open('shiori'); q.onsuccess=()=>r(q.result); });
+      const cur=await new Promise(r=>{ const q=db.transaction('kv').objectStore('kv').get('journal:settings'); q.onsuccess=()=>r(q.result); });
+      (new Function('cur',src))(cur);
+      await new Promise(r=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(cur,'journal:settings'); tx.oncomplete=r; }); db.close();
+      await window.__fumi.settingsUi.syncHandlers.refresh(); }, src);
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-sync-draft'});
+      await d.openSettings(); await d.openSettingsFold('#setPromptWeek');
+      await page.locator('#setPromptWeek').focus(); await page.keyboard.press('Control+End'); await page.keyboard.type(' 書きかけの追記');
+      await push(page,'cur.promptWeek="別の端末で変えた今週";'); await page.waitForTimeout(200);
+      await page.reload(); await d.waitReady();
+      const a1=(await cfg(page)).promptWeek;
+      await d.openSettings(); await page.waitForTimeout(500);
+      const a2=(await cfg(page)).promptWeek;
+      const ui=await page.evaluate(()=>({v:document.querySelector('#setPromptWeek').value, state:document.querySelector('#setPromptWeek').closest('details').querySelector('.st-state').textContent, open:document.querySelector('#setPromptWeek').closest('details').open, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
+      check(G,'古い書きかけ＋同期で届いた新しい値：設定をひらいても、届いた値を上書きしない（書きかけは欄に戻すだけ。控えは残る）', a1==='別の端末で変えた今週'&&a2==='別の端末で変えた今週'&&/書きかけの追記$/.test(ui.v)&&ui.open&&/^書きかけを戻しました/.test(ui.state)&&ui.drafts.join()==='fumi:draft:prompt:promptWeek', {a1,a2,ui});
+      // 受信の描き直しは、戻した書きかけを映している欄を上書きしない
+      await push(page,'cur.promptWeek="さらに別の値";'); await page.waitForTimeout(200);
+      const v3=await page.locator('#setPromptWeek').inputValue();
+      check(G,'戻した書きかけを映している欄は、次の受信でも上書きしない', /書きかけの追記$/.test(v3), v3.slice(-20));
+      // 触れていない欄：フォーカスの間に届いた値は、離れたときに欄へ映る（古い文で保存しない）
+      await d.openSettingsFold('#setPromptMonth'); await page.locator('#setPromptMonth').focus();
+      await push(page,'cur.promptMonth="別の端末で変えた今月";'); await page.waitForTimeout(200);
+      await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+      const m=(await cfg(page)).promptMonth, mv=await page.locator('#setPromptMonth').inputValue();
+      check(G,'打っていない欄にフォーカスがある間の受信：離れても古い文で保存せず、欄は届いた値になる', m==='別の端末で変えた今月'&&mv==='別の端末で変えた今月', {m,mv});
+      await ctx.close();
+    }
+    // 同じ id の角度が 2 つ：書いた行（2 つ目）に入る。「角度を足す」の連打は 1 回
+    {
+      const dup=JSON.parse(JSON.stringify(seed));
+      dup['journal:settings'].anglePrompts=[{id:'d1',name:'一つ目',text:'一つ目の文'},{id:'d1',name:'二つ目',text:'dup'},{id:'d2',name:'三つ目',text:'x'}];
+      const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-dup-angle', seed:dup});
+      await d.openSettings();
+      const second=page.locator('#angleList .angle-item').nth(1);
+      await second.locator('summary').click(); await second.locator('[data-angle="text"]').fill('二つ目の d1 だけ変える'); await page.locator('#settingsTitle').click(); await page.waitForTimeout(300);
+      const a=(await cfg(page)).anglePrompts;
+      check(G,'同じ id の角度が 2 つあっても、書いた行（2 つ目）に保存される（先頭の同 id は変わらない）', a[0].text==='一つ目の文'&&a[1].text==='二つ目の d1 だけ変える'&&a[2].text==='x', a.map(x=>x.text.slice(0,20)));
+      await page.evaluate(()=>{ const b=document.querySelector('#addAngle'); b.click(); b.click(); b.click(); }); await page.waitForTimeout(400);
+      const b=(await cfg(page)).anglePrompts;
+      check(G,'「角度を足す」を同じ瞬間に 3 回：足されるのは 1 件（id が重ならない）', b.length===a.length+1&&b.filter(x=>/^u/.test(x.id)).length===1, b.map(x=>x.id));
+      await ctx.close();
+    }
+    // 角度を書いている最中の受信：離れたあと一覧が最新になる／相手が消した角度は知らせる
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-angle-sync'});
+      await d.openSettings();
+      const ids=(await cfg(page)).anglePrompts.map(a=>a.id);
+      await page.evaluate(()=>{ const a=[...document.querySelectorAll('#angleList .angle-item')]; a[0].open=true; a[1].open=true; });
+      const t=page.locator('#angleList .angle-item').nth(0).locator('[data-angle="text"]'); await t.focus(); await page.keyboard.type('角度の書きかけ');
+      await push(page,'cur.anglePrompts[1].name="相手が改名";'); await page.waitForTimeout(200);
+      const f1=await page.evaluate(()=>document.activeElement.dataset.angle);
+      await page.locator('#settingsTitle').click(); await page.waitForTimeout(400);
+      const s1=await cfg(page);
+      const t1=await page.evaluate(()=>[...document.querySelectorAll('#angleList .a-title')].slice(0,2).map(e=>e.textContent));
+      check(G,'角度を書いている間の受信：入力は保たれ（フォーカスも）、離れると自分の文も相手の改名も保存に残り、一覧の題も最新になる', f1==='text'&&/角度の書きかけ$/.test(s1.anglePrompts[0].text)&&s1.anglePrompts[1].name==='相手が改名'&&t1[1]==='相手が改名', {f1,t1});
+      await page.locator('#angleList .angle-item').nth(0).locator('[data-angle="text"]').focus(); await page.keyboard.type('消えた角度へ');
+      await push(page,'cur.anglePrompts.shift();'); await page.waitForTimeout(200);
+      await page.locator('#settingsTitle').click(); await page.waitForTimeout(400);
+      const s2=await cfg(page);
+      const u=await page.evaluate(()=>({rows:document.querySelectorAll('#angleList .angle-item').length, toast:(document.querySelector('.toast.is-on .toast-msg')||{}).textContent||'', drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')), count:document.querySelector('#angleCount').textContent}));
+      check(G,'相手が消した角度に書いて離れる：角度は復活せず、「ほかの端末で消されています」と知らせ、一覧は設定と同じ件数になり、控えは残らない', !s2.anglePrompts.some(a=>a.id===ids[0])&&u.rows===s2.anglePrompts.length&&/ほかの端末で消されています/.test(u.toast)&&u.drafts.length===0&&u.count===s2.anglePrompts.length+' 件', u);
+      await ctx.close();
+    }
+    // 確認の窓は 1 枚だけ（同じ瞬間に 2 回押しても重ならない）
+    {
+      const {ctx,page,d}=await open(browser, base, {view:'phone', label:'settings-confirm-once'});
+      const idb0=raw(await L.waitIdle(page));
+      await d.openSettings(); await d.settingsScrollTo('#resetData');
+      await page.evaluate(()=>{ const b=document.querySelector('#resetData'); b.click(); b.click(); }); await page.waitForSelector('dialog.dialog[open]'); await page.waitForTimeout(400);
+      const n1=await page.locator('dialog.dialog[open]').count();
+      await page.locator('dialog.dialog [data-cancel]').click(); await page.waitForTimeout(400);
+      const n2=await page.locator('dialog.dialog').count();
+      await page.evaluate(()=>{ const b=document.querySelector('#resetPrompts'); b.click(); b.click(); }); await page.waitForSelector('dialog.dialog[open]'); await page.waitForTimeout(400);
+      const n3=await page.locator('dialog.dialog[open]').count();
+      await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      // 閉じたあとは、また開ける
+      await page.locator('#resetData').click(); await page.waitForSelector('dialog.dialog[open]'); const n4=await page.locator('dialog.dialog[open]').count();
+      await page.locator('dialog.dialog [data-cancel]').click(); await page.waitForTimeout(400);
+      check(G,'確認の窓は 1 枚だけ：「すべて消す」「既定に戻す」を同じ瞬間に 2 回押しても重ならない。やめれば記録は変わらず、閉じたあとはまた開ける', n1===1&&n2===0&&n3===1&&n4===1&&raw(await L.waitIdle(page))===idb0, {n1,n2,n3,n4});
+      await ctx.close();
+    }
+    // 幅が狭く背も低い表示（390 幅の 200% 相当＝195×422）：ボタン・題が 1 字ずつ縦に折れない
+    {
+      const ctx=await L.newContext(browser,{view:'phone', dsf:2});
+      const page=await ctx.newPage(); L.collectErrors(page,'settings-narrow-low',errors);
+      await page.setViewportSize({width:195,height:422});
+      await L.seedPage(page, base, seed); await page.goto(base+'/index.html');
+      const d=createDriver(page); await d.waitReady();
+      await d.openSettings();
+      const row=await page.evaluate(()=>{ const l=document.querySelector('label[for="remTime"]'), t=document.querySelector('#remTime'); const lr=l.getBoundingClientRect(), tr=t.getBoundingClientRect(); return {labelW:Math.round(lr.width), labelH:Math.round(lr.height), lh:parseFloat(getComputedStyle(l).lineHeight), below:tr.top>=lr.bottom-1, over:document.querySelector('#settingsBody').scrollWidth>document.querySelector('#settingsBody').clientWidth+1}; });
+      await d.settingsScrollTo('#resetData'); await page.locator('#resetData').click(); await page.waitForSelector('dialog.dialog[open]'); await page.waitForTimeout(300);
+      const dl=await page.evaluate(()=>{ const bs=[...document.querySelectorAll('dialog.dialog[open] .dialog-actions .btn')].map(b=>{ const r=b.getBoundingClientRect(); return {w:Math.round(r.width), h:Math.round(r.height), t:Math.round(r.top)}; }); const dw=document.querySelector('dialog.dialog[open] .dialog-actions').getBoundingClientRect().width; return {bs, dw:Math.round(dw)}; });
+      await page.locator('dialog.dialog [data-cancel]').click(); await page.waitForTimeout(300);
+      check(G,'195×422（狭くて低い）：「リマインド時刻」の題は 1 字ずつ縦に折れず（時刻欄は次の行へ）、確認の窓のボタンは縦に 1 つずつ・幅いっぱい', row.labelH<=row.lh*2+2&&row.labelW>=80&&row.below&&!row.over&&dl.bs.length===3&&dl.bs.every(b=>Math.abs(b.w-dl.dw)<=1)&&new Set(dl.bs.map(b=>b.t)).size===3, {row, dl});
+      await ctx.close();
+    }
+  }
   /* ---------- 書きかけの復旧・雲からの入口・Esc ---------- */
   {
     const {ctx,page,d}=await open(browser, base, {view:'pc', label:'settings-draft'});
@@ -2378,7 +2479,15 @@ async function runSettings(browser, base){
     await d.openSettings(); await page.waitForTimeout(300);
     const c=await cfg(page);
     const ui=await page.evaluate(()=>({month:document.querySelector('#setPromptMonth').value, open:document.querySelector('#setPromptMonth').closest('details').open, state:document.querySelector('#setPromptMonth').closest('details').querySelector('.st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
-    check(G,'書きかけ（お願いの文）：欄を離れる前に読み直しても控え（prompt:promptMonth）に残り、起動では書き込まない。設定をひらくと欄に戻してそのまま保存し、行をひらいて「書きかけを保存しました」', dr.join()==='fumi:draft:prompt:promptMonth'&&same&&same2&&c.promptMonth==='書きかけの今月のお願い（保存の前に読み直す）'&&ui.month===c.promptMonth&&ui.open&&ui.state==='書きかけを保存しました'&&ui.drafts.length===0, {dr,ui});
+const same3=raw(await L.waitIdle(page))===idb0;
+    check(G,'書きかけ（お願いの文）：欄を離れる前に読み直しても控え（prompt:promptMonth）に残り、起動でも、設定をひらいただけでも書き込まない。欄に戻して行をひらき「書きかけを戻しました。…」（控えは残る）', dr.join()==='fumi:draft:prompt:promptMonth'&&same&&same2&&same3&&c.promptMonth!=='書きかけの今月のお願い（保存の前に読み直す）'&&ui.month==='書きかけの今月のお願い（保存の前に読み直す）'&&ui.open&&/^書きかけを戻しました/.test(ui.state)&&ui.drafts.join()==='fumi:draft:prompt:promptMonth', {dr,ui});
+    // 戻した欄に触れて（打たずに）離れる → 保存される
+    await page.waitForTimeout(4200);
+    const stay=await page.evaluate(()=>document.querySelector('#setPromptMonth').closest('details').querySelector('.st-state').textContent);
+    await page.locator('#setPromptMonth').focus(); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    const c2=await cfg(page);
+    const ui2=await page.evaluate(()=>({state:document.querySelector('#setPromptMonth').closest('details').querySelector('.st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
+    check(G,'戻した書きかけ：合図は出たまま（4 秒で消えない）→ 欄に入って離れると保存され「保存しました」、控えは消える', /^書きかけを戻しました/.test(stay)&&c2.promptMonth==='書きかけの今月のお願い（保存の前に読み直す）'&&ui2.state==='保存しました'&&ui2.drafts.length===0, {stay,ui2});
     const idb1=raw(await L.waitIdle(page));
     await page.locator('.angle-item[data-id="d1"] > summary').click();
     await page.locator('.angle-item[data-id="d1"] [data-angle="text"]').focus(); await page.keyboard.press('Control+a'); await page.keyboard.type('書きかけの角度の文');
@@ -2388,7 +2497,11 @@ async function runSettings(browser, base){
     await d.openSettings(); await page.waitForTimeout(300);
     const cA=await cfg(page);
     const uiA=await page.evaluate(()=>({angle:document.querySelector('.angle-item[data-id="d1"] [data-angle="text"]').value, aopen:document.querySelector('.angle-item[data-id="d1"]').open, state:document.querySelector('.angle-item[data-id="d1"] .st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
-    check(G,'書きかけ（角度）：同じく控え（angle:d1:text）に残り、設定をひらくと保存される', drA.join()==='fumi:draft:angle:d1:text'&&sameA&&cA.anglePrompts.find(a=>a.id==='d1').text==='書きかけの角度の文'&&uiA.angle==='書きかけの角度の文'&&uiA.aopen&&uiA.state==='書きかけを保存しました'&&uiA.drafts.length===0, {drA,uiA});
+const sameB=raw(await L.waitIdle(page))===idb1;
+    await page.locator('.angle-item[data-id="d1"] [data-angle="text"]').focus(); await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    const cB=await cfg(page);
+    const uiB=await page.evaluate(()=>({state:document.querySelector('.angle-item[data-id="d1"] .st-state').textContent, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:'))}));
+    check(G,'書きかけ（角度）：同じく控え（angle:d1:text）に残り、設定をひらいただけでは書き込まない（欄に戻す）→ 欄に入って離れると保存', drA.join()==='fumi:draft:angle:d1:text'&&sameA&&sameB&&uiA.angle==='書きかけの角度の文'&&uiA.aopen&&/^書きかけを戻しました/.test(uiA.state)&&uiA.drafts.join()==='fumi:draft:angle:d1:text'&&cB.anglePrompts.find(a=>a.id==='d1').text==='書きかけの角度の文'&&uiB.state==='保存しました'&&uiB.drafts.length===0, {drA,uiA,uiB});
     // Esc で閉じる → フォーカスは開いたボタンへ。入力したまま閉じても保存される
     await page.locator('#setPromptDraft').evaluate(el=>{ el.closest('details').open=true; }); await page.locator('#setPromptDraft').fill('Esc の前の下書きのお願い');
     await key(page,'Escape',600);

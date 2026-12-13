@@ -27,6 +27,7 @@
      confirmDialog({title, body, note, actions:[{label, value, kind, run}], cancelLabel}) → Promise<value | null>
                                                   不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
                                                   run を持つボタンは閉じずに run({setNote}) を呼ぶ（注記の差し替え用）。
+                                                  確認は 1 枚だけ。開いている間の次の呼び出しは開かずに null を返す（二度押しで重ならない）。
      openViewer(src, alt)                         画像を画面いっぱいに（背面は不透明）。alt は画像の代替文と、ビューアの読み上げ名になる。
    ■ お知らせと取り消し
      toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
@@ -324,7 +325,10 @@ function wireSheet(el){
 /* 確認ダイアログ。actions:[{label, value, kind:'primary'|'secondary'|'quiet', run}]
    run を持つボタンは押してもダイアログを閉じない（例：「先にバックアップを書き出す」）。
    run には {setNote(文)} が渡る（済んだことを注記に反映する。注記は aria-live で読まれる）。 */
+let confirming=false;
 export function confirmDialog(opts){
+  if(confirming) return Promise.resolve(null);   // 確認は 1 枚だけ（開いている間の二度目は、やめた扱い）
+  confirming=true;
   return new Promise(resolve=>{
     const opener=document.activeElement;
     const d=document.createElement('dialog');
@@ -350,6 +354,7 @@ export function confirmDialog(opts){
       popModal(d);
       d.remove();
       focusBack(opener);
+      confirming=false;
       resolve(value);
     };
     d.addEventListener('cancel',e=>{ e.preventDefault(); finish(null); });

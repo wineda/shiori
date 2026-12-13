@@ -11,8 +11,14 @@
    ■ 守り
      - 保存の契機は欄の change（フォーカスが外れたとき・シートを閉じたとき）。空のお願いは既定の文に戻る（core の setPrompt）。
      - 打っている途中の文は kit.draft に控える（prompt:<項目>／angle:<id>:name｜text）。保存したら消す。
-       保存の前に読み直した（再読み込み）ときは、次に設定をひらいたときに欄へ戻して、そのまま保存する。
-     - 同期の受信・復元の描き直し（refresh）は、フォーカスのある欄と、書いている途中の角度の一覧に触れない。
+       保存の前に読み直した（再読み込み）ときは、次に設定をひらいたときに欄へ戻すだけ（ひらいただけでは保存しない。
+       同期で届いた新しい値を、古い書きかけで黙って上書きしないため）。戻した欄は、触れて離れたときに保存する
+       （打ち直さなくても、欄を離れたとき＝focusout に、保存済みの値と違えば保存する）。
+     - 同期の受信・復元の描き直し（refresh）は、フォーカスのある欄と、書きかけ（控え）を映している欄に触れない。
+       角度の一覧は、並びが同じなら欄を作り直さず中身だけ合わせる。並びが変わったときは、書いている途中なら作り直さず、
+       欄を離れて保存したあとに作り直す。
+     - 角度の保存は、一覧の並び順で設定を引き、id が合うことを確かめてから書く（同じ id が 2 つあっても、書いた行に入る）。
+       書いていた角度が、ほかの端末で消されていたら知らせる。「角度を足す」の連打は 1 回にまとめる。
      - 「プロンプトを既定に戻す」は確認 → 実行 → お知らせから「もとに戻す」。「日々の記録をすべて消す」は確認（件数・最後のバックアップ・先に保存）。
    ■ 知らせ（kit.bus）
      出す：'data:changed'（同期の受信・復元・既定に戻した・まっさらにした。各画面が自分で描き直す）／'days:changed'（日の記録が消えた）
@@ -51,18 +57,48 @@ function renderFields(){
   // フォーカスのある欄は、描き直しで上書きしない
   const put=(el,v)=>{ if(el&&document.activeElement!==el&&el.value!==v) el.value=v; };
   put($('remTime'), settings.remTime);
-  for(const [id,key] of PROMPTS) put($(id), settings[key]);
+  // 書きかけ（控え）を映している欄も、上書きしない
+  for(const [id,key] of PROMPTS){ const el=$(id), dv=draft.get('prompt:'+key); if(!(el&&dv!==null&&el.value===dv)) put(el, settings[key]); }
   renderAngles();
 }
 
 /* ---- 読み解きの角度 ---- */
 const angleById=id=>(settings.anglePrompts||[]).find(x=>x.id===id);
+const angleFolds=()=>[...document.querySelectorAll('#angleList .angle-item')];
+// 行（fold）に当たる角度：一覧の並び順で引き、id が合うことを確かめる（同じ id が 2 つあっても取り違えない）。
+// 並びがずれていたら（同期で入れ替わった）、id が 1 つだけ合うものを引く。無ければ null。
+function angleOfFold(fold){
+  const list=settings.anglePrompts||[], i=angleFolds().indexOf(fold);
+  if(i>=0&&list[i]&&list[i].id===fold.dataset.id) return list[i];
+  const same=list.filter(x=>x.id===fold.dataset.id);
+  return same.length===1?same[0]:null;
+}
+// 欄に、いまの設定の値を映す。フォーカスのある欄と、控え（書きかけ）のある欄は、控えのほうを保つ
+function fillAngleFields(){
+  const list=settings.anglePrompts||[], seen=new Set();
+  angleFolds().forEach((d,i)=>{
+    const a=list[i]; if(!a||a.id!==d.dataset.id) return;
+    const first=!seen.has(a.id); seen.add(a.id);   // 控えは id ごと。同じ id が並んでいたら先頭の行にだけ映す
+    d.querySelector('.a-title').textContent=a.name;
+    for(const f of ['name','text']){
+      const el=d.querySelector('[data-angle="'+f+'"]'); if(document.activeElement===el) continue;
+      const dv=first?draft.get('angle:'+a.id+':'+f):null;
+      const v=dv!==null?dv:a[f];
+      if(el.value!==v) el.value=v;
+    }
+  });
+}
 function renderAngles(){
   const wrap=$('angleList'); if(!wrap) return;
   const list=settings.anglePrompts||[];
   $('angleCount').textContent=list.length?list.length+' 件':'';
-  // 名前・お願いを書いている途中は、描き直しで上書きしない
+  // 並びが同じなら、作り直さず中身だけ合わせる（フォーカス・ひらいた行・入力位置を保つ）
+  const folds=angleFolds();
+  if(folds.length===list.length&&folds.every((d,i)=>d.dataset.id===list[i].id)){ wrap.hidden=!list.length; fillAngleFields(); return; }
+  // 名前・お願いを書いている途中は、作り直さない（欄を離れて保存したあとに作り直す）
   if(wrap.contains(document.activeElement)&&kit.isTextField(document.activeElement)) return;
+  const hadFocus=wrap.contains(document.activeElement)?document.activeElement.closest('.angle-item'):null;
+  const focusId=hadFocus?hadFocus.dataset.id:null;
   const open=new Set([...wrap.querySelectorAll('details[open]')].map(d=>d.dataset.id));
   wrap.hidden=!list.length;
   wrap.innerHTML=html`${list.map((a,i)=>html`
@@ -79,21 +115,24 @@ function renderAngles(){
         </div>
       </div>
     </details>`)}`;
-  wrap.querySelectorAll('.angle-item').forEach(d=>{
-    const a=angleById(d.dataset.id); if(!a) return;
-    d.querySelector('[data-angle="name"]').value=a.name;
-    d.querySelector('[data-angle="text"]').value=a.text;
-  });
+  fillAngleFields();
+  // 作り直しで消えたフォーカスは、同じ角度の行（無ければ「角度を足す」）へ
+  if(focusId!==null&&kit.focusLost()){
+    const t=angleFolds().find(d=>d.dataset.id===focusId);
+    try{ (t?t.querySelector('summary'):$('addAngle')).focus({preventScroll:true}); }catch(e){}
+  }
 }
 
 /* ---- 保存の合図（お知らせは出さず、欄の下に短く） ---- */
 const stateTimers=new WeakMap();
-function flashState(fold, text){
+function flashState(fold, text, stay){
   const el=fold&&fold.querySelector('.st-state'); if(!el) return;
   el.textContent=text; el.classList.add('is-on');
   clearTimeout(stateTimers.get(el));
-  stateTimers.set(el, setTimeout(()=>{ el.classList.remove('is-on'); el.textContent=''; }, 4000));
+  // stay＝消さずに出しておく（戻した書きかけ：まだ保存していないことが分かるように。保存の合図で置き換わる）
+  if(!stay) stateTimers.set(el, setTimeout(()=>{ el.classList.remove('is-on'); el.textContent=''; }, 4000));
 }
+const RECOVERED='書きかけを戻しました。欄を離れると保存します';
 
 /* ---- お願いの文・角度の保存（欄の change） ---- */
 async function commitPrompt(el){
@@ -105,37 +144,72 @@ async function commitPrompt(el){
   flashState(el.closest('.st-fold'), emptied?'空だったので、はじめの文に戻しました':'保存しました');
 }
 async function commitAngle(el){
-  const fold=el.closest('.angle-item'), a=fold&&angleById(fold.dataset.id);
-  // 保存のときは、いまの設定から id で引き直す（同期の受信で設定が入れ替わっていても、書いた内容を落とさない）
-  if(!a) return;
-  if(el.dataset.angle==='name'){
-    a.name=el.value.trim()||a.name; el.value=a.name;
-    fold.querySelector('.a-title').textContent=a.name;
-  } else a.text=el.value.trim();
-  draft.clear('angle:'+a.id+':'+el.dataset.angle);
+  const fold=el.closest('.angle-item'); if(!fold) return;
+  const field=el.dataset.angle, id=fold.dataset.id;
+  // 保存のときは、いまの設定から引き直す（同期の受信で設定が入れ替わっていても、書いた内容を落とさない）
+  const a=angleOfFold(fold);
+  if(!a){
+    // 書いていた角度が、もう無い（ほかの端末で消された）：控えを片づけ、一覧を合わせて知らせる
+    if(!angleById(id)){ draft.clear('angle:'+id+':name'); draft.clear('angle:'+id+':text'); toast('この角度は、ほかの端末で消されています'); }
+    if(el.blur&&document.activeElement===el) el.blur();
+    renderAngles();
+    return;
+  }
+  const i=(settings.anglePrompts||[]).indexOf(a);
+  if(field==='name'){ a.name=el.value.trim()||a.name; el.value=a.name; }
+  else a.text=el.value.trim();
+  draft.clear('angle:'+a.id+':'+field);
   await saveSettings();
-  flashState(fold, '保存しました');
+  renderAngles();   // 書いている間に届いていた変更（ほかの角度の改名・増減）を、一覧に映す
+  flashState(angleFolds()[i]||fold, '保存しました');
 }
-// 保存の前に読み直して残った書きかけを、欄へ戻してそのまま保存する（設定をひらいたとき）
-async function recoverDrafts(){
-  let dirty=false, first=null;
+/* 欄を離れたとき（focusout）。change が来ない場合の受け皿：
+   - 控え（書きかけ）がある欄＝利用者が書いた文（戻した書きかけに触れずに離れた、など）→ 保存済みの値と違えば保存する。
+   - 控えが無い欄＝利用者は変えていない → 保存しない。フォーカスの間に届いた新しい値（同期）を、ここで欄に映す。 */
+function commitIfChanged(el){
+  if(el.dataset.prompt){
+    const key=el.dataset.prompt;
+    if(draft.get('prompt:'+key)!==null){ if(el.value!==settings[key]) return commitPrompt(el); draft.clear('prompt:'+key); return; }
+    if(el.value!==settings[key]) el.value=settings[key];
+    return;
+  }
+  const fold=el.closest('.angle-item'); if(!fold) return;
+  const a=angleOfFold(fold), f=el.dataset.angle;
+  if(!a) return commitAngle(el);   // 角度が無くなっている：知らせて一覧を合わせる
+  if(draft.get('angle:'+a.id+':'+f)!==null){
+    if(f==='name'?(!!el.value.trim()&&el.value.trim()!==a.name):(el.value.trim()!==a.text)) return commitAngle(el);
+    draft.clear('angle:'+a.id+':'+f);
+  }
+  if(el.value!==a[f]) el.value=a[f];
+  renderAngles();
+}
+// 保存の前に読み直して残った書きかけを、欄へ戻す（設定をひらいたとき）。ここでは保存しない
+function recoverDrafts(){
+  let first=null;
   for(const [id,key] of PROMPTS){
     const v=draft.get('prompt:'+key); if(v===null) continue;
-    draft.clear('prompt:'+key);
-    if(v===settings[key]) continue;
-    const el=$(id); el.value=setPrompt(key, v); dirty=true;
-    const fold=el.closest('.st-fold'); fold.open=true; flashState(fold,'書きかけを保存しました'); first=first||fold;
+    if(v===settings[key]){ draft.clear('prompt:'+key); continue; }
+    const el=$(id);
+    if(document.activeElement!==el&&el.value!==v) el.value=v;
+    const fold=el.closest('.st-fold'); fold.open=true; flashState(fold, RECOVERED, true); first=first||fold;
   }
+  let any=false;
   for(const k of draft.keys()){
     const m=/^angle:(.+):(name|text)$/.exec(k); if(!m) continue;
-    const v=draft.get(k); draft.clear(k);
-    const a=angleById(m[1]); if(!a||v===null||v.trim()===a[m[2]]) continue;
-    a[m[2]]=v.trim(); dirty=true;
-    renderAngles();
-    const fold=[...document.querySelectorAll('#angleList .angle-item')].find(d=>d.dataset.id===m[1]);
-    if(fold){ fold.open=true; flashState(fold,'書きかけを保存しました'); first=first||fold; }
+    const v=draft.get(k), a=angleById(m[1]);
+    if(!a||v===null||v.trim()===a[m[2]]){ draft.clear(k); continue; }
+    any=true;
   }
-  if(dirty){ await saveSettings(); if(first) scrollTo(first); }
+  if(any){
+    renderAngles();   // 控えを欄に映す（fillAngleFields）
+    const seen=new Set();
+    for(const fold of angleFolds()){
+      const id=fold.dataset.id; if(seen.has(id)) continue; seen.add(id);
+      if(draft.get('angle:'+id+':name')===null&&draft.get('angle:'+id+':text')===null) continue;
+      fold.open=true; flashState(fold, RECOVERED, true); first=first||fold;
+    }
+  }
+  if(first) scrollTo(first);
 }
 
 /* ============ 書き出し（Markdown） ============ */
@@ -281,6 +355,7 @@ function gotoSection(name){
 function setDateLimits(){ $('exFrom').max=$('exTo').max=todayKey; }
 
 /* ============ mount（main.js が、保存庫の準備と各画面の取り付けのあとに呼ぶ） ============ */
+let adding=false;
 export async function mount(){
   const root=$('settingsSheet');
   await loadSettings();
@@ -294,11 +369,16 @@ export async function mount(){
       await saveSettings();
     },
     'st-angle-add':async()=>{
-      const a=await addAngle();
-      const active=document.activeElement; if(active&&active.blur) active.blur();
-      renderAngles();
-      const fold=[...root.querySelectorAll('#angleList .angle-item')].find(d=>d.dataset.id===a.id);
-      if(fold){ fold.open=true; scrollTo(fold); const n=fold.querySelector('[data-angle="name"]'); n.focus({preventScroll:true}); n.select(); }
+      // 続けて押されても 1 回にまとめる（同じ瞬間に足すと id（'u'+時刻）が重なる）
+      if(adding) return;
+      adding=true;
+      try{
+        const a=await addAngle();
+        const active=document.activeElement; if(active&&active.blur) active.blur();
+        renderAngles();
+        const fold=angleFolds()[(settings.anglePrompts||[]).indexOf(a)]||angleFolds().find(d=>d.dataset.id===a.id);
+        if(fold){ fold.open=true; scrollTo(fold); const n=fold.querySelector('[data-angle="name"]'); n.focus({preventScroll:true}); n.select(); }
+      } finally { adding=false; }
     },
     'st-angle-del':async el=>{
       const fold=el.closest('.angle-item'), id=fold.dataset.id;
@@ -328,12 +408,13 @@ export async function mount(){
   kit.on(root,'change','#remTime', async el=>{ settings.remTime=el.value; await saveSettings(); });
   kit.on(root,'change','[data-prompt]', el=>commitPrompt(el));
   kit.on(root,'change','[data-angle]', el=>commitAngle(el));
+  kit.on(root,'focusout','[data-prompt],[data-angle]', el=>commitIfChanged(el));
   kit.on(root,'input','[data-prompt]', el=>{
     const key=el.dataset.prompt;
     if(el.value===settings[key]) draft.clear('prompt:'+key); else draft.set('prompt:'+key, el.value);
   });
   kit.on(root,'input','[data-angle]', el=>{
-    const fold=el.closest('.angle-item'), a=fold&&angleById(fold.dataset.id); if(!a) return;
+    const fold=el.closest('.angle-item'), a=fold&&angleOfFold(fold); if(!a) return;
     const k='angle:'+a.id+':'+el.dataset.angle;
     if(el.value===a[el.dataset.angle]) draft.clear(k); else draft.set(k, el.value);
   });
