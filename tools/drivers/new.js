@@ -22,7 +22,12 @@ module.exports=function createDriver(page){
   },{sel,value,ev});
   const blur=()=>page.evaluate(()=>{ const a=document.activeElement; if(a&&a!==document.body&&a.blur) a.blur(); });
   // 切り替え（画面・日付）の描き直しが済むまで待つ
-  const settled=()=>page.evaluate(()=>window.__fumi.shell.settled());
+  // 切り替えの動き（View Transition）が終わるまでも待つ。動きの間は画面の中身が擬似要素の下にあり、
+  // その間に押すと Playwright が当たらないとみて送り位置を変えて押し直す（撮るたびに送り位置が変わっていた原因）。
+  const settled=async()=>{
+    await page.evaluate(()=>window.__fumi.shell.settled());
+    await page.waitForFunction(()=>!document.getAnimations().some(a=>a.effect&&String(a.effect.pseudoElement||'').startsWith('::view-transition')), null, {timeout:5000}).catch(()=>{});
+  };
   const dismissToast=()=>page.evaluate(()=>{ if(window.__fumi&&window.__fumi.kit) window.__fumi.kit.dismissToast(); });
   const activeScreen=()=>page.evaluate(()=>window.__fumi.shell.getScreen());
   const row=id=>$(`#murmurFeed .murmur[data-id="${id}"]`);

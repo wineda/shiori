@@ -282,7 +282,17 @@ async function runEdgeShots(browser, base, driver, errors){
         // 呟き：28 件の日（長い英数字・長文・手書き・あとから・追伸・結果）。一番下まで送っても入力欄と日付ナビが残る
         await step('m1-murmur-many', async()=>{ await d.closeSheets(); await d.gotoScreen('murmur'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
         await step('m2-murmur-many-bottom', async()=>{ await d.scrollToBottom(); });
-        await step('m3-murmur-many-selected', async()=>{ await d.selectMurmur('mb3'); await page.evaluate(()=>{ const a=document.activeElement; if(a&&a.blur) a.blur(); const li=document.querySelector('#murmurFeed .murmur.is-selected'), s=document.querySelector('#screen-murmur'); s.scrollTop+=li.getBoundingClientRect().top-s.getBoundingClientRect().top-140; }); });
+        await step('m3-murmur-many-selected', async()=>{ await d.selectMurmur('mb3');
+          // 選んだ行を本文の上から 140px に送る。行は content-visibility:auto で、画面に入った行から本当の高さに描き直されるので、
+          // 1 回の送りでは位置が描画の進みしだいで変わる。位置が落ち着くまで、描画を 2 回待っては合わせ直す
+          await page.evaluate(async()=>{ const a=document.activeElement; if(a&&a.blur) a.blur();
+            const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            const s=document.querySelector('#screen-murmur');
+            for(let i=0;i<10;i++){ const li=document.querySelector('#murmurFeed .murmur.is-selected');
+              const dy=Math.round(li.getBoundingClientRect().top-s.getBoundingClientRect().top-140);
+              if(!dy&&i) break; s.scrollTop+=dy; await frame(); } });
+          // 押した所にマウスが残ると、送ったあとにその下へ来た行が hover の面になる（押した位置は選ぶ前の送り位置しだいで変わる）。行の無い所へ逃がす
+          await page.mouse.move(1,1); });
         await page.keyboard.press('Escape'); await d.gotoDay(L.TODAY);
         await step('r1-reflect-many', async()=>{ await d.gotoScreen('reflect'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
         await step('r2-reflect-many-all', async()=>{ await d.showAllGathered(); });
