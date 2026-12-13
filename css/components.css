@@ -9,6 +9,8 @@
      見た目は 24px のアイコン、当たりは 44×44。aria-label 必須。アイコンは <svg class="ico"><use href="#i-…"/></svg>（index.html 冒頭の symbol）。
    ■ 入力欄  <input class="field"> / <textarea class="field"> / <select class="field">
      枠を持つ器の中に素の入力を置くときは、器に .field-box（:focus-within で同じフォーカス表現）。文字は 16px 以上。
+     フォーカスの表現は 1 通り：枠が紅＋にじみ（--ring）に加えて、キーボードで入ったとき（:focus-visible）はボタンと同じ輪（2px の --focus）。
+     .field-box は中の入力が :focus-visible のとき器に輪を付ける。強制カラーでは輪を Highlight で描く。
    ■ カード  .card（便箋そのもの：届いた文・書く欄・便り）／.card--quiet（線なしの沈んだ面：素材の一覧）／.card--dashed（空の器）
    ■ リスト行  .list-row（左に印、中に .list-row-main（.list-row-title / .list-row-sub）、右に操作）。押せる行は <button class="list-row">。
    ■ 小見出し  <h2 class="section-label">きょうの呟き</h2>（罫を引くなら data-rule）
@@ -101,7 +103,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:var(--sp-8);
   background-image:linear-gradient(45deg,transparent 50%,var(--ink-mute) 50%),linear-gradient(135deg,var(--ink-mute) 50%,transparent 50%);
   background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .field:focus,.field-box:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
-.field:focus-visible{outline:none}
+.field:focus-visible,.field-box:has(:is(input,textarea):focus-visible){outline:2px solid var(--focus);outline-offset:1px}
 /* 枠を持つ器（中の入力は素のまま） */
 .field-box{
   display:flex;align-items:center;gap:var(--sp-2);
@@ -207,6 +209,8 @@ dialog.sheet{
   box-shadow:var(--shadow-3);
   overscroll-behavior:contain;
 }
+/* 動きの時間：スマホの下からのシートは 開く --dur-3／閉じる --dur-2（動く距離が長い）。
+   窓（600px 以上のシート）と確認ダイアログは 開く --dur-2／閉じる --dur-1（背面の暗がりも同じ時間）。 */
 dialog.sheet[open]{display:flex;animation:sheet-up var(--dur-3) var(--ease-out)}
 dialog.sheet::backdrop,dialog.dialog::backdrop{background:var(--scrim)}
 dialog.sheet[open]::backdrop,dialog.dialog[open]::backdrop{animation:fade-in var(--dur-3) var(--ease-out)}
@@ -248,8 +252,10 @@ dialog.sheet.is-settling{animation:none;transition:translate var(--dur-2) var(--
     max-height:min(86dvh, 780px);border-radius:var(--r-lg);
   }
   dialog.sheet{border:1px solid var(--window-line)}   /* 暗い配色では、暗くした背面との境に罫を 1 本（明るい配色では透明） */
-  dialog.sheet[open]{animation-name:window-in}
-  dialog.sheet.is-closing{animation-name:window-out}
+  dialog.sheet[open]{animation-name:window-in;animation-duration:var(--dur-2)}
+  dialog.sheet.is-closing{animation-name:window-out;animation-duration:var(--dur-1)}
+  dialog.sheet[open]::backdrop{animation-duration:var(--dur-2)}
+  dialog.sheet.is-closing::backdrop{animation-duration:var(--dur-1)}
   .sheet-grip{display:none}
   .sheet-head{padding-top:var(--sp-3);touch-action:auto}
   .sheet-body{padding-bottom:var(--sp-8)}
@@ -271,6 +277,9 @@ dialog.dialog{
 }
 dialog.dialog[open]{animation:window-in var(--dur-2) var(--ease-out)}
 dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwards}
+dialog.dialog[open]::backdrop{animation-duration:var(--dur-2)}
+dialog.dialog.is-closing::backdrop{animation-duration:var(--dur-1)}
+.dialog-copy{margin-top:var(--sp-3);font-size:var(--fs-13);line-height:var(--lh-ui);resize:none;max-height:40dvh}
 .dialog-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight);margin-bottom:var(--sp-3);text-wrap:balance;word-break:auto-phrase}
 .dialog-body{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);margin-bottom:var(--sp-5);white-space:pre-line}
 .dialog-note{
@@ -405,5 +414,6 @@ dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上で
   .btn:disabled{border-style:dashed}
   .step-num{border:1px solid CanvasText}
   .step.is-done .step-num,.step-num.is-done{background:Highlight;color:HighlightText}
+  .field:focus-visible,.field-box:has(:is(input,textarea):focus-visible){outline:2px solid Highlight;outline-offset:1px}
 }
 }
