@@ -11,8 +11,8 @@
   --focus: #98434b;
 
   /* type */
-  --font-display: 'Newsreader Variable', 'Shippori Mincho', 'Iowan Old Style', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
-  --font-letter: 'Newsreader Variable', 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
+  --font-display: 'Newsreader Variable', 'Newsreader', 'Shippori Mincho', 'Iowan Old Style', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
+  --font-letter: 'Newsreader Variable', 'Newsreader', 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
   --font-ui: system-ui, -apple-system, 'Segoe UI', 'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
 
   --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.86rem);
