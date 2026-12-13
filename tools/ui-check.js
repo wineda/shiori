@@ -204,8 +204,10 @@ async function runMidnight(browser, base){
     check('midnight','出し終えたら、その日はふつうの過去日に戻る（控えも残らない）', !after.dengonShown&&!after.held&&after.drafts.length===0&&after.min===dayAfter, after);
     await page.evaluate(()=>window.__fumi.shell.gotoToday()); await settled(page);
     await d.gotoScreen('murmur');
+    // 結ばれたままのカードは本文を画面に出さない（ひらくまで）。どの文のカードかは、画面の状態と記録で見る
     const arrived=await d.arrivedLetter();
-    check('midnight','出した伝言は、新しい「きょう」に届いている', arrived.state!=='none'&&arrived.text==='またぐ前に書いた伝言', arrived);
+    const which=await page.evaluate(()=>{ const st=window.__fumi.state.dengonState, l=st&&window.__fumi.LETTERS.find(x=>x.to===st.to); return l?{to:l.to, text:l.text}:null; });
+    check('midnight','出した伝言は、新しい「きょう」に届いている（結ばれたまま。本文は画面に出ていない）', arrived.state==='closed'&&arrived.text===null&&!!which&&which.to===tomorrow&&which.text==='またぐ前に書いた伝言', {arrived, which});
     await ctx.close();
   }
   // 7) またいだあと出さずに「きょうへ」移る：伝言の控えは捨てず、新しい「あした」あてに残る
@@ -290,11 +292,10 @@ async function runDraft(browser, base){
   const todayMurmurs=[...seed['journal:day:'+L.TODAY].murmurs].sort((a,b)=>b.ts-a.ts);
   // 呟き（入力欄）と行内の追伸
   await page.locator('#murmurInput').fill(M);
-  await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[0].id}"] .track`).click();
-  await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[0].id}"] .act.tsn`).click();
-  await page.locator('#murmurFeed .tsn-box .tsn-input').fill(T);
+  await d.openMurmurEditor(todayMurmurs[0].id,'tsn');
+  await page.locator('#murmurFeed .mm-editor .mm-input').fill(T);
   await refresh();
-  check('draft','同期受信の描き直し：行内の追伸（入力中）が残る', (await page.locator('#murmurFeed .tsn-box .tsn-input').count())===1&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  check('draft','同期受信の描き直し：行内の追伸（入力中）が残る', (await page.locator('#murmurFeed .mm-editor .mm-input').count())===1&&(await val('#murmurFeed .mm-editor .mm-input'))===T);
   check('draft','同期受信の描き直し：呟きの入力欄が残る', (await val('#murmurInput'))===M);
   // 振り返りと伝言
   await d.gotoScreen('reflect');
@@ -313,21 +314,21 @@ async function runDraft(browser, base){
   await d.gotoDay(L.TODAY);
   check('draft','日付移動：別の日には紛れず、戻ると残っている', other!==R&&(await val('#reflectInput'))===R&&(await val('#dengonInput'))===G, {otherDay:other.slice(0,12)});
   await d.gotoScreen('murmur');
-  check('draft','タブ移動のあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  check('draft','タブ移動のあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await val('#murmurFeed .mm-editor .mm-input'))===T);
   const ls=await L.dumpLS(page);
   const draftKeys=Object.keys(ls).filter(k=>k.startsWith('fumi:draft:')).sort();
   check('draft','控えは localStorage の fumi:draft:* だけ（IndexedDB は変わらない）', draftKeys.length>=4&&raw(await L.waitIdle(page))===raw(idb0), draftKeys);
   // 再読み込み
   await page.reload();
   await d.waitReady();
-  check('draft','再読み込みのあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await page.locator('#murmurFeed .tsn-box .tsn-input').count())===1&&(await val('#murmurFeed .tsn-box .tsn-input'))===T);
+  check('draft','再読み込みのあとも残る（呟き・行内の追伸）', (await val('#murmurInput'))===M&&(await page.locator('#murmurFeed .mm-editor .mm-input').count())===1&&(await val('#murmurFeed .mm-editor .mm-input'))===T);
   await d.gotoScreen('reflect');
   check('draft','再読み込みのあとも残る（振り返り・伝言とあて先）', (await val('#reflectInput'))===R&&(await val('#dengonInput'))===G&&(await page.evaluate(()=>window.__fumi.state.dengonDest))===D(5));
   // 保存すると控えが消える
   await d.saveReflection();
   await L.waitIdle(page);
   await d.gotoScreen('murmur');
-  await page.locator('#murmurFeed .tsn-box .edit-save').click();
+  await page.locator('#murmurFeed .mm-editor [data-action="mm-save"]').click();
   await L.waitIdle(page);
   await page.locator('#postBtn').click();
   const dump=await L.waitIdle(page);
@@ -372,10 +373,10 @@ async function runKeys(browser, base){
   check('keys','/ で「ことばで探す」をひらき（画面は変えない）、Esc で閉じる', s1.screen==='history'&&s1.open&&s1.active==='searchInput'&&!s2, s1);
   // 行は Tab で届き、Enter で選べる
   const first=page.locator('#murmurFeed .murmur').first();
-  await first.focus(); await page.keyboard.press('Enter');
-  const sel=await first.evaluate(el=>el.classList.contains('selected'));
+  await first.locator('.mm-text').focus(); await page.keyboard.press('Enter');
+  const sel=await first.evaluate(el=>el.classList.contains('is-selected'));
   await page.keyboard.press('Escape');
-  check('keys','呟きの行：Enter で選び、Esc で解く', sel&&!(await first.evaluate(el=>el.classList.contains('selected'))));
+  check('keys','呟きの行：Enter で選び、Esc で解く', sel&&!(await first.evaluate(el=>el.classList.contains('is-selected'))));
   await d.gotoScreen('history');
   const cell=page.locator(`#calGrid .cal-day[data-ds="${D(-1)}"]`);
   await cell.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
