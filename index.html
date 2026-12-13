@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/shell.css">
 <link rel="stylesheet" href="css/legacy.css">
+<link rel="stylesheet" href="css/screens.css">
 </head>
 <body>
 <!-- 線画アイコン（24px 格子・線幅 1.5）。<svg class="ico"><use href="#i-…"/></svg> で使う -->
@@ -35,6 +36,11 @@
   <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9.5 5V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V5"/><path d="M9.5 11h5M9.5 15h3"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 18.5H7a4 4 0 1 1 .64-7.95A5.5 5.5 0 0 1 18.4 9.7 4.4 4.4 0 0 1 17.5 18.5z"/></symbol>
 </svg>
 
@@ -80,7 +86,8 @@
     <button class="nav-item" type="button" data-screen="fubako" data-action="nav"><svg class="ico" aria-hidden="true"><use href="#i-fubako"/></svg><span class="nav-label">文箱</span></button>
     <span class="nav-spacer" aria-hidden="true"></span>
     <button class="nav-item nav-settings" id="openSettingsRail" type="button" data-action="open-settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">設定</span></button>
-    <div class="nav-foot" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd>日をめくる<br><kbd>N</kbd>呟く　<kbd>/</kbd>探す</div>
+    <!-- キー操作の手引き：いまの画面で実際に効くものだけ（中身は js/ui/shell.js が画面ごとに入れる） -->
+    <div class="nav-foot" id="navFoot" aria-hidden="true"></div>
   </nav>
 
   <main class="main" id="main">
@@ -232,36 +239,43 @@
       </div>
     </section>
 
-    <!-- SCREEN: UTSUROI -->
+    <!-- SCREEN: UTSUROI（うつろい）期間と角度をえらび、AI の読み解きを読む。中身は js/ui/utsuroi.js -->
     <section class="screen" id="screen-utsuroi" aria-label="うつろい">
       <div class="pad">
-        <div class="u-seg" id="uSeg" role="group" aria-label="読み解く期間">
-          <button data-p="week">今週</button>
-          <button data-p="month">今月</button>
-          <button data-p="custom">期間を選ぶ</button>
+        <div class="u-controls">
+          <div class="segmented" id="uSeg" role="group" aria-label="読み解く期間">
+            <button type="button" data-action="u-period" data-p="week" aria-pressed="true">今週</button>
+            <button type="button" data-action="u-period" data-p="month" aria-pressed="false">今月</button>
+            <button type="button" data-action="u-period" data-p="custom" aria-pressed="false">期間を選ぶ</button>
+          </div>
+          <div class="u-range" id="uRange" hidden>
+            <div><label class="field-label" for="uFrom">開始</label><input type="date" class="field" id="uFrom"></div>
+            <div><label class="field-label" for="uTo">終了</label><input type="date" class="field" id="uTo"></div>
+          </div>
+          <div class="u-angle" id="uAngleRow">
+            <label class="field-label" for="uAngle">読み解きの角度</label>
+            <select class="field" id="uAngle"></select>
+          </div>
         </div>
-        <div class="u-range" id="uRange" style="display:none">
-          <div><label class="ex-l" for="uFrom">開始</label><input type="date" class="ex-date" id="uFrom"></div>
-          <div><label class="ex-l" for="uTo">終了</label><input type="date" class="ex-date" id="uTo"></div>
-        </div>
-        <div class="u-angle" id="uAngleRow">
-          <label class="ex-l" for="uAngle">読み解きの角度</label>
-          <select class="u-angle-sel" id="uAngle"></select>
-        </div>
+        <!-- いま選んでいる期間・角度の読み解き（無ければ「読み解いてもらう」） -->
         <div id="uReviewArea"></div>
+        <!-- これまでの読み解き（journal:insight:* を読むだけ） -->
+        <div id="uPastArea"></div>
       </div>
     </section>
 
-    <!-- SCREEN: FUBAKO（文箱）AIの読み解き・解析を便りとして仕舞う -->
+    <!-- SCREEN: FUBAKO（文箱）AIの読み解き・解析を便りとして仕舞う。中身は js/ui/fubako.js -->
     <section class="screen" id="screen-fubako" aria-label="文箱">
       <div class="pad">
         <div class="fb-tools">
-          <div class="fb-search">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
-            <input id="fbSearch" type="search" placeholder="ことばで探す" aria-label="文箱をことばで探す">
+          <div class="field-box search-field">
+            <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="fbSearch" type="search" placeholder="文箱をことばで探す" aria-label="文箱をことばで探す" enterkeyhint="search" autocomplete="off">
+            <button class="icon-btn" id="fbSearchClear" type="button" aria-label="探すことばを消す" data-action="fb-clear" hidden><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
           </div>
-          <button class="fb-add" id="fbAdd" type="button" aria-label="文箱に仕舞う"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button class="btn btn--primary fb-add" id="fbAdd" type="button" data-action="fb-add" aria-label="貼り付けて仕舞う"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>仕舞う</span></button>
         </div>
+        <p class="fb-count" id="fbCount" role="status" aria-live="polite"></p>
         <div id="fbList"></div>
       </div>
     </section>
@@ -282,7 +296,7 @@
   <div class="sheet-body" id="detailBody"></div>
 </dialog>
 
-<!-- AI 共有シート（下書き・読み解き） -->
+<!-- AI 共有シート（下書き・読み解きで共通）。① お願いを渡す → ② 返事を貼る → ③ 反映。中身は js/ui/share.js -->
 <dialog class="sheet" id="importSheet" aria-labelledby="impTitle">
   <div class="sheet-grip" aria-hidden="true"></div>
   <header class="sheet-head">
@@ -292,10 +306,38 @@
     </div>
     <button class="icon-btn" type="button" data-sheet-close aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
   </header>
-  <div class="sheet-body" id="importBody"></div>
+  <div class="sheet-body" id="importBody">
+    <ol class="steps">
+      <li class="step" id="bStep1">
+        <h3 class="step-title"><span class="step-num" aria-hidden="true">1</span><span class="visually-hidden">手順 1：</span>お願いを AI に渡す</h3>
+        <label class="field-label" for="bridgePrompt">AI へのお願い（ここで書き換えられます）</label>
+        <textarea class="field share-prompt" id="bridgePrompt"></textarea>
+        <details class="share-context" id="bContextWrap">
+          <summary>いっしょに送る記録を見る</summary>
+          <div class="share-context-body" id="bContext" tabindex="0" role="group" aria-label="いっしょに送る記録"></div>
+        </details>
+        <div class="share-actions">
+          <button class="btn btn--secondary" id="bShare" type="button" data-action="b-share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>AIアプリに共有</button>
+          <button class="btn btn--secondary" id="bCopy" type="button" data-action="b-copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>まとめてコピー</button>
+        </div>
+        <p class="field-hint">AI アプリ（Claude・ChatGPT・Gemini など）に渡し、返ってきた文章をコピーして、ここへ戻ってきてください。</p>
+      </li>
+      <li class="step" id="bStep2">
+        <h3 class="step-title"><span class="step-num" aria-hidden="true">2</span><span class="visually-hidden">手順 2：</span><label for="bPaste">AI の返事を貼る</label></h3>
+        <textarea class="field share-paste" id="bPaste" placeholder="ここに AI の文章を貼り付け"></textarea>
+        <button class="btn btn--quiet btn--sm" id="bPasteBtn" type="button" data-action="b-paste"><svg class="ico" aria-hidden="true"><use href="#i-paste"/></svg>クリップボードから貼り付ける</button>
+      </li>
+    </ol>
+  </div>
+  <footer class="sheet-foot">
+    <div class="step-foot">
+      <span class="step-num" aria-hidden="true">3</span>
+      <button class="btn btn--primary btn--block" id="bConfirm" type="button" data-action="b-confirm" data-primary disabled>反映する</button>
+    </div>
+  </footer>
 </dialog>
 
-<!-- 文箱の便り（全文・なおす・仕舞う） -->
+<!-- 文箱の便り（全文・なおす・仕舞う）。中身は js/ui/fubako.js -->
 <dialog class="sheet" id="fubakoSheet" aria-labelledby="fbTitle">
   <div class="sheet-grip" aria-hidden="true"></div>
   <header class="sheet-head">
@@ -306,6 +348,21 @@
     <button class="icon-btn" type="button" data-sheet-close aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
   </header>
   <div class="sheet-body" id="fbBody"></div>
+  <footer class="sheet-foot" id="fbFoot"></footer>
+</dialog>
+
+<!-- これまでの読み解き（うつろい）。中身は js/ui/utsuroi.js -->
+<dialog class="sheet" id="insightSheet" aria-labelledby="insTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <header class="sheet-head">
+    <div class="sheet-titles">
+      <h2 class="sheet-title" id="insTitle" tabindex="-1">読み解き</h2>
+      <p class="sheet-sub" id="insMeta"></p>
+    </div>
+    <button class="icon-btn" type="button" data-sheet-close aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="sheet-body" id="insBody"></div>
+  <footer class="sheet-foot" id="insFoot"></footer>
 </dialog>
 
 <!-- 設定（スマホは全画面、600px〜 は中央の窓） -->

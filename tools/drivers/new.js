@@ -64,7 +64,8 @@ module.exports=function createDriver(page){
     return item;
   }
   // AI 共有シートが（前回の中身ではなく）今回の中身で開くまで待つ。開く前に記録を集める非同期処理がある。
-  const bridgeReady=()=>page.waitForSelector('#importSheet[open] #bPaste');
+  // シートの枠は作り置き（index.html）なので、今回の中身を入れ終えた印（data-ready。js/ui/share.js）を待つ。
+  const bridgeReady=()=>page.waitForSelector('#importSheet[open][data-ready="1"] #bPaste');
   const PROMPT_ID={draft:'#setPromptDraft',week:'#setPromptWeek',month:'#setPromptMonth',custom:'#setPromptCustom',enikki:'#setPromptEnikki',shitae:'#setPromptShitae'};
   const toastOn=()=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
 
@@ -196,6 +197,10 @@ module.exports=function createDriver(page){
     async openDraftBridge(){ await $('#aiDraftBtn').click(); await bridgeReady(); },
     async saveInsight(text){ await d.openInsightBridge(); await $('#bPaste').fill(text); await $('#bConfirm').click(); await waitSheetClosed(); await page.waitForTimeout(100); },
     async keepInsight(){ await $('#uKeep').click(); },
+    // 「これまでの読み解き」の i 番目を開く（#insightSheet）
+    async openPastInsight(i){ await $('#uPastArea [data-action="u-open"]').nth(i||0).click(); await page.waitForSelector('#insightSheet[open]'); },
+    // AI 共有シートの貼り付け欄に入れる（反映はしない）
+    async fillBridgePaste(text){ await $('#bPaste').fill(text); },
 
     /* ---- 文箱 ---- */
     async addFubako(text){ await $('#fbAdd').click(); await $('#fbText').fill(text); await $('#fbSave').click(); await waitSheetClosed(); await page.waitForTimeout(100); },
@@ -207,7 +212,10 @@ module.exports=function createDriver(page){
       await $('#fbSave').click(); await waitSheetClosed(); await page.waitForTimeout(100);
     },
     async deleteFubako(id){ await d.openFubako(id); await $('#fbDel').click(); await waitSheetClosed(); await page.waitForSelector('.toast.is-on'); await page.waitForTimeout(100); },
-    async searchFubako(q){ await $('#fbSearch').fill(q); },
+    async searchFubako(q){ await $('#fbSearch').fill(q); await page.waitForTimeout(150); },
+    // ＋（貼り付けて仕舞う）のシートを開く／便りを開いて「なおす」を押す（どちらも仕舞わない）
+    async openFubakoNew(){ await $('#fbAdd').click(); await page.waitForSelector('#fubakoSheet[open] #fbText'); },
+    async openFubakoEditor(id){ await d.openFubako(id); await $('#fbEdit').click(); await page.waitForSelector('#fubakoSheet[open] #fbText'); },
 
     /* ---- 履歴・絵日記 ---- */
     async gotoMonth(ym){

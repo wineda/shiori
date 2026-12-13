@@ -36,6 +36,17 @@ const SCREENS=['murmur','reflect','history','utsuroi','fubako'];
 const TITLES={murmur:'呟き',reflect:'振り返り',history:'履歴',utsuroi:'うつろい',fubako:'文箱'};
 const DAY_SCREENS=new Set(['murmur','reflect']);
 const SEARCH_SCREENS=new Set(['murmur','history']);
+/* レールの下に出すキー操作の手引き。その画面で実際に効くものだけを書く（[キー, 効きめ, 出す条件のクラス]）。
+   ← →：呟き・振り返り＝日をめくる／履歴＝右の欄の日を前後へ（2 分割の幅のときだけ）。
+   /：呟き・振り返り・履歴・うつろい＝呟きの横断検索／文箱＝文箱の検索欄。N：どの画面からでも呟きの入力欄へ。 */
+const K_DAY=[['←','→'],'日をめくる'], K_NEW=[['N'],'呟く'], K_FIND=[['/'],'探す'];
+const KEY_HINTS={
+  murmur:[K_DAY, K_NEW, K_FIND],
+  reflect:[K_DAY, K_NEW, K_FIND],
+  history:[[['←','→'],'前後の日','nav-key--wide'], K_NEW, K_FIND],
+  utsuroi:[K_NEW, K_FIND],
+  fubako:[K_NEW, [['/'],'文箱を探す']]
+};
 const $=id=>document.getElementById(id);
 
 const app=kit.createStore({screen:'murmur', day:todayKey});
@@ -62,6 +73,8 @@ function renderChrome(){
   $('dayNav').hidden=!isDay;
   $('murmurSearchBtn').hidden=!SEARCH_SCREENS.has(name);
   $('app').dataset.screen=name;
+  const foot=$('navFoot');
+  if(foot) foot.innerHTML=kit.html`${(KEY_HINTS[name]||[]).map(([keys,label,cls])=>kit.html`<span class="nav-key ${cls||''}">${keys.map(k=>kit.html`<kbd>${k}</kbd>`)}${label}</span>`)}`;
   renderDayNav();
   updateScrolled();
 }

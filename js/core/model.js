@@ -367,6 +367,30 @@ export function insightKey(period, angleId, range){
 }
 export async function getInsight(k){ return k?await Store.get(k):null; }
 export async function saveInsight(k, text){ if(k) await Store.set(k, {text, at:Date.now()}); }
+// 保存キーを読み解く（読むだけ）：{period, date}（week / month）か {period:'custom', from, to}。角度は angleId（きほんは 'base'）。形が違えば null。
+export function parseInsightKey(k){
+  let m=String(k).match(/^journal:insight:(week|month):(\d{4}-\d{2}-\d{2})(?::a:(.+))?$/);
+  if(m) return {period:m[1], date:m[2], angleId:m[3]||'base'};
+  m=String(k).match(/^journal:insight:custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})(?::a:(.+))?$/);
+  if(m) return {period:'custom', from:m[1], to:m[2], angleId:m[3]||'base'};
+  return null;
+}
+/* これまでの読み解きの一覧（読むだけ。何も書かない・消さない）。
+   [{key, text, at, period, date | from,to, angleId, day}]。day は読み解いた日：week / month はキーの日付、
+   custom は保存時刻 at の日（at が無い・おかしいときは ''）。新しい順。 */
+export async function listInsights(){
+  const keys=(await Store.listAll()).filter(k=>k.startsWith('journal:insight:'));
+  const vals=await Promise.all(keys.map(k=>Store.get(k)));
+  const out=[];
+  keys.forEach((k,i)=>{
+    const v=vals[i], p=parseInsightKey(k);
+    if(!p||!v||typeof v.text!=='string') return;
+    const at=(typeof v.at==='number'&&isFinite(v.at))?v.at:0;
+    const day=p.period==='custom' ? (at>1e11?fmtKey(new Date(at)):'') : p.date;
+    out.push({key:k, text:v.text, at, day, ...p});
+  });
+  return out.sort((a,b)=>(a.day<b.day?1:a.day>b.day?-1:0)||(b.at-a.at)||(a.key<b.key?1:-1));
+}
 
 /* ============ 月の絵日記・下絵 ============
    保存は journal:enikki:YYYY-MM = {img, ts} ／ journal:shitae:YYYY-MM = {img?, wish?, ts}（月1枚）。 */
@@ -470,6 +494,12 @@ export async function restoreFubakoNote(snap){
   if(arr.some(x=>x.id===snap.item.id)) return false;
   arr.splice(Math.min(snap.index, arr.length), 0, cloneValue(snap.item));
   await Store.set('journal:fubako',arr);
+  return true;
+}
+// 読み解き：送り直して入れ替える前の値（{text, at}）を、同じキーへそのまま書き戻す
+export async function restoreInsight(k, value){
+  if(!k||!value||typeof value.text!=='string') return false;
+  await Store.set(k, cloneValue(value));
   return true;
 }
 // 月の絵日記（kind='enikki'）・下絵（kind='shitae'）。値を丸ごと控えて、丸ごと戻す。

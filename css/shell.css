@@ -200,7 +200,9 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
   .nav-item .ico{width:20px;height:20px}
   .nav-label{font-size:var(--fs-15);letter-spacing:.06em}
   .nav-item[aria-current="page"] .nav-label{font-weight:500}
-  .nav-foot{display:none;padding:var(--sp-3) var(--sp-3) 0;font-size:var(--fs-12);color:var(--ink-mute);line-height:2}
+  .nav-foot{display:none;flex-wrap:wrap;gap:0 var(--sp-3);padding:var(--sp-3) var(--sp-3) 0;font-size:var(--fs-12);color:var(--ink-mute);line-height:2}
+  .nav-key{white-space:nowrap}
+  .nav-key--wide{display:none}   /* 履歴の ← →：2 分割の幅（1100px 以上）でだけ効く */
   .nav-foot kbd{
     font-family:var(--sans);font-size:var(--fs-12);color:var(--ink-soft);
     border:1px solid var(--line-strong);border-radius:var(--r-xs);padding:0 5px;background:var(--surface);margin-right:2px;
@@ -209,7 +211,10 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
 }
 /* キー操作の手引きは、キーボードとマウスのある環境でだけ */
 @media (min-width:900px) and (hover:hover) and (pointer:fine){
-  .nav-foot{display:block}
+  .nav-foot{display:flex}
+}
+@media (min-width:1100px){
+  .nav-key--wide{display:inline}
 }
 @media (hover:hover){
   .nav-item:hover{background:var(--hover);color:var(--ink)}

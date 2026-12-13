@@ -20,6 +20,8 @@
      openSheet(el または id, {focus, onClose})   同時に開くシートは 1 枚（別のシートは先に閉じる）。
      closeSheet() → Promise                       Esc・背面タップ・[data-sheet-close]・下スワイプ（スマホ）でも閉じる。
      sheetOpen(id?)                               開いているか。閉じると、開いた要素へフォーカスが戻る。
+     focusLost()                                  フォーカスが行き場を失っているか（body・消えた要素・閉じたシートの中・押して消えるお知らせの中）。
+                                                  開いた要素を描き直しで入れ替えた画面は、onClose や描き直しのあとにこれを見て、同じ役目の要素へ戻す。
      confirmDialog({title, body, note, actions:[{label, value, kind, run}], cancelLabel}) → Promise<value | null>
                                                   不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
                                                   run を持つボタンは閉じずに run({setNote}) を呼ぶ（注記の差し替え用）。
@@ -41,6 +43,8 @@
      transition(更新する関数, 名前)   View Transition で包む（非対応・動きを減らす設定なら素直に実行）。名前は html[data-vt] に入る。
                                      何を動かすかは CSS で名前ごとに決める（html[data-vt="名前"] 器{view-transition-name:…}）。
                                      ページ全体は取り込まない（取り込んだ要素は動きの間 押せなくなる）。css/shell.css の「画面の切り替え」を参照。
+     canReadClipboard() / pasteInto(textarea)   クリップボードの文字を、欄のカーソル位置へ差し込む（「貼り付ける」ボタン用）。
+                                     読めた → true。読めない・許可されない・空 → false（「欄を長押しして貼り付け」を促す）。
      isTextField(el) */
 
 /* ============ テンプレート ============ */
@@ -181,6 +185,14 @@ function focusBack(el){
     try{ el.focus({preventScroll:true}); }catch(e){}
   }
 }
+// フォーカスが行き場を失っているか。閉じた直後の <dialog> の中の要素は、まだ activeElement のままなので見えているかで判断する。
+export function focusLost(){
+  const a=document.activeElement;
+  if(!a||a===document.body||!a.isConnected) return true;
+  if(a.closest('.toast')) return true;   // 押すと消えるお知らせのボタン
+  if(typeof a.checkVisibility==='function') return !a.checkVisibility({visibilityProperty:true});
+  return !a.getClientRects().length;
+}
 // 背面（::backdrop）を押したか。dialog 自身の余白を押したときと区別する。
 function onBackdrop(el, e){
   if(e.target!==el) return false;
@@ -236,7 +248,8 @@ export async function closeSheet(){
 function wireSheet(el){
   if(wired.has(el)) return; wired.add(el);
   el.addEventListener('cancel',e=>{ e.preventDefault(); closeSheet(); });          // Esc
-  el.addEventListener('close',()=>{ if(sheet&&sheet.el===el) finishClose(sheet); });   // ほかの経路で閉じられたとき
+  // ほかの経路で閉じられたとき。close イベントは閉じた次の描画で届くので、その間に開き直されていたら（el.open）古い知らせとして捨てる
+  el.addEventListener('close',()=>{ if(sheet&&sheet.el===el&&!el.open) finishClose(sheet); });
   el.addEventListener('click',e=>{
     if(onBackdrop(el,e)||(e.target.closest&&e.target.closest('[data-sheet-close]'))) closeSheet();
   });
@@ -558,6 +571,19 @@ export function autoGrow(el, opts){
   el.addEventListener('input',grow);
   grow();
   return grow;
+}
+
+/* クリップボードの文字を欄へ差し込む（選んでいる範囲があれば置き換える）。欄の input も起こすので、控え・ボタンの有効無効が追従する。 */
+export function canReadClipboard(){ return !!(navigator.clipboard&&typeof navigator.clipboard.readText==='function'); }
+export async function pasteInto(el){
+  let text='';
+  try{ text=await navigator.clipboard.readText(); }catch(e){ return false; }
+  if(!text) return false;
+  const len=el.value.length;
+  const s=typeof el.selectionStart==='number'?el.selectionStart:len, e=typeof el.selectionEnd==='number'?el.selectionEnd:len;
+  el.setRangeText(text, s, e, 'end');
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
 }
 
 /* 横スワイプ。誤爆しにくいように：横の動きが明確に優勢・十分な距離・短い時間・

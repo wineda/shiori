@@ -17,6 +17,10 @@ const VIEWS={
   phone:  {name:'phone',  viewport:{width:390,height:844},  deviceScaleFactor:2, isMobile:true,  hasTouch:true},
   tablet: {name:'tablet', viewport:{width:768,height:1024}, deviceScaleFactor:1, isMobile:true,  hasTouch:true},
   pc:     {name:'pc',     viewport:{width:1280,height:800}, deviceScaleFactor:1, isMobile:false, hasTouch:false},
+  // 崩れやすい幅の確認用（既定の撮影には入れない。harness shots --views=small,land）
+  small:  {name:'small',  viewport:{width:320,height:568},  deviceScaleFactor:2, isMobile:true,  hasTouch:true},
+  land:   {name:'land',   viewport:{width:844,height:390},  deviceScaleFactor:2, isMobile:true,  hasTouch:true},
+  wide:   {name:'wide',   viewport:{width:1440,height:900}, deviceScaleFactor:1, isMobile:false, hasTouch:false},
 };
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.md':'text/markdown; charset=utf-8'};

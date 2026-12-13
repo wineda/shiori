@@ -1,0 +1,142 @@
+/* 作り直した画面の CSS（画面ごとに見出しコメントで区切る）。
+   - 部品（ボタン・入力欄・カード・リスト行・シート・読む本文 .md など）は css/components.css。ここは「その画面での並べ方」だけ。
+   - 色・文字の大きさ・余白・角丸・影・動きは css/tokens.css の変数だけを使う。
+   - 12px 相当未満の文字、44px 未満の操作対象を作らない。 */
+@layer screens{
+
+/* ================================================================
+   うつろい：期間・角度・読み解き（js/ui/utsuroi.js）
+   ================================================================ */
+.u-controls{display:flex;flex-direction:column;gap:var(--sp-4);margin-bottom:var(--sp-6)}
+#uSeg>button{min-height:var(--h-md)}
+/* 開始 / 終了：入り切らなければ縦に積む */
+.u-range{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.u-range>div{flex:1 1 9.5em;min-width:0}
+.u-range .field{min-width:0;max-width:100%}
+/* 角度：ラベルと select を 1 行に。入り切らなければ select を次の段へ */
+.u-angle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.u-angle .field-label{margin:0;flex-shrink:0}
+.u-angle .field{flex:1 1 12em;width:auto;min-width:0;max-width:100%;text-overflow:ellipsis}
+
+/* 「AIに読み解いてもらう」 */
+.u-cta .btn{letter-spacing:var(--ls-head)}
+.u-cta .field-hint{text-align:center;margin-top:var(--sp-3);text-wrap:balance}
+
+/* 読み解きの便箋 */
+.u-letter{padding:var(--sp-5) var(--sp-5) var(--sp-3)}
+.u-letter-head{padding-bottom:var(--sp-3);margin-bottom:var(--sp-4);border-bottom:1px solid var(--line)}
+.u-letter-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight)}
+.u-letter-meta{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.u-letter-title+.u-letter-meta{margin-top:var(--sp-1);color:var(--ink-soft)}
+.u-letter-foot{
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);
+  min-height:var(--tap);margin-top:var(--sp-4);padding-top:var(--sp-2);border-top:1px solid var(--line);
+}
+.u-letter-foot>.btn--quiet{margin-left:calc(var(--sp-3) * -1)}
+.u-letter-gap{flex:1 1 auto}
+/* 仕舞ってある印（ボタンの代わり） */
+.u-kept{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--h-sm);font-size:var(--fs-13);color:var(--ink-soft)}
+.u-kept .ico{width:18px;height:18px;color:var(--accent)}
+
+/* 小見出しと、これまでの読み解き */
+.u-section{margin:var(--sp-8) 0 var(--sp-3)}
+.u-past{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2)}
+.u-past .list-row{min-height:60px}
+.u-past .list-row-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3)}
+.u-past-kind{font-size:var(--fs-12);color:var(--ink-mute)}
+.u-past .list-row-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.u-past .ico{width:20px;height:20px;color:var(--ink-mute)}
+.u-more{display:flex;margin:var(--sp-3) auto 0}
+#uReviewArea>.empty{padding-block:var(--sp-10)}
+
+/* ================================================================
+   文箱：一覧・検索・便りのシート（js/ui/fubako.js）
+   ================================================================ */
+/* 検索と「仕舞う」は、一覧を流しても上に残る */
+.fb-tools{
+  position:sticky;top:0;z-index:1;
+  display:flex;align-items:center;gap:var(--sp-2);
+  margin:calc(var(--sp-3) * -1) calc(var(--sp-1) * -1) 0;padding:var(--sp-3) var(--sp-1);
+  background:var(--paper);
+}
+.fb-tools .search-field{flex:1 1 auto}
+.fb-add{padding:0 var(--sp-4) 0 var(--sp-3)}
+.fb-count{min-height:1lh;margin:0 var(--sp-1) var(--sp-2);font-size:var(--fs-12);color:var(--ink-mute)}
+.fb-count:empty{display:none}
+.fb-list{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
+.fb-list>li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 132px}
+.fb-card{
+  display:flex;flex-direction:column;align-items:stretch;gap:var(--sp-1);width:100%;height:100%;
+  text-align:left;
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out);
+}
+.fb-card:active{background:var(--sunken)}
+.fb-top{display:flex;align-items:baseline;gap:var(--sp-3)}
+.fb-title{
+  flex:1;min-width:0;font-family:var(--hand);font-size:var(--fs-16);font-weight:600;letter-spacing:var(--ls-head);line-height:var(--lh-ui);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+}
+.fb-date{flex-shrink:0;font-size:var(--fs-12);color:var(--ink-mute);white-space:nowrap}
+.fb-from{display:block;min-width:0}
+.fb-from .badge{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.fb-body:empty{display:none}
+.fb-body{
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);white-space:pre-line;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;
+}
+@media (hover:hover){ .fb-card:hover{border-color:var(--control)} }
+/* 広い画面：2 列（縦の長さを半分に） */
+@media (min-width:1200px){
+  #screen-fubako .pad{max-width:960px}
+  .fb-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 便りのシート */
+#fubakoSheet .sheet-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.fb-note{
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);
+  background:var(--sunken);border-left:2px solid var(--accent);border-radius:var(--r-xs);
+  padding:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-4);
+}
+.fb-form{display:flex;flex-direction:column;gap:var(--sp-4)}
+.fb-form #fbTitleIn{font-family:var(--hand)}
+.fb-text{min-height:11em}
+.fb-paste{align-self:flex-start;margin-left:calc(var(--sp-3) * -1)}
+@media (min-width:600px){ #fubakoSheet,#insightSheet{width:min(680px, calc(100vw - var(--sp-12)))} }
+
+/* ================================================================
+   AI 共有シート（js/ui/share.js）：1 お願いを渡す → 2 返事を貼る → 3 反映
+   ================================================================ */
+.share-prompt{min-height:5.5em;max-height:200px;font-size:var(--fs-16);line-height:var(--lh-ui);overflow-y:auto}
+.share-paste{min-height:7em;max-height:280px;font-family:var(--hand);line-height:var(--lh-body);overflow-y:auto}
+.share-context{margin-top:var(--sp-2);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.share-context>summary{
+  display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);padding:0 var(--sp-3);
+  font-size:var(--fs-13);color:var(--ink-soft);list-style:none;border-radius:var(--r-md);
+}
+.share-context>summary::-webkit-details-marker{display:none}
+.share-context>summary::before{
+  content:"";width:7px;height:7px;flex-shrink:0;margin:0 var(--sp-1);
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;rotate:-45deg;
+  transition:rotate var(--dur-2) var(--ease-out);
+}
+.share-context[open]>summary::before{rotate:45deg}
+.share-context-body{
+  max-height:180px;overflow:auto;white-space:pre-wrap;
+  padding:var(--sp-3);border-top:1px solid var(--line);
+  font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);
+}
+.share-context-body:focus-visible{outline-offset:-2px}
+.share-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.share-actions .btn{flex:1 1 9em;border-radius:var(--r-md);padding-inline:var(--sp-3)}
+#bStep2 .btn--quiet{margin:var(--sp-1) 0 0 calc(var(--sp-3) * -1)}
+.step-title label{cursor:inherit}
+/* 手順 3：いつも見える下端 */
+.step-foot{display:flex;align-items:center;gap:var(--sp-3)}
+.step-foot .btn{flex:1}
+@media (min-width:600px){ #importSheet{width:min(640px, calc(100vw - var(--sp-12)))} }
+/* 背の低い画面（横向きのスマホ）：お願いの欄を低くして、貼り付け欄をすぐ下に */
+@media (max-height:500px){
+  .share-prompt{max-height:5.5em}
+  .steps{gap:var(--sp-4)}
+}
+}

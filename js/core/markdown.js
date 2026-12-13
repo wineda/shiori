@@ -6,7 +6,8 @@ export function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'
    外部ライブラリは使わない（オフライン方針）。escapeHtml 済みの文字列にだけ
    印を展開するので、貼り付けた内容がHTMLとして実行されることはない。
    対応：見出し(#〜####)・**強調**・*斜体*・`コード`・コードブロック・
-   箇条書き(-,*,・)・番号(1.)・引用(>)・表(|)・罫線(---)・リンク */
+   箇条書き(-,*,・)・番号(1.)・引用(>)・表(|)・罫線(---)・リンク
+   見出しは読み上げにも見出しとして伝わるよう role="heading" を付ける（置かれる場所が h2 の下なので、# は 3 段目から）。 */
 export function mdInline(s){
   return s
     .replace(/`([^`]+)`/g,'<code>$1</code>')
@@ -46,7 +47,7 @@ export function mdToHtml(src){
     let m;
     if(!t){ closeList(); }
     else if(/^(-{3,}|_{3,}|\*{3,})$/.test(t)){ closeList(); html+='<hr class="md-hr">'; }
-    else if((m=t.match(/^(#{1,4})\s+(.*)/))){ closeList(); html+='<div class="md-h md-h'+m[1].length+'">'+mdInline(m[2])+'</div>'; }
+    else if((m=t.match(/^(#{1,4})\s+(.*)/))){ closeList(); html+='<div class="md-h md-h'+m[1].length+'" role="heading" aria-level="'+(m[1].length+2)+'">'+mdInline(m[2])+'</div>'; }
     else if((m=t.match(/^&gt;\s?(.*)/))){ closeList(); html+='<blockquote class="md-q">'+mdInline(m[1])+'</blockquote>'; }
     else if((m=t.match(/^[-*・]\s+(.*)/))){ if(list!=='ul'){ closeList(); html+='<ul>'; list='ul'; } html+='<li>'+mdInline(m[1])+'</li>'; }
     else if((m=t.match(/^\d+[.)]\s+(.*)/))){ if(list!=='ol'){ closeList(); html+='<ol>'; list='ol'; } html+='<li>'+mdInline(m[1])+'</li>'; }

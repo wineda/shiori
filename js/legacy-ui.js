@@ -11,19 +11,18 @@
    - 保存先の日は、編集を始めたときの日（行内の入力欄は開いたときの ds を持つ）。 */
 import * as kit from './ui/kit.js';
 import * as shell from './ui/shell.js';
+import {openBridge, shareText} from './ui/share.js';
 import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, tomorrowKey, nextDayKey, agoLabel, aheadLabel} from './core/dates.js';
-import {escapeHtml, mdToHtml, mdStrip, msHighlight} from './core/markdown.js';
-import {DEFAULT_PROMPTS, digestArr, draftContext, insightPrompt, enikkiRequest, shitaeRequest} from './core/ai.js';
+import {escapeHtml, msHighlight} from './core/markdown.js';
+import {DEFAULT_PROMPTS, digestArr, draftContext, enikkiRequest, shitaeRequest} from './core/ai.js';
 import {getDay, echoMeta, timeValue,
   addMurmur, deleteMurmur, editMurmurTime, saveMurmurText, toggleKokoromi, saveResult, saveTsuishin, saveEchoText, deleteEcho,
-  saveReflectionData, calcStreak, gatherPeriod, gatherRange, searchMurmurs, resetDays,
+  saveReflectionData, calcStreak, gatherRange, searchMurmurs, resetDays,
   LETTERS, loadLetters, arrivedLetter, markLetterRead, replyToLetter, relayLetter, untieLetter, pendingLetters,
   settings, loadSettingsData, saveSettings, setPrompt, resetPromptsToDefault, addAngle, removeAngle,
-  getFubako, fubakoTitleOf, saveFubakoNote, newFubakoNote, deleteFubakoNote,
-  insightKey, getInsight, saveInsight,
   getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish, compressEnikkiImage, saveEnikkiImage,
   countDays, snapshotMurmur, restoreMurmur, snapshotEcho, restoreEcho, snapshotLetter, restoreLetter,
-  snapshotFubakoNote, restoreFubakoNote, snapshotMonthImage, restoreMonthImage, snapshotAngle, restoreAngle,
+  snapshotMonthImage, restoreMonthImage, snapshotAngle, restoreAngle,
   snapshotPrompts, restorePrompts} from './core/model.js';
 import {absorbToTomorrow} from './core/merge.js';
 import {buildExportMd, exportFileName, buildBackup, backupFileName, readBackup, restoreData} from './core/backup.js';
@@ -40,8 +39,6 @@ const isWide=()=>matchMedia(WIDE).matches;
 let murmurDay = todayKey;   // 呟き画面で表示・入力する日付
 let calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 let detailDay = null;       // 履歴の詳細シートで表示中の日付
-let utsuroiPeriod = 'week';
-let utsuroiAngle = 'base';   // うつろいで選んだ読み解きの角度（'base'=期間の既定プロンプト）
 function updatePostBtn(){
   const txt=document.getElementById('murmurInput').value.trim();
   document.getElementById('postBtn').disabled = !txt.length;
@@ -1074,14 +1071,6 @@ async function shareShitae(ym,wish){
   const text=shitaeRequest(settings, ym, wish, letters);
   await shareText(text);
 }
-// 共有（保険でクリップボードにも）
-async function shareText(text){
-  try{ await navigator.clipboard.writeText(text); }catch(e){}
-  try{
-    if(navigator.share) await navigator.share({text});
-    else toast('お願い文をコピーしました。AIアプリに貼り付けてください');
-  }catch(e){}
-}
 async function importEnikkiFile(file){
   const ym=(enikkiTarget&&enikkiTarget.ym)||calYMKey();
   try{
@@ -1152,7 +1141,7 @@ function renderAngleList(){
     div.querySelector('.angle-del').onclick=async()=>{
       const snap=snapshotAngle(a.id);
       if(!snap) return;
-      await kit.undoable(async()=>{ if(utsuroiAngle===a.id) utsuroiAngle='base'; await removeAngle(a.id); },
+      await kit.undoable(()=>removeAngle(a.id),
         ()=>restoreAngle(snap), '角度を消しました', {after:()=>renderAngleList()});
     };
     wrap.appendChild(div);
@@ -1239,10 +1228,8 @@ async function applyRestore(obj, mode){
   await loadSettings();
   await renderDay(true);
   await refreshMeta();
-  const s=shell.getScreen();
-  if(s==='history') renderCalendar();
-  if(s==='utsuroi') renderUtsuroi();
-  if(s==='fubako') renderFubako();
+  if(shell.getScreen()==='history') renderCalendar();
+  kit.bus.emit('data:changed');   // 作り直した画面（うつろい・文箱）は、これを聞いて描き直す
   toast(mode==='overwrite'?'上書きで復元しました':'マージして復元しました');
 }
 // 「まっさらに」：不可逆で稀な操作なので、消える量を見せて確認する
@@ -1275,55 +1262,8 @@ async function confirmResetPrompts(){
   });
   if(ok!=='reset') return;
   const snap=snapshotPrompts();
-  const after=async()=>{ await loadSettings(); if(shell.getScreen()==='utsuroi') renderUtsuroi(); };
+  const after=async()=>{ await loadSettings(); await kit.bus.emit('data:changed'); };
   await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); }, ()=>restorePrompts(snap), 'プロンプトを既定に戻しました', {after});
-}
-
-/* ============ AI 共有シート ============ */
-let bridgeCb=null;
-function openBridge(opts){
-  bridgeCb=opts.onResult||null;
-  document.getElementById('impTitle').textContent=opts.title||'AIに送る';
-  document.getElementById('impSub').textContent=opts.sub||'AIアプリに送って、結果を貼り付け';
-  const canShare=!!navigator.share;
-  const ctx=opts.contextText||'';
-  document.getElementById('importBody').innerHTML=`
-    <div class="imp-label">AIへのお願い（編集できます）</div>
-    <textarea class="imp-textarea imp-textarea--prompt" id="bridgePrompt" aria-label="AIへのお願い">${escapeHtml(opts.prompt||'')}</textarea>
-    ${ctx?`<div class="imp-label">いっしょに送る内容</div><div class="bridge-context">${escapeHtml(ctx)}</div>`:''}
-    <div class="share-row">
-      <button class="r-action" id="bShare" type="button"${canShare?'':' hidden'}>AIアプリに共有</button>
-      <button class="r-action" id="bCopy" type="button">まとめてコピー</button>
-    </div>
-    <div class="ai-note">共有先のAIアプリ（Claude / ChatGPT / Gemini など）で実行し、返ってきた文章をコピーして戻ってきてください。</div>
-    <div class="imp-divider">結果を貼り付け</div>
-    <textarea class="imp-textarea" id="bPaste" placeholder="${escapeHtml(opts.placeholder||'ここにAIの文章を貼り付け')}" aria-label="AIの文章を貼り付け"></textarea>
-    <button class="imp-confirm" id="bConfirm" type="button" data-primary disabled>${escapeHtml(opts.confirmLabel||'反映する')}</button>`;
-  const payload=()=>document.getElementById('bridgePrompt').value + (ctx?('\n\n'+ctx):'');
-  document.getElementById('bShare').onclick=async()=>{
-    const text=payload();
-    // §6: 共有時もお願いは常にクリップボードへ（共有先がテキストを落としても貼れるように）
-    try{ await navigator.clipboard.writeText(text); }catch(e){}
-    try{ if(navigator.share){ await navigator.share({text}); } else { toast('まとめてコピーしました'); } }catch(e){}
-  };
-  document.getElementById('bCopy').onclick=async()=>{
-    try{ await navigator.clipboard.writeText(payload()); toast('まとめてコピーしました'); }catch(e){ toast('コピーできませんでした'); }
-  };
-  const paste=document.getElementById('bPaste'), conf=document.getElementById('bConfirm');
-  // 貼り付けた文は、反映するまで控えておく（シートを閉じても消えない）
-  const dkey=opts.draftKey||null;
-  if(dkey){ const dv=kit.draft.get(dkey); if(dv!==null) paste.value=dv; kit.draft.bind(paste, dkey); }
-  const upd=()=>conf.disabled=!paste.value.trim(); paste.addEventListener('input',upd); upd();
-  conf.onclick=()=>{ const t=paste.value.trim(); if(!t) return; const cb=bridgeCb; bridgeCb=null; if(dkey) kit.draft.clear(dkey); closeSheets(); if(cb) cb(t); };
-  kit.openSheet('importSheet');
-  document.getElementById('importBody').scrollTop=0;
-}
-function insightHTML(text){
-  return `<div class="u-review"><div class="u-insight md">${mdToHtml(text)}</div>
-    <div class="u-actrow">
-      <button class="u-regen" id="uRegen">AIに送り直す</button>
-      <button class="u-keep" id="uKeep" type="button"><svg viewBox="0 0 24 24"><path d="M3 8l9-4.5L21 8v9.5A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M3 8h18"/></svg>文箱に仕舞う</button>
-    </div></div>`;
 }
 
 /* ============ 呟きの横断検索 ============
@@ -1378,204 +1318,14 @@ async function jumpToMurmur(ds,id){
   }
 }
 
-/* ============ 文箱（ふばこ） ============
-   AIからもらった読み解き・解析を「届いた便り」として仕舞う5つ目のタブ。
-   うつろいの読み解きは期間キャッシュで流れて消えるため、残したいものをここへ。
-   保存は journal:fubako（配列・同期とバックアップの対象）。 */
-let fubakoQuery='';
-async function renderFubako(){
-  const list=document.getElementById('fbList'); if(!list) return;
-  let arr=[...await getFubako()].sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const q=fubakoQuery.trim();
-  if(q) arr=arr.filter(n=>((n.title||'')+'\n'+(n.text||'')+'\n'+(n.from||'')).includes(q));
-  if(!arr.length){
-    list.innerHTML=`<div class="fb-empty">${q?'見つかりませんでした。':'文箱は、まだ空です。<br>うつろいの読み解きの下の「文箱に仕舞う」か、<br>右上の＋から貼り付けて仕舞えます。'}</div>`;
-    return;
-  }
-  list.innerHTML=arr.map(n=>`
-    <div class="fb-card" data-id="${escapeHtml(n.id)}" role="button" tabindex="0">
-      <div class="fb-top"><span class="fb-title">${escapeHtml(n.title||fubakoTitleOf(n.text))}</span><span class="fb-date">${escapeHtml(jpMD(fmtKey(new Date(n.ts||Date.now()))))}</span></div>
-      ${n.from?`<span class="fb-from">${escapeHtml(n.from)}</span>`:''}
-      <div class="fb-body">${escapeHtml(mdStrip(n.text||''))}</div>
-    </div>`).join('');
-  // Enter / Space は kit が click に変える（role="button"）
-  list.querySelectorAll('.fb-card').forEach(c=>{ c.onclick=()=>openFubakoNote(c.dataset.id); });
-}
-function openFubakoSheet(opts){ kit.openSheet('fubakoSheet', opts); }
-// 便りをひらく（全文＋なおす・消す）
-async function openFubakoNote(id){
-  const n=(await getFubako()).find(x=>x.id===id); if(!n) return;
-  document.getElementById('fbTitle').textContent=n.title||fubakoTitleOf(n.text);
-  document.getElementById('fbMeta').textContent=[n.from, jpMD(fmtKey(new Date(n.ts||Date.now())))+'に仕舞った'].filter(Boolean).join(' ・ ');
-  const body=document.getElementById('fbBody');
-  body.innerHTML=`<div class="fb-full md">${mdToHtml(n.text||'')}</div>
-    <div class="fb-acts">
-      <button class="ek-act" id="fbEdit" type="button">なおす</button>
-      <button class="ek-act warn" id="fbDel" type="button">消す</button>
-    </div>`;
-  body.querySelector('#fbEdit').onclick=()=>openFubakoEditor(n);
-  body.querySelector('#fbDel').onclick=async()=>{
-    const snap=await snapshotFubakoNote(id);
-    if(!snap) return;
-    await closeSheets();
-    await kit.undoable(()=>deleteFubakoNote(id), ()=>restoreFubakoNote(snap), '便りを消しました', {after:()=>renderFubako()});
-  };
-  openFubakoSheet();
-  body.scrollTop=0;
-}
-// 仕舞う（新規=貼り付け・題は1行目から）／なおす（題と本文を編集）
-function openFubakoEditor(n){
-  const isNew=!n;
-  document.getElementById('fbTitle').textContent=isNew?'文箱に仕舞う':'便りをなおす';
-  document.getElementById('fbMeta').textContent=(n&&n.from)||'';
-  const body=document.getElementById('fbBody');
-  body.innerHTML=`
-    <input class="fb-title-input" id="fbTitleIn" placeholder="題" aria-label="題" ${isNew?'hidden':''}>
-    <textarea class="fb-edit" id="fbText" placeholder="AIの解析をここに貼り付け" aria-label="本文"></textarea>
-    ${isNew?'<div class="pf-hint fb-edit-hint">1行目が題になります（あとで直せます）</div>':''}
-    <button class="btn btn--primary btn--block fb-save" id="fbSave" type="button" data-primary>仕舞う</button>`;
-  const ti=body.querySelector('#fbTitleIn'), tx=body.querySelector('#fbText');
-  if(n){ ti.value=n.title||''; tx.value=n.text||''; }
-  // 書きかけは便りごとに控える（シートを閉じても消えない。仕舞ったら消す）
-  const dk='fubako:'+(n?n.id:'new');
-  const dv=kit.draft.get(dk); if(dv!==null) tx.value=dv;
-  const tv=kit.draft.get(dk+':title'); if(tv!==null) ti.value=tv;
-  kit.draft.bind(tx, dk, {base:()=>(n&&n.text)||''});
-  kit.draft.bind(ti, dk+':title', {base:()=>(n&&n.title)||''});
-  body.querySelector('#fbSave').onclick=async()=>{
-    const text=tx.value.trim();
-    if(!text){ toast('本文が空です'); return; }
-    const title=ti.value.trim()||fubakoTitleOf(text);
-    const note=n?{...n, title, text}:newFubakoNote(title, text, '');
-    await saveFubakoNote(note);
-    kit.draft.clear(dk); kit.draft.clear(dk+':title');
-    toast('文箱に仕舞いました'); closeSheets(); renderFubako();
-  };
-  openFubakoSheet(isNew?{focus:tx}:undefined);
-}
-// うつろいから1タップで仕舞う（出典＝期間・角度の名前つき）
-async function keepInsightToFubako(text){
-  const angle=currentAngle();
-  const from='うつろい・'+periodLabel()+(angle?'（'+angle.name+'）':'');
-  await saveFubakoNote(newFubakoNote(fubakoTitleOf(text), text, from));
-  toast('文箱に仕舞いました');
-}
 /* ============ image viewer ============ */
 function openImg(src, alt){ kit.openViewer(src, alt); }
-
-/* ============ utsuroi (insights) ============ */
-function customRange(){
-  let from=document.getElementById('uFrom').value, to=document.getElementById('uTo').value;
-  if(!from||!to) return null;
-  if(from>to){ const t=from; from=to; to=t; }
-  return {from,to};
-}
-// 選択中の角度（'base' のときは null）。削除済みの角度が残っていたら base に戻す。
-function currentAngle(){
-  if(utsuroiAngle==='base') return null;
-  const a=(settings.anglePrompts||[]).find(x=>x.id===utsuroiAngle);
-  if(!a) utsuroiAngle='base';
-  return a||null;
-}
-function cacheKey(){
-  return insightKey(utsuroiPeriod, utsuroiAngle, utsuroiPeriod==='custom'?customRange():null);
-}
-function periodLabel(){
-  if(utsuroiPeriod==='week') return '今週';
-  if(utsuroiPeriod==='month') return '今月';
-  const r=customRange();
-  return r?`${r.from.replaceAll('-','/')} 〜 ${r.to.replaceAll('-','/')}`:'この期間';
-}
-function genButtonHTML(){
-  const lbl=(utsuroiPeriod==='custom'?'この期間':periodLabel())+'をAIに読み解いてもらう';
-  return `<button class="u-gen" id="uGen">
-    <svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-    <span>${escapeHtml(lbl)}</span></button>
-    <div class="ai-note ai-note--center">記録をAIアプリに送り、返ってきた読み解きを貼り付けて保存します。</div>`;
-}
-async function generateUtsuroi(){
-  let arrNow, ctxPrev='', label=periodLabel();
-  if(utsuroiPeriod==='custom'){
-    const r=customRange();
-    if(!r){ toast('期間を選んでください'); return; }
-    arrNow=await gatherRange(r.from,r.to);
-  }else{
-    const days=utsuroiPeriod==='week'?7:30;
-    arrNow=await gatherPeriod(days,0);
-    const prev=await gatherPeriod(days,days);
-    const dp=digestArr(prev, LETTERS);
-    const plabel=utsuroiPeriod==='week'?'1週間':'1か月';
-    ctxPrev=`\n\n【その前の${plabel}】\n${dp||'（記録なし）'}`;
-  }
-  const dn=digestArr(arrNow, LETTERS);
-  if(!dn.trim()){ toast('この期間に記録がありません'); return; }
-  // 角度が選ばれていればそのプロンプト、きほんは期間ごとの既定プロンプト
-  const angle=currentAngle();
-  if(angle && !angle.text.trim()){ toast('この角度のプロンプトが空です。設定で書いてください'); return; }
-  const promptText = insightPrompt(settings, utsuroiPeriod, angle);
-  openBridge({
-    title:label+'の読み解き'+(angle?'（'+angle.name+'）':''),
-    sub:'記録をAIに送って、読み解きを貼り付け',
-    prompt:promptText,
-    contextText:`【${label}の記録】\n${dn}${ctxPrev}`,
-    confirmLabel:'読み解きを保存',
-    placeholder:'AIの読み解きを貼り付け',
-    draftKey:'bridge:insight:'+(cacheKey()||''),
-    onResult:async(text)=>{
-      const k=cacheKey();
-      await saveInsight(k, text);
-      renderUtsuroi();
-    }
-  });
-}
-// 「読み解きの角度」セレクトを組み立てる。角度が未登録なら行ごと隠す。
-function renderAngleSelect(){
-  const row=document.getElementById('uAngleRow'), sel=document.getElementById('uAngle');
-  if(!row||!sel) return;
-  const list=settings.anglePrompts||[];
-  if(!list.length){ row.style.display='none'; utsuroiAngle='base'; return; }
-  row.style.display='flex';
-  currentAngle();   // 削除済みの角度なら base に戻す
-  sel.innerHTML='<option value="base">きほんの読み解き</option>'+
-    list.map(a=>`<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('');
-  sel.value=utsuroiAngle;
-}
-async function renderUtsuroi(){
-  const seg=document.getElementById('uSeg');
-  [...seg.children].forEach(b=>{ const on=b.dataset.p===utsuroiPeriod; b.classList.toggle('sel',on); b.setAttribute('aria-pressed',on?'true':'false'); });
-  document.getElementById('uRange').style.display = utsuroiPeriod==='custom' ? 'flex' : 'none';
-  renderAngleSelect();
-  const area=document.getElementById('uReviewArea');
-  let arr;
-  if(utsuroiPeriod==='custom'){
-    const r=customRange();
-    if(!r){ area.innerHTML='<div class="u-empty"><span class="big">期間を選んでください</span>開始日と終了日を選ぶと、読み解けます。</div>'; return; }
-    arr=await gatherRange(r.from,r.to);
-  }else{
-    arr=await gatherPeriod(utsuroiPeriod==='week'?7:30,0);
-  }
-  const hasData=arr.some(o=>o.day.murmurs.length||o.day.reflection);
-  if(!hasData){
-    area.innerHTML='<div class="u-empty"><span class="big">この期間に記録がありません</span>呟きや振り返りがたまると、ここでAIに読み解いてもらえます。</div>';
-    return;
-  }
-  const k=cacheKey();
-  const cached=await getInsight(k);
-  if(cached && cached.text!==undefined){
-    area.innerHTML=insightHTML(cached.text);
-    const rg=document.getElementById('uRegen'); if(rg) rg.onclick=generateUtsuroi;
-    const kp=document.getElementById('uKeep'); if(kp) kp.onclick=()=>keepInsightToFubako(cached.text);
-  }
-  else { area.innerHTML=genButtonHTML(); document.getElementById('uGen').onclick=generateUtsuroi; }
-}
 
 /* ============ シェルからの知らせ（js/ui/shell.js） ============ */
 // 画面が切り替わった：その画面の中身を描く
 kit.bus.on('screen:changed', async({screen})=>{
   if(screen==='reflect'){ await renderGathered(); await loadReflection({enter:true}); }
   if(screen==='history'){ await renderCalendar(); }
-  if(screen==='utsuroi'){ await renderUtsuroi(); }
-  if(screen==='fubako'){ await renderFubako(); }
 });
 // 選択日が変わった（passive＝日は同じで、描き直しだけ）
 kit.bus.on('day:changed', ({passive})=>renderDay(!!passive));
@@ -1597,8 +1347,9 @@ kit.bus.on('today:changed', async({today:now, prev, follow})=>{
   await refreshMeta();
   if(shell.getScreen()==='history') await renderCalendar();
 });
-// ヘッダーの虫めがね・「/」キー：呟きの横断検索（ほかの画面からは呟き画面へ移ってひらく）
+// ヘッダーの虫めがね・「/」キー：呟きの横断検索（ほかの画面からは呟き画面へ移ってひらく。文箱では文箱の検索欄＝js/ui/fubako.js）
 kit.bus.on('search:open', async()=>{
+  if(shell.getScreen()==='fubako') return;
   if(shell.getScreen()!=='murmur'){ await shell.switchScreen('murmur'); toggleMurmurSearch(true); }
   else toggleMurmurSearch(!msearchOpen);
 });
@@ -1614,7 +1365,7 @@ kit.bus.on('key:arrow', ({dir})=>{ if(shell.getScreen()==='history'&&isWide()) s
 // 日付に上限・下限のある入力欄を、いまの「きょう」に合わせる
 function setDateLimits(){
   $id('destDate').min=writeTomorrowKey();
-  ['uFrom','uTo','exFrom','exTo'].forEach(id=>{ $id(id).max=todayKey; });
+  ['exFrom','exTo'].forEach(id=>{ $id(id).max=todayKey; });
 }
 // 書きかけがあるか（日付をまたいだとき、「きょう」へ自動で追従してよいかの判断に使う）
 function isEditing(){
@@ -1697,10 +1448,6 @@ export async function mount(){
   const ekFile=$id('enikkiFile');
   ekFile.onchange=async()=>{ const f=ekFile.files[0]; ekFile.value=''; if(f) await importEnikkiFile(f); };
 
-  // 文箱：＋で仕舞う・ことば検索
-  $id('fbAdd').onclick=()=>openFubakoEditor(null);
-  $id('fbSearch').addEventListener('input',e=>{ fubakoQuery=e.target.value; renderFubako(); });
-
   // 呟きの横断検索（ひらくのはヘッダーの虫めがね＝シェルの 'search:open'）
   $id('msearchClose').onclick=()=>toggleMurmurSearch(false);
   const msi=$id('msearchInput');
@@ -1717,14 +1464,6 @@ export async function mount(){
   });
   // 履歴のカレンダー：左右スワイプで前後の月へ
   kit.swipe(document.querySelector('.hist-cal'), {onSwipe:n=>{ calMonth.setMonth(calMonth.getMonth()+n); renderCalendar(); }});
-
-  // utsuroi period toggle
-  [...$id('uSeg').children].forEach(b=>{ b.type='button'; b.onclick=()=>{ utsuroiPeriod=b.dataset.p; renderUtsuroi(); }; });
-  const uAgo=new Date(today); uAgo.setDate(uAgo.getDate()-6);
-  $id('uFrom').value=fmtKey(uAgo);
-  $id('uTo').value=todayKey;
-  $id('uFrom').onchange=renderUtsuroi;
-  $id('uTo').onchange=renderUtsuroi;
 
   // settings interactions
   const remTog=$id('remToggle');
@@ -1757,9 +1496,6 @@ export async function mount(){
     const last=[...document.querySelectorAll('#angleList .angle-item')].find(d=>d.dataset.id===a.id);
     if(last){ last.open=true; scrollIntoContainer(last.closest('.sheet-body'), last); last.querySelector('.pf-name').focus(); }
   };
-  // うつろいの角度セレクト
-  $id('uAngle').onchange=e=>{ utsuroiAngle=e.target.value; renderUtsuroi(); };
-
   $id('resetData').onclick=confirmResetData;
 
   // export
@@ -1788,10 +1524,8 @@ async function syncRefreshUI(){
   await loadSettings();
   await refreshMeta();
   await renderDay(true);
-  const s=shell.getScreen();
-  if(s==='history') renderCalendar();
-  if(s==='utsuroi') renderUtsuroi();
-  if(s==='fubako') renderFubako();
+  if(shell.getScreen()==='history') renderCalendar();
+  await kit.bus.emit('data:changed');   // 作り直した画面（うつろい・文箱）は、これを聞いて描き直す
 }
 // ヘッダーの雲アイコン：
 // 'on'=同期完了/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
@@ -1864,8 +1598,8 @@ export function wireSyncUI(){
 
 /* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
 export function getState(){
-  return {murmurDay, heldDay, calMonth, detailDay, utsuroiPeriod, utsuroiAngle, dengonState, dengonDest, dengonKokoromi,
-    enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen, fubakoQuery};
+  return {murmurDay, heldDay, calMonth, detailDay, dengonState, dengonDest, dengonKokoromi,
+    enikkiMode, enikkiTarget, enikkiTab, enikkiImportKind, msearchOpen};
 }
-export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar, renderUtsuroi, renderFubako,
+export {setMurmurDay, renderDay, renderFeed, renderDengon, renderGathered, loadReflection, renderCalendar,
   loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};

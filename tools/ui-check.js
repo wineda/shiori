@@ -1,5 +1,5 @@
 /* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
-   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme]
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme,screens]
 
    tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
@@ -18,6 +18,13 @@
               ソフトキーボード相当（表示領域を縮めて模擬）：下タブを畳む／下端の主ボタンを押すと保存される／下りると戻る。
               ピンチ拡大中は下タブを畳まない。
    theme    … 見た目の切替が効き、再読み込み後も保たれる。
+   screens  … 作り直した画面（うつろい・文箱・AI 共有シート）を、キーボードだけで操作する（PC。スマホ幅でも Tab の届く先を確かめる）。
+              Tab だけで全操作に届く／Enter・Space・Ctrl+Enter・Esc で一通り操作できる／シートを閉じるとフォーカスが元の所へ戻る／
+              AI 共有シート：貼りかけは閉じても残る・保存先は開いた時点の期間で決まる・共有できない環境でコピーが 1 つ・共有とコピーの文面は同じ／
+              読み解き：のこす・入れ替えてもとに戻す・文箱に仕舞う（同じ本文は重ねない）・これまでの読み解きを開く／
+              文箱：探す（/ ・Esc）・開く・なおす（書きかけは閉じても残る・やめるは戻せる）・仕舞う（空は断る）・消す → もとに戻す／
+              同期受信の描き直しで、書いている欄・貼りかけを上書きしない。読んでいる便りは新しい中身になる／
+              レールのキー操作の手引きが画面ごとに変わる。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
 const L=require('./lib.js');
@@ -33,6 +40,9 @@ const check=(group,name,ok,detail)=>{ results.push({group,name,ok:!!ok,detail});
 const D=n=>L.shiftDay(L.TODAY,n);
 const seed=buildSeed(L.TODAY);
 const raw=x=>JSON.stringify(x);   // キーの並びまで含めた比較
+// 値として同じか（キーの並びは見ない。dump はキーを並べ替えて返すので、seed と比べるときはこちら）
+const canon=x=>Array.isArray(x)?x.map(canon):(x&&typeof x==='object')?Object.keys(x).sort().reduce((o,k)=>(o[k]=canon(x[k]),o),{}):x;
+const sameVal=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
 
 async function open(browser, base, o){
   o=o||{};
@@ -517,6 +527,252 @@ async function runTheme(browser, base){
   await ctx.close();
 }
 
+/* 作り直した画面（うつろい・文箱・AI 共有シート）：キーボードだけの操作と守り */
+async function runScreens(browser, base){
+  const G='screens';
+  const desc=`(()=>{ const a=document.activeElement; if(!a||a===document.body) return 'BODY';
+    if(a.id) return '#'+a.id; const ds=a.dataset||{};
+    if(ds.action) return '['+ds.action+(ds.key?':'+ds.key:ds.id?':'+ds.id:ds.p?':'+ds.p:'')+']';
+    if(ds.screen) return 'nav:'+ds.screen; if(a.hasAttribute('data-sheet-close')) return '[close]';
+    return a.tagName.toLowerCase()+(a.className&&typeof a.className==='string'?'.'+a.className.split(' ')[0]:''); })()`;
+  const active=page=>page.evaluate(desc);
+  // Tab を n 回押して、止まった所を集める
+  const tabStops=async(page,n)=>{ const out=[]; for(let i=0;i<n;i++){ await page.keyboard.press('Tab'); const x=await active(page); if(!out.includes(x)) out.push(x); } return out; };
+  // Tab だけで sel まで行く（行けたら true）
+  const tabTo=async(page,sel,max)=>{ for(let i=0;i<(max||70);i++){ if(await page.evaluate(sel=>{ const a=document.activeElement; return !!(a&&a.matches&&a.matches(sel)); }, sel)) return true; await page.keyboard.press('Tab'); } return false; };
+  const key=async(page,k,ms)=>{ await page.keyboard.press(k); await page.waitForTimeout(ms||350); };
+  const sheetId=page=>page.evaluate(()=>{ const s=document.querySelector('dialog.sheet[open]:not(.is-closing)'); return s?s.id:null; });
+  const waitClosed=page=>page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:5000});
+  const toastNow=page=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
+  const st=page=>page.evaluate(()=>window.__fumi.state);
+  const lsDraft=(page,k)=>page.evaluate(k=>window.__fumi.kit.draft.get(k), k);
+  const WK='journal:insight:week:'+L.TODAY, MK='journal:insight:month:'+L.TODAY;
+
+  /* ---------- うつろい・AI 共有シート（PC・キーボードだけ） ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'screens-utsuroi'});
+    const clips=[];
+    await page.evaluate(()=>{ window.__clips=[]; const clip={writeText:async t=>{ window.__clips.push(String(t)); }, readText:async()=>'クリップボードの中身'}; Object.defineProperty(navigator,'clipboard',{configurable:true, get:()=>clip}); });
+    await d.gotoScreen('utsuroi');
+    const stops=await tabStops(page, 40);
+    const need=['[u-period:week]','[u-period:month]','[u-period:custom]','#uAngle','#uRegen','#uKeep'];
+    const rows=stops.filter(x=>x.startsWith('[u-open:')).length;
+    check(G,'うつろい：Tab だけで 期間・角度・送り直す・仕舞う・これまでの読み解き に届く', need.every(x=>stops.includes(x))&&rows===2, {missing:need.filter(x=>!stops.includes(x)), pastRows:rows});
+    // 期間を Enter で切り替える（フォーカスは残る）
+    await tabTo(page,'[data-p="month"]'); await key(page,'Enter');
+    let s1=await st(page);
+    check(G,'うつろい：期間を Enter で切り替える（押したボタンにフォーカスが残る）', s1.utsuroiPeriod==='month'&&(await active(page))==='[u-period:month]'&&await page.locator('#uGen').isVisible(), {state:s1.utsuroiPeriod, focus:await active(page)});
+    const lastTitle=await page.evaluate(()=>{ const h=document.querySelector('#uLastTitle'); const m=document.querySelectorAll('#uReviewArea .u-letter-meta'); return h?h.textContent+' / '+[...m].map(x=>x.textContent).join(' / '):null; });
+    check(G,'うつろい：きょうの読み解きが無いとき、同じ期間種別の直近を「◯に読み解いたもの」で見せる', !!lastTitle&&/読み解いたもの/.test(lastTitle)&&/問いだけ返す/.test(lastTitle), lastTitle);
+    // 期間指定：日付の欄にも届く
+    await tabTo(page,'[data-p="custom"]'); await key(page,' ');
+    const cstops=await tabStops(page, 40);
+    check(G,'うつろい：期間指定の 開始・終了 に Tab で届く（Space でも切り替わる）', (await st(page)).utsuroiPeriod==='custom'&&cstops.includes('#uFrom')&&cstops.includes('#uTo'), cstops.filter(x=>x.startsWith('#u')));
+    await tabTo(page,'[data-p="month"]'); await key(page,'Enter');
+    // 角度：select をキーで変える
+    await tabTo(page,'#uAngle'); await key(page,'ArrowDown');
+    const ang=(await st(page)).utsuroiAngle;
+    await key(page,'ArrowUp');
+    check(G,'うつろい：角度を ↓ ↑ で変える', ang!=='base'&&(await st(page)).utsuroiAngle==='base', {down:ang});
+    // AI 共有シートを Enter で開く
+    await tabTo(page,'#uGen'); await key(page,'Enter',600);
+    check(G,'AI 共有シート：Enter で開き、フォーカスがシートの中へ入る', (await sheetId(page))==='importSheet'&&(await focusInfo(page)).inOpenDialog, await active(page));
+    const bstops=await tabStops(page, 24);
+    const bneed=['#bridgePrompt','#bCopy','#bPaste','#bPasteBtn','[close]'];
+    check(G,'AI 共有シート：Tab で お願い・コピー・貼り付け欄・貼り付けボタン・とじる に届く（背面へは出ない。空の間「のこす」は無効）',
+      bneed.every(x=>bstops.includes(x))&&bstops.every(x=>x==='BODY'||x.startsWith('#b')||x==='[close]'||x.startsWith('summary'))&&await page.locator('#bConfirm').isDisabled(), bstops);
+    const copyBtns=await page.evaluate(()=>[...document.querySelectorAll('#importSheet button')].filter(b=>b.getClientRects().length&&/コピー|共有/.test(b.textContent)).map(b=>b.id));
+    check(G,'AI 共有シート：共有できない環境では「コピー」が 1 つだけ', copyBtns.join()==='bCopy', copyBtns);
+    // コピー → 手順 1 に済みの印。貼り付けボタン → 欄に入り、手順 2 に印・主ボタンが有効に
+    await tabTo(page,'#bCopy'); await key(page,'Enter');
+    const copied=await page.evaluate(()=>({n:window.__clips.length, done:document.querySelector('#bStep1').classList.contains('is-done')}));
+    await tabTo(page,'#bPasteBtn'); await key(page,'Enter');
+    const pasted=await page.evaluate(()=>({v:document.querySelector('#bPaste').value, done:document.querySelector('#bStep2').classList.contains('is-done'), ok:!document.querySelector('#bConfirm').disabled}));
+    check(G,'AI 共有シート：コピーで手順 1 に印／「クリップボードから貼り付ける」で欄に入り、手順 3 が押せる', copied.n===1&&copied.done&&pasted.v==='クリップボードの中身'&&pasted.done&&pasted.ok, {copied,pasted});
+    // 貼りかけのまま Esc → 閉じる。控えが残り、フォーカスは押したボタンへ戻る。IndexedDB は変わらない
+    const before=raw(await L.waitIdle(page));
+    await tabTo(page,'#bPaste'); await page.keyboard.press('Control+A'); await page.keyboard.type('キーボードだけで貼った読み解き');
+    await key(page,'Escape',600); await waitClosed(page);
+    const dk='bridge:insight:'+MK;
+    check(G,'AI 共有シート：貼りかけのまま Esc で閉じても控えが残る（保存はされない・フォーカスは押したボタンへ）', (await lsDraft(page,dk))==='キーボードだけで貼った読み解き'&&raw(await L.waitIdle(page))===before&&(await active(page))==='#uGen', {draft:await lsDraft(page,dk), focus:await active(page)});
+    // 開き直すと戻っている。開いたまま背面の期間が変わっても、保存先は開いたときの期間
+    await key(page,'Enter',600);
+    const back=await page.locator('#bPaste').inputValue();
+    await page.evaluate(()=>document.querySelector('#uSeg [data-p="week"]').click()); await page.waitForTimeout(300);
+    const behind=(await st(page)).utsuroiPeriod;
+    await tabTo(page,'#bPaste'); await page.keyboard.press('Control+Enter'); await waitClosed(page); await page.waitForTimeout(400);
+    let db=await L.waitIdle(page);
+    check(G,'AI 共有シート：開き直すと貼りかけが戻る／Ctrl+Enter でのこす／保存先は開いた時点の期間（今月）で、背面の切り替え（今週）に引きずられない',
+      back==='キーボードだけで貼った読み解き'&&behind==='week'&&db[MK]&&db[MK].text==='キーボードだけで貼った読み解き'&&sameVal(db[WK],seed[WK])&&(await lsDraft(page,dk))===null,
+      {back, behind, month:db[MK]&&db[MK].text, weekSame:sameVal(db[WK],seed[WK]), toast:await toastNow(page)});
+    check(G,'読み解き：のこすとお知らせが出て、フォーカスは「送り直す／読み解いてもらう」へ戻る', (await toastNow(page))==='読み解きをのこしました'&&['#uRegen','#uGen'].includes(await active(page)), {toast:await toastNow(page), focus:await active(page)});
+    // 送り直して入れ替える → もとに戻す で完全に一致
+    const b2=await L.waitIdle(page);
+    await tabTo(page,'#uRegen'); await key(page,'Enter',600);
+    await tabTo(page,'#bPaste'); await page.keyboard.type('送り直した読み解き'); await page.keyboard.press('Control+Enter'); await waitClosed(page); await page.waitForTimeout(400);
+    const mid=await L.waitIdle(page), t2=await toastNow(page);
+    await d.undo(); await page.waitForTimeout(300);
+    const a2=await L.waitIdle(page);
+    check(G,'読み解き：送り直して入れ替える → もとに戻す で完全に一致', mid[WK].text==='送り直した読み解き'&&t2==='読み解きを入れ替えました'&&raw(a2)===raw(b2)&&/今週の流れ/.test(await page.locator('#uReviewArea .md').first().innerText()), {toast:t2, diff:L.diff(b2,a2,5)});
+    // 文箱に仕舞う：同じ本文が既にあれば作らない（表示の後で、ほかの端末から同じ便りが届いた場合）
+    await page.evaluate(async wk=>{ const f=window.__fumi, v=await f.Store.get(wk); await f.model.saveFubakoNote({id:'fbx', title:'先に届いた便り', text:v.text, from:'', ts:1}); }, WK);
+    const n0=(await L.waitIdle(page))['journal:fubako'].length;
+    await tabTo(page,'#uKeep'); await key(page,'Enter',500);
+    const dup={toast:await toastNow(page), n:(await L.waitIdle(page))['journal:fubako'].length, focus:await active(page), btn:await page.locator('#uKeep').count()};
+    check(G,'文箱に仕舞う：同じ本文が既にあれば重ねない（「もう仕舞ってあります」。ボタンは印に変わり、フォーカスは印へ）', dup.toast==='もう仕舞ってあります'&&dup.n===n0&&dup.btn===0&&dup.focus==='#uKeepDone', dup);
+    // これまでの読み解きを開いて、そこから仕舞う
+    const mrow='[data-action="u-open"][data-key="'+MK+'"]';
+    const okRow=await tabTo(page, mrow); await key(page,'Enter',600);
+    const ins={sheet:await sheetId(page), title:await page.locator('#insTitle').innerText(), meta:await page.locator('#insMeta').innerText(), body:await page.locator('#insBody').innerText()};
+    await tabTo(page,'#insKeep'); await key(page,'Enter',500);
+    const fb=(await L.waitIdle(page))['journal:fubako'], kept=fb[fb.length-1];
+    const insAfter={focus:await active(page), toast:await toastNow(page)};
+    await key(page,'Escape',600); await waitClosed(page);
+    check(G,'これまでの読み解き：行に Tab で届き、Enter で全文が開く（読み解いた日時・対象の期間・角度つき）', okRow&&ins.sheet==='insightSheet'&&/きょう .*に読み解いたもの/.test(ins.title)&&/1か月（11\/13〜12\/12）/.test(ins.meta)&&/きほんの読み解き/.test(ins.meta)&&/キーボードだけで貼った読み解き/.test(ins.body), ins);
+    check(G,'これまでの読み解き：シートから文箱に仕舞える（出典つき。印に変わる）。Esc で閉じるとフォーカスは開いた行へ戻る',
+      fb.length===n0+1&&kept.text==='キーボードだけで貼った読み解き'&&kept.from==='うつろい・12/12 までの1か月'&&insAfter.focus==='#insKeepDone'&&insAfter.toast==='文箱に仕舞いました'&&(await active(page))==='[u-open:'+MK+']', {from:kept.from, ...insAfter, focusAfterClose:await active(page)});
+    // 同期の受信で描き直しても、貼りかけは消えない
+    await tabTo(page,'#uRegen'); await key(page,'Enter',600);
+    await tabTo(page,'#bPaste'); await page.keyboard.type('受信の前に貼りかけた文');
+    await page.evaluate(()=>window.__fumi.ui.syncRefreshUI()); await page.waitForTimeout(200);
+    check(G,'AI 共有シート：同期受信の描き直しで貼りかけを上書きしない', (await page.locator('#bPaste').inputValue())==='受信の前に貼りかけた文'&&(await sheetId(page))==='importSheet');
+    await page.locator('#bPaste').fill(''); await key(page,'Escape',600); await waitClosed(page);
+    // レールのキー操作の手引き：画面ごとに、効くものだけ
+    const hints={};
+    for(const sc of ['murmur','reflect','history','utsuroi','fubako']){ await d.gotoScreen(sc); hints[sc]=await page.evaluate(()=>{ const f=document.querySelector('#navFoot'); return f.getClientRects().length?f.innerText.replace(/\s+/g,' ').trim():null; }); }
+    check(G,'レールの手引き：呟き・振り返り＝日をめくる／履歴（2 分割の幅）＝前後の日／うつろい＝←→ なし／文箱＝「/ 文箱を探す」',
+      /日をめくる/.test(hints.murmur)&&/日をめくる/.test(hints.reflect)&&/前後の日/.test(hints.history)&&!/日をめくる/.test(hints.history)&&!/←/.test(hints.utsuroi)&&/探す/.test(hints.utsuroi)&&/文箱を探す/.test(hints.fubako)&&!/←/.test(hints.fubako)&&/呟く/.test(hints.fubako), hints);
+    await ctx.close();
+  }
+  // 共有できる環境：共有とコピーの文面は同じ（お願い＋空行＋記録）
+  {
+    const ctx=await L.newContext(browser,{view:'phone',dsf:1});
+    const page=await ctx.newPage();
+    L.collectErrors(page, 'screens-share', errors);
+    await page.addInitScript(()=>{ window.__clips=[]; window.__shared=[];
+      const clip={writeText:async t=>{ window.__clips.push(String(t)); }, readText:async()=>''};
+      Object.defineProperty(navigator,'clipboard',{configurable:true, get:()=>clip});
+      Object.defineProperty(navigator,'share',{configurable:true, value:async o=>{ window.__shared.push(o.text); }}); });
+    await L.seedPage(page, base, seed);
+    await page.goto(base+'/index.html');
+    const d=createDriver(page); await d.waitReady();
+    await d.gotoScreen('utsuroi'); await d.openInsightBridge();
+    const vis=await page.locator('#bShare').isVisible();
+    await page.locator('#bShare').click(); await page.waitForTimeout(200);
+    await page.locator('#bCopy').click(); await page.waitForTimeout(200);
+    const r=await page.evaluate(()=>({shared:window.__shared, clips:window.__clips, prompt:document.querySelector('#bridgePrompt').value, ctx:document.querySelector('#bContext').textContent}));
+    check(G,'AI 共有シート：共有できる環境では「AIアプリに共有」が出て、共有・コピーの文面は同じ（お願い＋空行＋記録）',
+      vis&&r.shared.length===1&&r.clips.length===2&&r.clips.every(c=>c===r.shared[0])&&r.shared[0]===r.prompt+'\n\n'+r.ctx&&r.ctx.startsWith('【今週の記録】'), {vis, shared:r.shared.length, clips:r.clips.length});
+    await ctx.close();
+  }
+
+  /* ---------- 文箱（PC・キーボードだけ） ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'pc', label:'screens-fubako'});
+    await d.gotoScreen('fubako');
+    const stops=await tabStops(page, 30);
+    const need=['#fbSearch','#fbAdd','[fb-open:f1]','[fb-open:f2]','[fb-open:f3]'];
+    check(G,'文箱：Tab だけで 検索・仕舞う・便りの札 に届く', need.every(x=>stops.includes(x)), {missing:need.filter(x=>!stops.includes(x))});
+    // / で検索欄、Esc で消す
+    await page.evaluate(()=>document.activeElement&&document.activeElement.blur());
+    await key(page,'/'); const f1=await active(page);
+    await page.keyboard.type('回復'); await page.waitForTimeout(300);
+    const found=await d.fubakoIds(), marks=await page.locator('#fbList mark').count(), count=await page.locator('#fbCount').innerText();
+    await key(page,'Escape');
+    const all=await d.fubakoIds();
+    check(G,'文箱：「/」で検索欄へ／打つと一覧が絞られ、一致が印になる／Esc で消える（画面は文箱のまま）', f1==='#fbSearch'&&found.length===1&&found[0].startsWith('f1:')&&marks>=1&&/1 通（全 3 通）/.test(count)&&all.length===3&&(await page.locator('#fbSearch').inputValue())===''&&(await st(page)).fubakoQuery===''&&(await page.evaluate(()=>window.__fumi.shell.getScreen()))==='fubako', {f1, found, marks, count});
+    await page.locator('#fbSearch').fill('うつろい・今月'); await page.waitForTimeout(200);
+    const byFrom=await d.fubakoIds();
+    await page.locator('#fbSearch').fill('みつからないことば'); await page.waitForTimeout(200);
+    const none={cards:(await d.fubakoIds()).length, text:await page.locator('#fbList').innerText()};
+    await tabTo(page,'#fbList [data-action="fb-clear"]'); await key(page,'Enter');
+    check(G,'文箱：出典でも探せる／該当なしのとき「探すことばを消す」で戻れる', byFrom.length===1&&byFrom[0].startsWith('f2:')&&none.cards===0&&/見つかりませんでした/.test(none.text)&&(await d.fubakoIds()).length===3, {byFrom, none:none.cards});
+    // 開く → なおす → 書きかけのまま Esc
+    const before=await L.waitIdle(page);
+    await tabTo(page,'.fb-card[data-id="f1"]'); await key(page,'Enter',600);
+    const sstops=await tabStops(page, 10);
+    check(G,'文箱：札を Enter で開く。シートの中は とじる・消す・なおす に Tab で届く', (await sheetId(page))==='fubakoSheet'&&['[close]','#fbDel','#fbEdit'].every(x=>sstops.includes(x))&&sstops.every(x=>['[close]','#fbDel','#fbEdit','BODY'].includes(x)), sstops);
+    await tabTo(page,'#fbEdit'); await key(page,'Enter',400);
+    const inEditor=await active(page);
+    await page.keyboard.type('（書きかけの追記）');
+    await key(page,'Escape',600); await waitClosed(page);
+    const d1=await lsDraft(page,'fubako:f1');
+    check(G,'文箱：「なおす」で本文の欄へフォーカス／書きかけのまま Esc で閉じても控えが残る（保存はされない・フォーカスは札へ）', inEditor==='#fbText'&&!!d1&&d1.endsWith('（書きかけの追記）')&&raw(await L.waitIdle(page))===raw(before)&&(await active(page))==='[fb-open:f1]', {inEditor, draft:d1&&d1.slice(-12), focus:await active(page)});
+    // 開き直すと「書きかけがあります」→ なおす で戻る → やめる で捨てる → もとに戻す → Ctrl+Enter で仕舞う
+    await key(page,'Enter',600);
+    const note=await page.locator('#fbBody .fb-note').count();
+    await tabTo(page,'#fbEdit'); await key(page,'Enter',400);
+    const restored=(await page.locator('#fbText').inputValue()).endsWith('（書きかけの追記）');
+    await tabTo(page,'[data-action="fb-cancel"]'); await key(page,'Enter',500);
+    const afterCancel={draft:await lsDraft(page,'fubako:f1'), toast:await toastNow(page), focus:await active(page), mode:await page.locator('#fbEdit').count()};
+    await d.undo(); await page.waitForTimeout(400);
+    const afterUndo={value:await page.locator('#fbText').inputValue(), focus:await active(page)};
+    check(G,'文箱：開き直すと書きかけを知らせ、「なおす」で戻る／「やめる」で捨てて読む側へ（フォーカスは「なおす」）／お知らせから戻せる',
+      note===1&&restored&&afterCancel.draft===null&&afterCancel.toast==='書きかけを捨てました'&&afterCancel.focus==='#fbEdit'&&afterCancel.mode===1&&afterUndo.value.endsWith('（書きかけの追記）')&&afterUndo.focus==='#fbText', {note, restored, afterCancel, undo:afterUndo.value.slice(-12)});
+    await page.keyboard.press('Control+Enter'); await waitClosed(page); await page.waitForTimeout(300);
+    let db=await L.waitIdle(page);
+    const n1=db['journal:fubako'].find(n=>n.id==='f1'), o1=seed['journal:fubako'].find(n=>n.id==='f1');
+    check(G,'文箱：Ctrl+Enter でなおして仕舞う（本文だけ変わり、id・ts・出典・題は変わらない。控えは消える。フォーカスは札へ）',
+      n1.text===o1.text+'（書きかけの追記）'&&n1.ts===o1.ts&&n1.from===o1.from&&n1.title===o1.title&&Object.keys(n1).sort().join()===Object.keys(o1).sort().join()&&(await lsDraft(page,'fubako:f1'))===null&&(await toastNow(page))==='便りをなおしました'&&(await active(page))==='[fb-open:f1]', {toast:await toastNow(page), focus:await active(page)});
+    // 同期の受信：書いている途中の欄は上書きしない。一覧は新しくなる
+    await d.openFubakoEditor('f2');
+    await page.locator('#fbText').fill('受信の前に書きかけた本文');
+    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, title:'ほかの端末でなおした題'}); await f.ui.syncRefreshUI(); });
+    await page.waitForTimeout(200);
+    check(G,'文箱：同期受信の描き直しで、書いている途中の欄を上書きしない（一覧は新しくなる）', (await page.locator('#fbText').inputValue())==='受信の前に書きかけた本文'&&(await d.fubakoIds()).includes('f3:ほかの端末でなおした題'));
+    await tabTo(page,'[data-action="fb-cancel"]'); await key(page,'Enter',500);
+    await key(page,'Escape',600); await waitClosed(page).catch(()=>{});
+    await d.closeSheets();
+    // 読んでいる便りは、受信で新しい中身に。消えていたら閉じる
+    await d.openFubako('f3');
+    await page.evaluate(async()=>{ const f=window.__fumi, arr=await f.model.getFubako(); const n=arr.find(x=>x.id==='f3'); await f.model.saveFubakoNote({...n, text:'ほかの端末でなおした本文'}); await f.ui.syncRefreshUI(); });
+    await page.waitForTimeout(200);
+    const live=await page.locator('#fbBody').innerText();
+    await page.evaluate(async()=>{ const f=window.__fumi; await f.model.deleteFubakoNote('f3'); await f.ui.syncRefreshUI(); });
+    await page.waitForFunction(()=>!document.querySelector('dialog.sheet[open]'), null, {timeout:3000}).catch(()=>{});
+    check(G,'文箱：読んでいる便りは受信で新しい中身になり、ほかの端末で消されたら閉じる', /ほかの端末でなおした本文/.test(live)&&(await sheetId(page))===null&&!(await d.fubakoIds()).some(x=>x.startsWith('f3:')), {live:live.slice(0,30)});
+    // ＋：空は断る → 1 行目が題
+    await tabTo(page,'#fbAdd'); await key(page,'Enter',600);
+    const newFocus=await active(page);
+    const b3=raw(await L.waitIdle(page));
+    await page.keyboard.press('Control+Enter'); await page.waitForTimeout(300);
+    const refused={toast:await toastNow(page), sheet:await sheetId(page), same:raw(await L.waitIdle(page))===b3};
+    await page.keyboard.type('# キーボードで仕舞った便り'); await page.keyboard.press('Enter'); await page.keyboard.type('二行目の本文'); 
+    await page.keyboard.press('Control+Enter'); await waitClosed(page); await page.waitForTimeout(300);
+    db=await L.waitIdle(page);
+    const added=db['journal:fubako'][db['journal:fubako'].length-1];
+    check(G,'文箱：＋ を Enter で開くと本文の欄へ／空のままは断る／Ctrl+Enter で仕舞う（1 行目が題）', newFocus==='#fbText'&&refused.toast==='本文が空です'&&refused.sheet==='fubakoSheet'&&refused.same&&added.title==='キーボードで仕舞った便り'&&added.text==='# キーボードで仕舞った便り\n二行目の本文'&&added.from===''&&(await d.fubakoIds())[0]===added.id+':キーボードで仕舞った便り', {newFocus, refused, title:added.title});
+    // 消す → もとに戻す（キーボードだけ）
+    const b4=await L.waitIdle(page);
+    await tabTo(page,'.fb-card[data-id="f2"]'); await key(page,'Enter',600);
+    await tabTo(page,'#fbDel'); await key(page,'Enter',700); await waitClosed(page); await page.waitForTimeout(300);
+    const gone={has:(await L.waitIdle(page))['journal:fubako'].some(n=>n.id==='f2'), toast:await toastNow(page), focus:await active(page)};
+    await tabTo(page,'.toast-action', 80); await key(page,'Enter',500);
+    const a4=await L.waitIdle(page);
+    check(G,'文箱：消す → 隣の札へフォーカス → お知らせの「もとに戻す」に Tab で届き、戻すと完全に一致（フォーカスは戻した札へ）', !gone.has&&gone.toast==='便りを消しました'&&gone.focus.startsWith('[fb-open:')&&raw(a4)===raw(b4)&&(await active(page))==='[fb-open:f2]', {gone, focusAfterUndo:await active(page), diff:L.diff(b4,a4,5)});
+    await ctx.close();
+  }
+  /* ---------- スマホ幅でも Tab で届く ---------- */
+  {
+    const {ctx,page,d}=await open(browser, base, {view:'phone', label:'screens-phone'});
+    await d.gotoScreen('utsuroi');
+    const u=await tabStops(page, 40);
+    await d.gotoScreen('fubako');
+    const f=await tabStops(page, 30);
+    const needU=['[u-period:week]','[u-period:month]','[u-period:custom]','#uAngle','#uRegen','#uKeep'], needF=['#fbSearch','#fbAdd','[fb-open:f1]','[fb-open:f2]','[fb-open:f3]'];
+    check(G,'スマホ幅：うつろい・文箱の操作に Tab で届く', needU.every(x=>u.includes(x))&&needF.every(x=>f.includes(x)), {u:needU.filter(x=>!u.includes(x)), f:needF.filter(x=>!f.includes(x))});
+    // 44px 未満の操作対象が無い（当たり判定。::after で広げているものは、その大きさで測る）
+    const small=await page.evaluate(()=>{
+      const out=[]; const hit=el=>{ const r=el.getBoundingClientRect(); let w=r.width, h=r.height; for(const p of ['::before','::after']){ const cs=getComputedStyle(el,p); if(cs.content&&cs.content!=='none'&&cs.position==='absolute'){ const ph=parseFloat(cs.height), pw=parseFloat(cs.width); if(ph>h) h=ph; if(pw>w) w=pw; } } return {w,h}; };
+      for(const sc of ['#screen-utsuroi','#screen-fubako']) for(const el of document.querySelectorAll(sc+' button,'+sc+' select,'+sc+' input,'+sc+' summary')){ if(!el.getClientRects().length) continue; const {w,h}=hit(el); if(h<43.5||w<43.5) out.push((el.id||el.dataset.action||el.tagName)+' '+Math.round(w)+'x'+Math.round(h)); }
+      return out; });
+    await d.gotoScreen('utsuroi');
+    const small2=await page.evaluate(()=>{ const out=[]; for(const el of document.querySelectorAll('#screen-utsuroi button,#screen-utsuroi select,#screen-utsuroi input')){ if(!el.getClientRects().length) continue; const r=el.getBoundingClientRect(); let h=r.height, w=r.width; const cs=getComputedStyle(el,'::after'); if(cs.content&&cs.content!=='none'&&cs.position==='absolute'){ h=Math.max(h,parseFloat(cs.height)||0); } if(h<43.5||w<43.5) out.push((el.id||el.dataset.action||el.tagName)+' '+Math.round(w)+'x'+Math.round(h)); } return out; });
+    check(G,'スマホ幅：うつろい・文箱の操作対象は 44px 以上（当たり判定）', small.length===0&&small2.length===0, [...small,...small2]);
+    await ctx.close();
+  }
+}
+
 /* ソフトキーボード相当（可視高さが縮む）と、ピンチ拡大。実機のキーボードは出せないので、表示領域を縮めて模擬する。 */
 async function runKeyboardShrink(browser, base){
   const kb=page=>page.evaluate(()=>({kb:document.querySelector('.app').classList.contains('kb-open'), nav:document.querySelector('.nav').getClientRects().length>0}));
@@ -566,7 +822,7 @@ async function runKeyboardShrink(browser, base){
   const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await L.launch();
-  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme};
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme, screens:runScreens};
   try{
     for(const [name,fn] of Object.entries(jobs)){
       if(only&&!only.has(name)) continue;
