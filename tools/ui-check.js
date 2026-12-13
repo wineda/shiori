@@ -1863,7 +1863,7 @@ async function runMurmur(browser, base){
     const pd=await dayOf(page, D(-4)); const tp=await toastNow(page);
     await d.gotoDay(L.TODAY);
     const back=await page.evaluate(()=>document.querySelector('#murmurInput').value);
-    check(G,'過去の日：書きかけは日ごと（きょうの控えは紛れない）・空の日の案内・のこすと late:true でその日に入り「◯月◯日に呟きをのこしました」。きょうへ戻ると控えが戻る', p0.val===''&&/おもいだして/.test(p0.ph)&&/の呟き$/.test(p0.label)&&p0.label!=='きょうの呟き'&&p0.empty==='この日の呟きはありません'&&p0.letter&&pd&&pd.murmurs.length===1&&pd.murmurs[0].late===true&&pd.murmurs[0].text==='あとから思い出したこと'&&/に呟きをのこしました$/.test(tp)&&back==='きょうの書きかけ', {p0,pd,tp,back});
+    check(G,'過去の日：書きかけは日ごと（きょうの控えは紛れない）・空の日の案内・のこすと late:true でその日に入り「◯月◯日に呟きをのこしました」。きょうへ戻ると控えが戻る', p0.val===''&&/なにを思った/.test(p0.ph)&&/の呟き$/.test(p0.label)&&p0.label!=='きょうの呟き'&&p0.empty==='この日の呟きはありません'&&p0.letter&&pd&&pd.murmurs.length===1&&pd.murmurs[0].late===true&&pd.murmurs[0].text==='あとから思い出したこと'&&/に呟きをのこしました$/.test(tp)&&back==='きょうの書きかけ', {p0,pd,tp,back});
     await ctx.close();
   }
 

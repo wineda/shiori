@@ -252,7 +252,7 @@ async function renderDay(passive){
   const ds=day(), isToday=ds===todayKey;
   $('feedLabel').textContent=(isToday?'きょう':dayLabel(ds))+'の呟き';
   const inp=$('murmurInput');
-  inp.placeholder=isToday?'いま、なにを思ってる?':'この日のことを、おもいだして。';
+  inp.placeholder=isToday?'いま、なにを思ってる?':'この日、なにを思った?';
   // 書きかけの呟きは日ごとに控えてある（日をめくっても、別の日に紛れない）
   const dv=draft.get('murmur:'+ds)||'';
   if(inp.value!==dv&&!(passive&&document.activeElement===inp)){ inp.value=dv; growCompose(); }

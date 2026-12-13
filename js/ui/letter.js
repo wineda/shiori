@@ -31,7 +31,10 @@ const RELAY=[[3,'3日後'],[7,'1週間後'],[30,'1か月後']];
 let cur=null;        // 出している文 {to, view:'closed'|'open'|'folded'}
 let replyTo=null;    // 返事の欄を開いている文（宛先日）
 let fresh=false;     // いま結びをほどいた（ほどける動きを 1 度だけ見せる）
-let busyWrite=false;
+let busyWrite=false;   // 返事・つづきの二度押しを防ぐ
+// 書き込みは 1 つずつ順に（ひらいた直後の既読の保存が済む前に返事を出しても、取りこぼさない）
+let chain=Promise.resolve();
+const serial=fn=>{ const p=chain.then(fn, fn); chain=p.catch(()=>{}); return p; };
 
 const letterOf=to=>LETTERS.find(l=>l.to===to)||null;
 const current=()=>cur?letterOf(cur.to):null;
@@ -39,7 +42,7 @@ const onToday=()=>shell.getDay()===todayKey;
 const whoOf=l=>{ const ago=agoLabel(l.from); return (ago==='きのう'?'きのう':jpMD(l.from))+'のわたし'; };
 const hasReply=l=>!!(l&&l.reply&&l.reply.text);
 // 結びの上の一行（この区画の見出しにもなる）
-const capOf=l=>html`${whoOf(l)}から、${l.kokoromi?html`<b class="lt-kk">こころみ</b>の`:''}文が届いています`;
+const capOf=l=>html`<span>${whoOf(l)}から、</span><span>${l.kokoromi?html`<b class="lt-kk">こころみ</b>の`:''}文が届いています</span>`;
 
 /* ============ 組み立て ============ */
 // 水引のカード。ghost＝ほどいた直後に便箋の上へ重ねて見せる写し（押せない・id を持たない）
@@ -61,7 +64,7 @@ function noteHTML(l){
   const relayedTo=(l.relayTo&&LETTERS.some(x=>x.to===l.relayTo))?l.relayTo:null;
   const what=kk?'結果':'返事';
   return html`<article class="card lt-note" id="dgNote" tabindex="-1" aria-labelledby="dgFrom">
-    <p class="lt-meta" id="dgFrom"><span>${whoOf(l)}から${ago==='きのう'?'':'（'+ago+'）'}</span>${kk?html`<span class="badge badge--accent">こころみ</span>`:''}</p>
+    <p class="lt-meta" id="dgFrom"><span class="lt-meta-who"><span>${whoOf(l)}から</span>${ago==='きのう'?'':html`<span>（${ago}）</span>`}</span>${kk?html`<span class="badge badge--accent">こころみ</span>`:''}</p>
     <p class="lt-text" id="dgText">${l.text}</p>
     ${has&&!replying?html`<div class="lt-reply" id="henjiView">
       <p class="lt-reply-meta" id="henjiMeta">${l.reply.day===todayKey?'きょう':jpMD(l.reply.day)}のわたしより、${what}</p>
@@ -140,7 +143,7 @@ function render(opts){
 /* ============ 操作 ============ */
 // 開封：結びをほどいて便箋を出す。既読を保存（利用者がひらいたときだけ）。
 async function open(){
-  if(!cur||cur.view!=='closed'||busyWrite) return;
+  if(!cur||cur.view!=='closed') return;
   const to=cur.to;
   cur={to, view:'open'};
   fresh=true;
@@ -148,8 +151,17 @@ async function open(){
   paint();
   fresh=false;
   focusId('dgNote');
-  busyWrite=true;
-  try{ await markLetterRead(to); } finally { busyWrite=false; }
+  showTop();
+  await serial(()=>markLetterRead(to));
+}
+// ひらいた便箋の頭が、器の上端に隠れていたら見える所へ（scrollIntoView は枠ごと動かすので使わない）
+function showTop(){
+  const sc=$('screen-murmur'), w=$('dengonLetter'); if(!sc||!w) return;
+  const dock=$('composeDock');
+  const docked=!!dock&&getComputedStyle(dock).getPropertyValue('--mm-docked').trim()==='1';
+  const top=(dock&&!docked?dock.getBoundingClientRect().bottom:sc.getBoundingClientRect().top)+12;
+  const d=w.getBoundingClientRect().top-top;
+  if(d<0) sc.scrollTop+=d;
 }
 // 畳んだ一行から読み返す（書き込まない）
 function reopen(){
@@ -158,6 +170,7 @@ function reopen(){
   if(draft.get('henji:'+cur.to)!==null) replyTo=cur.to;
   paint();
   focusId('dgNote');
+  showTop();
 }
 // たたむ → 出し直す（次の未読の文があれば、続けて水引で届く）。書きかけの返事は控えに残る
 function fold(){
@@ -185,7 +198,7 @@ async function saveReply(){
   if(!val){ ta.focus(); return; }
   busyWrite=true;
   try{
-    await replyToLetter(l, val);
+    await serial(()=>replyToLetter(l, val));
     draft.clear('henji:'+l.to);
     replyTo=null;
     paint();
@@ -199,7 +212,7 @@ async function relay(days){
   if(!l||busyWrite||!RELAY.some(([d])=>d===days)) return;   // 決まった日数だけ（壊れた日付を relayTo・to に書かない）
   busyWrite=true;
   try{
-    const r=await relayLetter(l, days);
+    const r=await serial(()=>relayLetter(l, days));
     if(!r) return;
     if(!r.ok){ toast(jpMD(r.to)+'には、すでに文が結ばれています'); return; }
     paint();

@@ -135,6 +135,25 @@ async function runShots(browser, base, driver, errors){
       await step('05i-reflect-past-writing', async()=>{ await d.gotoDay(D(-5)); await d.writeReflection('あとから思い出して書く。走った日のこと。'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
       await d.writeReflection('');
       await d.gotoDay(L.TODAY);
+      // 呟き・届いた文の各状態（ほかの画面の場面を変えないよう、最後に撮る）。この時点で、きょうの文は 02 でひらいてあり、
+      // まだひらいていないこころみの文（2 日前あて）が結ばれたカードで届いている
+      const cancel=async()=>{ const b=page.locator('#murmurFeed [data-action="mm-cancel"]'); if(await b.count()) await b.click(); };
+      await step('03b-murmur-kokoromi-letter', async()=>{ await d.gotoScreen('murmur'); await page.evaluate(()=>{ document.querySelector('#screen-murmur').scrollTop=0; }); });
+      await step('03c-murmur-tsn-editor', async()=>{ await d.openMurmurEditor(todayMurmurs[0].id,'tsn'); await page.locator('#murmurFeed .mm-editor .mm-input').fill('あとから読むと、あれは休みたかっただけだと思う。\nそれでいい。'); });
+      await step('03d-murmur-edit-editor', async()=>{ await cancel(); await d.openMurmurEditor(todayMurmurs[2].id,'edit'); });
+      await step('03e-murmur-result-editor', async()=>{ await cancel(); await d.openMurmurEditor(todayMurmurs[1].id,'result'); await page.locator('#murmurFeed .mm-editor .mm-input').fill('歩けた。空が高かった。'); });
+      await step('03f-murmur-echo-selected', async()=>{ await cancel(); await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[2].id}"] .mm-echo-main`).click(); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await step('03g-murmur-kokoromi-selected', async()=>{ await d.selectMurmur(todayMurmurs[1].id); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await step('03h-murmur-compose-long', async()=>{ await page.keyboard.press('Escape'); await page.locator('#murmurInput').fill('書きはじめると、欄が伸びる。\n二行目。三行目まで書いても、のこすボタンは欄の右下にある。\n'+'長く書いても、欄の中で送れる。'.repeat(6)); });
+      await stepKeep('03i-murmur-posted', async()=>{ await page.locator('#murmurInput').fill('のこした直後。一番上に現れる。'); await page.locator('#postBtn').click(); await page.waitForSelector('.toast.is-on'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await step('03j-letter-kokoromi-open', async()=>{ await d.openLetter(); });
+      await step('03k-letter-reply-box', async()=>{ await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').fill('三日つづけて片づけた。机が広いと、朝の気分がすこし違う。'); });
+      await step('03l-letter-relay-offer', async()=>{ await page.locator('#henjiSave').click(); await page.waitForSelector('#relayRow'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await stepKeep('03m-letter-relayed', async()=>{ await d.relayLetter(7); await page.waitForSelector('#relayDone'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await step('03n-letter-folded', async()=>{ await d.foldLetter(); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await step('03o-murmur-past', async()=>{ await d.gotoDay(D(-1)); });
+      await step('03p-murmur-past-norecord', async()=>{ await d.gotoDay(D(-4)); });
+      await d.gotoDay(L.TODAY);
     }
     console.log(tag+': done');
     await ctx.close();
@@ -228,12 +247,21 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('h10-search-longword', async()=>{ await d.typeSearch('abcdefghij'); });
         await step('h11-history-prev-full', async()=>{ await d.closeSheets(); await d.gotoMonth(L.shiftDay(L.TODAY,-34).slice(0,7)); });
         // 振り返り：呟き 28 件の日（冒頭だけ＋すべて見る）・長い本文と長い英数字・全部ひらいた下端
+        // 呟き：28 件の日（長い英数字・長文・手書き・あとから・追伸・結果）。一番下まで送っても入力欄と日付ナビが残る
+        await step('m1-murmur-many', async()=>{ await d.closeSheets(); await d.gotoScreen('murmur'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
+        await step('m2-murmur-many-bottom', async()=>{ await d.scrollToBottom(); });
+        await step('m3-murmur-many-selected', async()=>{ await d.selectMurmur('mb3'); await page.evaluate(()=>{ const a=document.activeElement; if(a&&a.blur) a.blur(); const li=document.querySelector('#murmurFeed .murmur.is-selected'), s=document.querySelector('#screen-murmur'); s.scrollTop+=li.getBoundingClientRect().top-s.getBoundingClientRect().top-140; }); });
+        await page.keyboard.press('Escape'); await d.gotoDay(L.TODAY);
         await step('r1-reflect-many', async()=>{ await d.gotoScreen('reflect'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
         await step('r2-reflect-many-all', async()=>{ await d.showAllGathered(); });
         await step('r3-reflect-many-bottom', async()=>{ await d.scrollToBottom(); });
         // きょう：結ばれている文に長い文面（1 行に切る）
         await step('r4-reflect-today-bottom', async()=>{ await d.gotoDay(L.TODAY); await d.writeDengon('長い伝言。'+'あしたのわたしへ、伝えておきたいことがいくつもあります。'.repeat(4)+'https://example.com/'+'abcdefghij'.repeat(8)); await d.saveReflection(); await page.waitForTimeout(3200); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await d.scrollToBottom(); });
       } else {
+        // 呟き：何も無い日（はじめて開いた状態）／書きはじめたところ
+        await step('m4-murmur-empty', async()=>{});
+        await step('m5-murmur-empty-typing', async()=>{ await page.locator('#murmurInput').fill('はじめての呟き'); });
+        await page.locator('#murmurInput').fill('');
         await step('h12-history-empty', async()=>{ await d.gotoScreen('history'); });
         await step('h13-detail-empty-today', async()=>{ await d.openDayDetail(L.TODAY); });
         await step('h14-enikki-empty', async()=>{ await d.closeSheets(); await d.openEnikki(); });

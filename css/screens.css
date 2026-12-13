@@ -524,9 +524,16 @@
   line-height:var(--lh-ui);color:var(--ink);
   transition:min-height var(--dur-2) var(--ease-out);
 }
-.mm-field textarea::placeholder{color:var(--ink-mute)}
+.mm-field textarea::placeholder{color:var(--ink-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mm-field:focus-within textarea{min-height:calc(1.6em * 2 + 16px)}
 .mm-post{letter-spacing:var(--ls-head)}
+/* 狭い幅（〜359px）：案内の一行が欄に収まるように、余白を詰める */
+@media (max-width:359px){
+  .mm-dock{padding-inline:var(--sp-3)}
+  .mm-field{padding:0 var(--sp-3)}
+  .mm-field textarea::placeholder{letter-spacing:0}
+  .mm-post{padding-inline:var(--sp-3)}
+}
 @media (min-width:600px){
   .mm-dock{--mm-docked:0;order:0;top:0;bottom:auto;border-top:none;padding:var(--sp-4) var(--gutter) var(--sp-2)}
   /* 一覧が下をくぐるとき、紙の色へ溶かす */
@@ -595,8 +602,8 @@
 .mm-act{padding:0 var(--sp-3)}
 .mm-act--del{margin-left:auto}
 /* こころみの印が付いている：色＋しるし（点） */
-.mm-act--kk[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
-.mm-act--kk[aria-pressed="true"]::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+/* 印が付いているとき：色と地で示す（幅は変えない。操作列が折り返さないように） */
+.mm-act--kk[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
 
 /* 行内の入力欄（なおす・追伸・結果） */
 .mm-editor{padding:var(--sp-2) 0}
@@ -635,6 +642,9 @@ button.lt-closed:active{transform:scale(.985)}
 .lt-knot{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1 1}
 .lt-cap{font-family:var(--hand);font-size:var(--fs-15);line-height:var(--lh-ui);letter-spacing:.04em;color:var(--ink);text-wrap:balance}
 .lt-kk{color:var(--accent);font-weight:600}
+/* 折り返すなら句の切れ目で（「こころみ」の途中で折らない） */
+.lt-cap>span{display:inline-block}
+.lt-meta-who>span{display:inline-block;white-space:nowrap}
 .lt-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
 
 /* 便箋 */
@@ -654,6 +664,7 @@ button.lt-closed:active{transform:scale(.985)}
 /* つづきを結ぶ（こころみの文に結果を書いたあと） */
 .lt-relay{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);margin-top:var(--sp-4)}
 .lt-relay-cap{font-size:var(--fs-13);color:var(--ink-soft);margin-right:var(--sp-1)}
+@media (max-width:599px){ .lt-relay-cap{flex-basis:100%} }
 .lt-relay-done{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
 .lt-relay-done .ico{flex-shrink:0;width:18px;height:18px;color:var(--accent)}
 .lt-foot{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-top:var(--sp-3);border-top:1px solid var(--line)}
