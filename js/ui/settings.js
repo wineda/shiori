@@ -4,7 +4,7 @@
 
    ■ まとまり（上から。data-section の名前で呼べる）
      daily   日々          リマインド（rem / remTime を控えるだけ。通知はまだ届かない、と書いてある）
-     look    見た目        明るい／暗い（保存は localStorage の fumi:theme。切り替えは shell）
+     look    見た目と操作  明るい／暗い（保存は localStorage の fumi:theme。切り替えは shell）・一文字のキー操作 N・/ の入切（fumi:singleKeys。shell）
      ai      AIへのお願い   お願いの文 6 つ・読み解きの角度（欄を離れたとき＝change で保存。お知らせは出さず、欄の下に「保存しました」）
      keep    記録を守る    同期の状態とログイン／バックアップの保存と復元（最後に保存した日＝fumi:lastBackupAt）／Markdown の書き出し
      danger  あぶない操作  日々の記録（journal:day:*）をすべて消す。消す範囲はこれだけ（届いた文・文箱・読み解き・絵日記・設定は残る）
@@ -20,6 +20,10 @@
      - 角度の保存は、一覧の並び順で設定を引き、id が合うことを確かめてから書く（同じ id が 2 つあっても、書いた行に入る）。
        書いていた角度が、ほかの端末で消されていたら知らせる。「角度を足す」の連打は 1 回にまとめる。
      - 「プロンプトを既定に戻す」は確認 → 実行 → お知らせから「もとに戻す」。「日々の記録をすべて消す」は確認（件数・最後のバックアップ・先に保存）。
+       既定に戻したあとに、お願いの文・角度を書き換えたら（足す・消すも）、そのお知らせは閉じる（「もとに戻す」で、あとの編集まで消さない）。
+       それでも戻すときは、戻した直後の値から変わっていないことを確かめてから戻す（変わっていたら「もとに戻せませんでした」）。
+     - 先頭のチップの列（.st-jump）から、各まとまりへ送れる（gotoSection と同じ）。
+     - 消した行などでフォーカスを移すときは、移した先が見えるところまで送る（focusSeen）。
    ■ 知らせ（kit.bus）
      出す：'data:changed'（同期の受信・復元・既定に戻した・まっさらにした。各画面が自分で描き直す）／'days:changed'（日の記録が消えた）
      受ける：'settings:goto' {section}（そのまとまりへ送る）／'sheet:open'／'today:changed'
@@ -53,6 +57,7 @@ export async function loadSettings(){
 }
 function renderFields(){
   $('remToggle').setAttribute('aria-checked', settings.rem?'true':'false');
+  const sk=$('singleKeyToggle'); if(sk) sk.setAttribute('aria-checked', shell.singleKeys()?'true':'false');
   $('remTimeRow').hidden=!settings.rem;
   // フォーカスのある欄は、描き直しで上書きしない
   const put=(el,v)=>{ if(el&&document.activeElement!==el&&el.value!==v) el.value=v; };
@@ -119,7 +124,7 @@ function renderAngles(){
   // 作り直しで消えたフォーカスは、同じ角度の行（無ければ「角度を足す」）へ
   if(focusId!==null&&kit.focusLost()){
     const t=angleFolds().find(d=>d.dataset.id===focusId);
-    try{ (t?t.querySelector('summary'):$('addAngle')).focus({preventScroll:true}); }catch(e){}
+    focusSeen(t?t.querySelector('summary'):$('addAngle'));
   }
 }
 
@@ -133,6 +138,17 @@ function flashState(fold, text, stay){
   if(!stay) stateTimers.set(el, setTimeout(()=>{ el.classList.remove('is-on'); el.textContent=''; }, 4000));
 }
 const RECOVERED='書きかけを戻しました。欄を離れると保存します';
+const RESET_DONE='プロンプトを既定に戻しました';
+// お願いの文・角度を書き換えた：既定に戻したときの「もとに戻す」は、もう出さない（戻すと、この編集まで消えるため）
+const edited=()=>kit.dismissToast(RESET_DONE);
+// フォーカスを移し、シートの本文の見える範囲に無ければ送る
+function focusSeen(el){
+  if(!el) return;
+  try{ el.focus({preventScroll:true}); }catch(e){ return; }
+  const box=$('settingsBody'); if(!box) return;
+  const r=el.getBoundingClientRect(), b=box.getBoundingClientRect();
+  if(r.top<b.top+8||r.bottom>b.bottom-8) scrollTo(el);
+}
 
 /* ---- お願いの文・角度の保存（欄の change） ---- */
 async function commitPrompt(el){
@@ -140,6 +156,7 @@ async function commitPrompt(el){
   const emptied=!el.value.trim();
   el.value=setPrompt(key, el.value);   // 空なら既定の文に戻る
   draft.clear('prompt:'+key);
+  edited();
   await saveSettings();
   flashState(el.closest('.st-fold'), emptied?'空だったので、はじめの文に戻しました':'保存しました');
 }
@@ -159,6 +176,7 @@ async function commitAngle(el){
   if(field==='name'){ a.name=el.value.trim()||a.name; el.value=a.name; }
   else a.text=el.value.trim();
   draft.clear('angle:'+a.id+':'+field);
+  edited();
   await saveSettings();
   renderAngles();   // 書いている間に届いていた変更（ほかの角度の改名・増減）を、一覧に映す
   flashState(angleFolds()[i]||fold, '保存しました');
@@ -290,7 +308,8 @@ async function onRestoreFile(file){
   if(mode) await applyRestore(obj, mode);
 }
 async function applyRestore(obj, mode){
-  await restoreData(obj, mode);
+  // 上書きは「全部消してから書く」ので、途中で止まると半端になる。そのときは、もう一度復元するよう知らせる
+  await kit.saving(()=>restoreData(obj, mode), mode==='overwrite'?'復元が途中で止まりました。バックアップのファイルから、もう一度復元してください':'復元が途中で止まりました。もう一度復元してください');
   await kit.closeSheet();
   // 画面を作り直す（伝言は旧形式の吸収も含めて読み直す）
   await loadLetters();
@@ -319,7 +338,7 @@ async function confirmResetData(){
   await resetDays();
   await kit.closeSheet();
   await bus.emit('data:changed'); await bus.emit('days:changed');
-  toast('まっさらにしました');
+  toast('日々の記録を消しました');
 }
 // プロンプトを既定に戻す：書き換えた文と、自分で足した角度が消えるので確認し、戻したあとも取り消せるようにする
 async function confirmResetPrompts(){
@@ -333,8 +352,10 @@ async function confirmResetPrompts(){
   });
   if(ok!=='reset') return;
   const snap=snapshotPrompts();
+  let reset=null;   // 既定に戻した直後の値（戻すときに、そのあと変わっていないことを確かめる）
   const after=async()=>{ await loadSettings(); await bus.emit('data:changed'); };
-  await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); }, ()=>restorePrompts(snap), 'プロンプトを既定に戻しました', {after});
+  await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); reset=snapshotPrompts(); }, ()=>restorePrompts(snap, reset), RESET_DONE,
+    {after, failedMessage:'既定に戻したあとに書き換えたため、もとに戻せませんでした'});
 }
 
 /* ============ シートの中の移動 ============ */
@@ -346,7 +367,7 @@ function scrollTo(el, align){
   box.scrollTo({top:Math.max(0,top), behavior:'auto'});
 }
 function gotoSection(name){
-  const sec=document.querySelector('#settingsSheet [data-section="'+name+'"]'); if(!sec) return;
+  const sec=document.querySelector('#settingsSheet .st-group[data-section="'+name+'"]'); if(!sec) return;
   scrollTo(sec,'top');
   const h=sec.querySelector('.st-head');
   if(h){ h.tabIndex=-1; try{ h.focus({preventScroll:true}); }catch(e){} }
@@ -373,6 +394,7 @@ export async function mount(){
       if(adding) return;
       adding=true;
       try{
+        edited();
         const a=await addAngle();
         const active=document.activeElement; if(active&&active.blur) active.blur();
         renderAngles();
@@ -385,6 +407,7 @@ export async function mount(){
       const snap=snapshotAngle(id);
       if(!snap) return;
       draft.clear('angle:'+id+':name'); draft.clear('angle:'+id+':text');
+      edited();
       const i=[...root.querySelectorAll('#angleList .angle-item')].indexOf(fold);
       await kit.undoable(()=>removeAngle(id), ()=>restoreAngle(snap), '角度を消しました', {after:()=>{
         const active=document.activeElement; if(active&&fold.contains(active)&&active.blur) active.blur();
@@ -392,12 +415,16 @@ export async function mount(){
         // 消した行にあったフォーカスは、同じ位置の角度（無ければ「角度を足す」）へ
         if(kit.focusLost()&&kit.sheetOpen('settingsSheet')){
           const items=[...root.querySelectorAll('#angleList .angle-item > summary')];
-          const t=items[Math.min(i,items.length-1)]||$('addAngle');
-          try{ t.focus({preventScroll:true}); }catch(e){}
+          focusSeen(items[Math.min(i,items.length-1)]||$('addAngle'));
         }
       }});
     },
     'st-reset-prompts':()=>confirmResetPrompts(),
+    'st-goto':el=>gotoSection(el.dataset.section),
+    'st-single-keys':el=>{
+      shell.setSingleKeys(!shell.singleKeys());
+      el.setAttribute('aria-checked', shell.singleKeys()?'true':'false');
+    },
     'st-export':()=>exportRange(),
     'st-backup':()=>saveBackup(),
     'st-restore':()=>$('restoreFile').click(),
@@ -433,7 +460,7 @@ export async function mount(){
   setDateLimits();
   bus.on('today:changed', ()=>setDateLimits());
 
-  bus.on('sheet:open', ({id})=>{ if(id==='settingsSheet'){ renderLastBackup(); return recoverDrafts(); } });
+  bus.on('sheet:open', ({id})=>{ if(id==='settingsSheet'){ renderLastBackup(); $('singleKeyToggle').setAttribute('aria-checked', shell.singleKeys()?'true':'false'); return recoverDrafts(); } });
   bus.on('settings:goto', ({section})=>gotoSection(section));
 }
 

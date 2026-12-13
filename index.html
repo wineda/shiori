@@ -110,7 +110,7 @@
         <!-- 日付の切り替え時に動く範囲 -->
         <div class="day-body" id="murmurBody">
           <!-- 届いた文（過去のわたしから。水引 → 便箋 → 畳んだ一行）。きょうを映しているときだけ。中身は js/ui/letter.js -->
-          <section class="lt" id="dengonLetter" aria-labelledby="ltHead" hidden></section>
+          <section class="lt" id="dengonLetter" aria-labelledby="ltHead" data-noswipe hidden></section>
           <h2 class="section-label mm-label" id="feedLabel" data-rule tabindex="-1">きょうの呟き</h2>
           <ul class="mm-feed" id="murmurFeed"></ul>
         </div>
@@ -146,6 +146,8 @@
             </button>
           </div>
         </section>
+        <!-- 前の書きかけ：控えより新しい「出した文」が届いたとき（同期・ほかの端末）。保存済みを欄に出し、控えは戻すか捨てるかを選ぶ -->
+        <div class="rf-stale" id="rfStale" role="status" hidden></div>
         <!-- 未来のわたしへの伝言（きょうだけ。畳める。書いてあれば開く） -->
         <section class="rf-dengon" id="dengonWrap">
           <h2 class="rf-fold-head">
@@ -402,6 +404,14 @@
   </header>
   <div class="sheet-body st-body" id="settingsBody">
 
+    <nav class="st-jump" aria-label="設定のまとまりへ">
+      <button class="chip" type="button" data-action="st-goto" data-section="daily">日々</button>
+      <button class="chip" type="button" data-action="st-goto" data-section="look">見た目と操作</button>
+      <button class="chip" type="button" data-action="st-goto" data-section="ai">AIへのお願い</button>
+      <button class="chip" type="button" data-action="st-goto" data-section="keep">記録を守る</button>
+      <button class="chip" type="button" data-action="st-goto" data-section="danger">あぶない操作</button>
+    </nav>
+
     <section class="st-group" data-section="daily" aria-labelledby="stDaily">
       <h3 class="st-head" id="stDaily">日々</h3>
       <div class="card st-card">
@@ -419,12 +429,21 @@
       </div>
     </section>
 
-    <section class="st-group" data-section="look" aria-labelledby="themeLabel">
-      <h3 class="st-head" id="themeLabel">見た目</h3>
-      <div class="segmented segmented--fit" id="themeSeg" role="group" aria-labelledby="themeLabel">
+    <section class="st-group" data-section="look" aria-labelledby="stLook">
+      <h3 class="st-head" id="stLook">見た目と操作</h3>
+      <div class="segmented segmented--fit" id="themeSeg" role="group" aria-label="見た目（明るさ）">
         <button type="button" data-action="set-theme" data-theme-value="auto" aria-pressed="true">端末に合わせる</button>
         <button type="button" data-action="set-theme" data-theme-value="light" aria-pressed="false">明るい</button>
         <button type="button" data-action="set-theme" data-theme-value="dark" aria-pressed="false">暗い</button>
+      </div>
+      <div class="card st-card">
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-title" id="keysLabel">一文字のキー操作</div>
+            <div class="st-row-sub" id="keysNote">文字の欄の外で N を押すと呟きへ、/ を押すと探す。音声入力などで思わず画面が移るときは切れます</div>
+          </div>
+          <button class="switch" id="singleKeyToggle" type="button" role="switch" aria-labelledby="keysLabel" aria-describedby="keysNote" aria-checked="true" data-action="st-single-keys"></button>
+        </div>
       </div>
     </section>
 
@@ -433,7 +452,7 @@
       <p class="st-lead">AIアプリへ渡す、お願いの文（プロンプト）です。書き換えると、欄を離れたときに保存されます。空にすると、はじめの文に戻ります。</p>
       <div class="card st-card" id="promptList">
         <details class="st-fold">
-          <summary><span class="st-fold-main"><span class="st-fold-title" id="plDraft">今日の下書き</span><span class="st-fold-sub">振り返りの「呟きからAI下書き」</span></span></summary>
+          <summary><span class="st-fold-main"><span class="st-fold-title" id="plDraft">きょうの下書き</span><span class="st-fold-sub">振り返りの「呟きからAI下書き」</span></span></summary>
           <div class="st-fold-body"><textarea class="field st-prompt" id="setPromptDraft" data-prompt="promptDraft" rows="4" aria-labelledby="plDraft"></textarea><span class="st-state" role="status"></span></div>
         </details>
         <details class="st-fold">
@@ -541,15 +560,15 @@
   <div class="ih-text" id="installHintText">ホーム画面に追加すると、文をアプリのように開けます。</div>
   <div class="ih-actions">
     <button class="btn btn--primary btn--sm" id="installAdd" type="button">追加</button>
-    <button class="icon-btn" id="installClose" type="button" aria-label="閉じる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <button class="icon-btn" id="installClose" type="button" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
 </div>
 
 <!-- 入口の JS を読めなかったとき（版の入れ替えの途中で通信が切れた、など）に、空の画面で止まらないための知らせ。
      CSS も読めていないことがあるので、見た目はここに直接書く（色は端末の標準色）。記録（IndexedDB）には触れない。 -->
 <div id="bootFail" hidden role="alert" style="max-width:28em;margin:20vh auto 0;padding:24px;font:16px/1.9 sans-serif;color:CanvasText;background:Canvas;text-align:center">
-  <p style="margin:0 0 8px;font-size:18px">うまく開けませんでした</p>
-  <p style="margin:0 0 20px">通信のある所で、開き直してください。<br>記録はこの端末に残っています。</p>
+  <p id="bootFailTitle" style="margin:0 0 8px;font-size:18px">うまく開けませんでした</p>
+  <p id="bootFailText" style="margin:0 0 20px">通信のある所で、開き直してください。<br>記録はこの端末に残っています。</p>
   <button type="button" onclick="location.reload()" style="font:inherit;min-height:44px;padding:0 24px;border:1px solid;border-radius:22px;background:none;color:inherit">開き直す</button>
 </div>
 <script type="module" src="js/main.js" id="entryScript"></script>

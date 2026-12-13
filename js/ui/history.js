@@ -14,6 +14,8 @@
      振り返り → この日に出した文（返事つき）→ この日に届いた文 → 呟き（追伸・結果・こころみ・手書き・あとから・原本の画像）。
      下端（右の欄では見出しの右）に ‹ 前の日 / 次の日 ›（指で払っても、← → でも）と「この日をひらく」（＝呟き画面のその日へ。
      記録の無い日は「この日に書き足す」）。振り返りの見出しの右の「ひらく」は、振り返り画面のその日へ。
+     移った先では、呟き＝一覧の見出し（#feedLabel）、振り返り＝最初の見出し（#gHead）へフォーカスを置く（body に落とさない）。
+     右の欄が絵日記のあいだは ← → で日を送らない（絵日記が日の詳細に置き換わらない。レールの手引きからも外す）。
    ■ ほかの画面からの入口：bus.emit('history:open-day', {ds})（履歴へ移ってから呼ぶ）。
    ■ 知らせ：'days:changed'（日の記録が変わった＝つづけて◯日を数え直し、出ていれば描き直す）／'data:changed'（同期の受信・復元）／
              'today:changed'／'enikki:changed'（入口の行のひとこと）。 */
@@ -25,7 +27,7 @@ import {getDay, echoMeta, calcStreak, LETTERS} from '../core/model.js';
 
 const {html, bus}=kit;
 const $=id=>document.getElementById(id);
-const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
+const {cssEsc}=kit;
 // 2 分割にする幅（css/screens.css の同じ値と対）
 const WIDE='(min-width:1100px)';
 const isWide=()=>matchMedia(WIDE).matches;
@@ -35,6 +37,8 @@ const paneActive=()=>isWide()&&visible();
 let month=new Date(today.getFullYear(), today.getMonth(), 1);   // 表示中の月
 let sel=null;          // えらんでいる日（シートか右の欄に出している日）
 let paneMode='day';    // 右の欄の中身：'day' | 'enikki'
+// 右の欄の中身を変える。絵日記のあいだは ← → の日送りが効かないので、レールの手引きからも外す
+function setPane(m){ paneMode=m; shell.setPaneHint(m==='enikki'&&visible()); }
 let calSeq=0, daySeq=0;
 
 /* ============ 日付の小さな道具 ============ */
@@ -139,7 +143,7 @@ function dayView(ds, day){
   const sub=empty?'記録はありません':([murmurs.length?murmurs.length+' 件の呟き':'', ref?'振り返りあり':''].filter(Boolean).join(' ・ ')||'文のやりとりのある日');
   const body=empty?html`<div class="empty hd-empty">
       <p class="empty-title">この日の記録はありません</p>
-      <p>${ds===todayKey?'ひとことの呟きから、今日をはじめましょう。':'おもいだしたことを、あとからでも残せます。'}</p>
+      <p>${ds===todayKey?'ひとことの呟きから、きょうをはじめましょう。':'おもいだしたことを、あとからでも残せます。'}</p>
     </div>`:html`
     ${ref?html`<section class="hd-sec">
       <div class="hd-sec-head"><h3 class="section-label" data-rule>振り返り${badges(ref)}</h3>
@@ -158,7 +162,7 @@ function dayView(ds, day){
       <h3 class="section-label" data-rule>この日に届いた文</h3>
       ${got.map(l=>html`<div class="hd-letter">
         <p class="hd-meta">${jpMD(l.from)}のわたしから${l.kokoromi?html` <span class="badge badge--accent">こころみ</span>`:''}</p>
-        ${l.readAt?html`<p class="hd-pen">${l.text}</p>${replyHtml(l)}`:html`<p class="hd-unread">まだひらいていません。呟きの画面で、結びを解いて読めます。</p>`}
+        ${l.readAt?html`<p class="hd-pen">${l.text}</p>${replyHtml(l)}`:html`<p class="hd-unread">まだひらいていません。呟きの画面で、結びをほどいて読めます。</p>`}
       </div>`)}
     </section>`:''}
     ${murmurs.length?html`<section class="hd-sec">
@@ -194,7 +198,7 @@ async function showDay(ds, opts){
               :{title:$('detailDate'), sub:$('detailSub'), body:$('detailBody'), actions:$('detailFoot')};
   // ‹ › を押して（または ← → で）日を送ったあとも、同じ役目のボタンにフォーカスを残す
   const a=document.activeElement, holdAction=(a&&(t.actions.contains(a)||t.body.contains(a)))?(a.dataset.action||'hd-prev'):null;
-  if(pane){ if(paneMode==='enikki') enikki.leavePane(); paneMode='day'; }
+  if(pane){ if(paneMode==='enikki') enikki.leavePane(); setPane('day'); }
   t.title.textContent=v.title;
   t.sub.textContent=v.sub;
   t.body.innerHTML=v.body;
@@ -223,7 +227,7 @@ async function gotoDay(ds, opts){
   if(ymOf(d)!==monthKey()){
     month=new Date(d.getFullYear(), d.getMonth(), 1);
     sel=ds;
-    if(paneMode==='enikki'&&paneActive()){ enikki.leavePane(); paneMode='day'; }
+    if(paneMode==='enikki'&&paneActive()){ enikki.leavePane(); setPane('day'); }
     await renderGrid();
     // 描くのを待つあいだに、さらに先の日へ送られていたら（‹ › の連打）、古いほうは出さない
     if(sel!==ds) return false;
@@ -241,17 +245,23 @@ async function openOriginal(el){
   const x=el.dataset.of==='reflect'?day.reflection:[...(day.murmurs||[])].sort((a,b)=>a.ts-b.ts)[Number(el.dataset.i)];
   if(x&&isImg(x.img)) kit.openViewer(x.img, '手書きの原本');
 }
-// 呟き・振り返りの画面の、その日へ
+// 呟き・振り返りの画面の、その日へ。押したボタンは画面ごと見えなくなるので、移った先の見出しへフォーカスを置く
+// （ことばで探すからの移動と同じ：入力欄には置かない＝キーボードを出さない）
 async function openInScreen(screen, ds){
   if(kit.sheetOpen('detailSheet')) await kit.closeSheet();
   await shell.setDay(ds);
   await shell.switchScreen(screen);
+  await shell.settled();
+  if(kit.focusLost()){
+    const head=screen==='murmur'?$('feedLabel'):(document.getElementById('gHead')||document.querySelector('#screen-reflect h2'));
+    if(head){ if(!head.hasAttribute('tabindex')) head.tabIndex=-1; try{ head.focus({preventScroll:true}); }catch(e){} }
+  }
 }
 
 /* ============ 絵日記の入口 ============ */
 async function openEnikki(el){
   if(paneActive()){
-    paneMode='enikki';
+    setPane('enikki');
     markCells();
     await enikki.show(monthKey(), 'pane');
   } else await enikki.show(monthKey(), 'sheet', {opener:el});
@@ -278,7 +288,7 @@ async function onGridKey(e){
   const td=parse(to);
   if(ymOf(td)!==monthKey()){
     month=new Date(td.getFullYear(), td.getMonth(), 1);
-    if(paneActive()){ sel=to; if(paneMode==='enikki'){ enikki.leavePane(); paneMode='day'; } }
+    if(paneActive()){ sel=to; if(paneMode==='enikki'){ enikki.leavePane(); setPane('day'); } }
     await renderGrid();
   }
   focusCell(cellOf(to));
@@ -320,15 +330,16 @@ export function mount(){
   matchMedia(WIDE).addEventListener('change', async()=>{
     if(!visible()) return;
     if(isWide()){
-      if(kit.sheetOpen('detailSheet')){ const keep=sel; await kit.closeSheet(); sel=keep; paneMode='day'; }
-      else if(kit.sheetOpen('enikkiSheet')){ await kit.closeSheet(); paneMode='enikki'; }
-    } else if(paneMode==='enikki'){ enikki.leavePane(); paneMode='day'; }
+      if(kit.sheetOpen('detailSheet')){ const keep=sel; await kit.closeSheet(); sel=keep; setPane('day'); }
+      else if(kit.sheetOpen('enikkiSheet')){ await kit.closeSheet(); setPane('enikki'); }
+    } else if(paneMode==='enikki'){ enikki.leavePane(); setPane('day'); }
     await render();
   });
 
-  bus.on('screen:changed', ({screen})=>{ if(screen==='history') return render(); });
+  bus.on('screen:changed', ({screen})=>{ if(screen==='history'){ setPane(paneMode); return render(); } });
   // ← →（シェルから。カレンダーの外にフォーカスがあるとき）：広い画面では右の欄の日を前後へ
-  bus.on('key:arrow', ({dir})=>{ if(paneActive()) shiftDay(dir); });
+  // 右の欄が絵日記のあいだは日を送らない（絵日記が日の詳細に置き換わらないように。手引きからも外してある）
+  bus.on('key:arrow', ({dir})=>{ if(paneActive()&&paneMode!=='enikki') shiftDay(dir); });
   // 日の記録が変わった（呟き・振り返りの保存、消す、まっさらに）
   bus.on('days:changed', async()=>{ await refreshStreak(); if(visible()) await refresh(); });
   // 同期の受信・復元：出ているものを新しい中身に（読んでいる位置はそのまま）

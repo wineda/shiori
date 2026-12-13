@@ -19,6 +19,9 @@
      setGuards({canFlipDay, isEditing})   画面側が「いま日をめくってよいか」「書きかけがあるか」を答える関数を預ける。
                                    画面ごとに呼んでよい（足される）：めくれるのは全画面がよいと答えたとき、書きかけは 1 画面でもあると答えたとき。
      setSyncBadge(state, title, show)     ヘッダーの雲（同期）。show が true のときだけ見せる。
+     singleKeys() / setSingleKeys(on)     一文字のキー操作（N・/）を使うか（端末の中だけの好み：localStorage の fumi:singleKeys。既定は使う）。
+                                   切ると N・/ は効かず、レールの手引きからも消える（音声入力などで思わず画面が移らないように）。
+     setPaneHint(on)                      ← → の手引きを、その画面で一時的に効かないときに外す（履歴の右の欄が絵日記のあいだ）。
    ■ 知らせ（kit.bus）
      'screen:changed' {screen, prev}      画面が切り替わった（受け手は自分の画面なら描く。Promise を返せば待つ）
      'day:changed'    {day, prev, dir, passive}   選択日が変わった／描き直しが要る（passive＝日は同じ）
@@ -26,6 +29,8 @@
      'search:open'                        ヘッダーの虫めがね・「/」キー（ことばで探す＝js/ui/search.js。文箱では文箱の検索欄）
      'key:arrow' {dir}                    日付ナビの無い画面での ← →
      'key:escape'                         Esc（シートが開いていないとき。検索を閉じる・選択を解く）
+   ■ フォーカス
+     日付ナビで押したボタンが、押した結果で無効（›＝きょうに着いた）・非表示（きょうへ）になったら、日付のボタンへ移す（body に落とさない）。
    ■ マークアップの約束
      ナビ：<button class="nav-item" data-action="nav" data-screen="…">。選択中は aria-current="page"。
      画面：<section class="screen" id="screen-…">。日付ナビを使う画面は .screen--day。
@@ -43,14 +48,22 @@ const SEARCH_SCREENS=new Set(['murmur','history']);
    ← →：呟き・振り返り＝日をめくる／履歴＝右の欄の日を前後へ（2 分割の幅のときだけ）。
    /：呟き・振り返り・履歴・うつろい＝ことばで探す（横断検索のシート。js/ui/search.js）／文箱＝文箱の検索欄。N：どの画面からでも呟きの入力欄へ。
    履歴のカレンダーの中では、矢印キーは日の移動（js/ui/history.js。手引きには書かない＝フォーカスが中にあるときだけ効くので）。 */
-const K_DAY=[['←','→'],'日をめくる'], K_NEW=[['N'],'呟く'], K_FIND=[['/'],'探す'];
+const K_DAY=[['←','→'],'日をめくる','nav-key--arrows'], K_NEW=[['N'],'呟く','nav-key--single'], K_FIND=[['/'],'探す','nav-key--single'];
 const KEY_HINTS={
   murmur:[K_DAY, K_NEW, K_FIND],
   reflect:[K_DAY, K_NEW, K_FIND],
-  history:[[['←','→'],'前後の日','nav-key--wide'], K_NEW, K_FIND],
+  history:[[['←','→'],'前後の日','nav-key--wide nav-key--arrows'], K_NEW, K_FIND],
   utsuroi:[K_NEW, K_FIND],
-  fubako:[K_NEW, [['/'],'文箱を探す']]
+  fubako:[K_NEW, [['/'],'文箱を探す','nav-key--single']]
 };
+const SINGLE_KEY='fumi:singleKeys';
+export function singleKeys(){ try{ return localStorage.getItem(SINGLE_KEY)!=='0'; }catch(e){ return true; } }
+export function setSingleKeys(on){
+  try{ if(on) localStorage.removeItem(SINGLE_KEY); else localStorage.setItem(SINGLE_KEY,'0'); }catch(e){}
+  applySingleKeys();
+}
+function applySingleKeys(){ const a=$('app'); if(a) a.classList.toggle('no-single-keys', !singleKeys()); }
+export function setPaneHint(off){ const a=$('app'); if(a) a.classList.toggle('arrows-off', !!off); }
 const $=id=>document.getElementById(id);
 
 const app=kit.createStore({screen:'murmur', day:todayKey});
@@ -82,6 +95,7 @@ function renderChrome(){
   $('dayNav').hidden=!isDay;
   $('murmurSearchBtn').hidden=!SEARCH_SCREENS.has(name);
   $('app').dataset.screen=name;
+  if(name!=='history') setPaneHint(false);
   const foot=$('navFoot');
   if(foot) foot.innerHTML=kit.html`${(KEY_HINTS[name]||[]).map(([keys,label,cls])=>kit.html`<span class="nav-key ${cls||''}">${keys.map(k=>kit.html`<kbd>${k}</kbd>`)}${label}</span>`)}`;
   renderDayNav();
@@ -116,8 +130,11 @@ function renderDayNav(){
   $('dayRel').textContent=rel;
   $('dayLabel').setAttribute('aria-label','日付をえらぶ（いま '+jpDateShort(day)+'・'+rel+'）');
   $('dayNav').classList.toggle('is-past', !isToday);
+  // 押したボタンが、この結果で無効・非表示になるなら、フォーカスは日付のボタンへ（body に落とさない）
+  const a=document.activeElement, lost=isToday&&(a===$('dayNext')||a===$('dayToday'));
   $('dayNext').disabled=isToday;
   $('dayToday').hidden=isToday;
+  if(lost) try{ $('dayLabel').focus({preventScroll:true}); }catch(e){}
   const pk=$('dayPicker'); pk.max=todayKey; pk.value=day;
   $('app').classList.toggle('is-past', !isToday && DAY_SCREENS.has(app.get('screen')));
 }
@@ -292,7 +309,7 @@ document.addEventListener('pointerdown', ()=>{ pressing=true; }, true);
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t, ()=>{ pressing=false; }, true));
 
 /* ============ キー操作 ============
-   ← →：日をめくる（入力中・シートが開いている間は無効）／N：呟き入力へ／/：ことばで探す／
+   ← →：日をめくる（入力中・シートが開いている間は無効）／N：呟き入力へ／/：ことばで探す（N・/ は設定で切れる）／
    Esc：検索を閉じる・選択を解く（シートは <dialog> が閉じる）／Ctrl・⌘+Enter：近くの主ボタン（data-primary）を押す。 */
 function pressPrimary(from){
   // シート・確認ダイアログが開いている間は、その中だけを探す（背面の画面の主ボタンを押さない）
@@ -322,10 +339,10 @@ function onKeydown(e){
     const dir=e.key==='ArrowLeft'?-1:1;
     if(DAY_SCREENS.has(name)){ if(!guards.canFlipDay()) return; e.preventDefault(); shiftDay(dir); }
     else { e.preventDefault(); bus.emit('key:arrow',{dir}); }
-  } else if(e.key==='n'||e.key==='N'){
+  } else if((e.key==='n'||e.key==='N')&&singleKeys()){
     e.preventDefault();
     switchScreen('murmur').then(()=>bus.emit('compose:focus'));
-  } else if(e.key==='/'){
+  } else if(e.key==='/'&&singleKeys()){
     e.preventDefault();
     bus.emit('search:open');
   }
@@ -392,6 +409,7 @@ let inited=false;
 export function init(){
   if(inited) return; inited=true;
   kit.safely('theme', ()=>applyTheme(getTheme()));
+  kit.safely('single keys', applySingleKeys);
   kit.safely('chrome', renderChrome);
   kit.actions(document, {
     'nav':el=>switchScreen(el.dataset.screen),

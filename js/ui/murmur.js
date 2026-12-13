@@ -6,7 +6,9 @@
    ■ 入力欄（#composeDock）
      スマホ（〜599px）は画面の下端（下タブの直上）に貼り付き、600px 以上は一覧の上に貼り付く（どちらも CSS だけで決める）。
      1 行の細い欄で、フォーカス・入力で伸びる。「のこす」は欄の右（data-primary＝Ctrl/⌘+Enter。Enter は改行）。
-     のこしたあともフォーカスは欄に残る（続けて書ける）。保存先は「押した瞬間」の日（きょうを見ていて日付をまたいでいたら新しいきょう）。
+     のこしたあともフォーカスは欄に残る（続けて書ける。キーボードで「のこす」を押したときも、無効になったボタンから欄へ戻す）。
+     保存先は「押した瞬間」の日（きょうを見ていて日付をまたいでいたら新しいきょう）。
+     書き込みに失敗したら、欄の文はそのままで「保存できませんでした。書いた文は欄に残っています」（kit.saving）。
      過去の日を映しているときは、その日に書き足す（core が late を付ける）。書きかけは日ごとに控える（'murmur:<日>'）。
      スマホでは欄の高さを --dock-h に入れる（お知らせはその上に出る。css/shell.css の --toast-bottom）。
    ■ 一覧（#murmurFeed。新しい順）
@@ -16,6 +18,7 @@
      時刻は、時刻そのものを押す（透明の time 入力を重ねてある。Tab では止まらない）か、操作列の「時刻」から。
    ■ 行内の入力欄（なおす・追伸・結果・追伸をなおす）
      開けるのは 1 つだけ。開いている間は、ほかの行の操作と日めくり（払う・← →）を受け付けない。
+     日めくりは、入力欄に書きかけの呟きがあるとき・行を選んでいるときも受け付けない（指の払いで書きかけや操作列が見えなくならないように）。
      保存先の日は、開いたときの日。書きかけは控える（'feed:<edit|tsn|result|echo>:<日>:<呟きid>[:<追伸id>]'）。
      「やめる」で控えを捨てる。再読み込み・日付移動のあとは、控えのある欄を黙って開き直す（フォーカスは奪わない）。
      保存しようとした呟き・追伸が、ほかの端末で消されていたら、欄と控えを残して知らせる（書いた文を写し取れるように）。
@@ -37,7 +40,7 @@ import {getDay, echoMeta, timeValue,
 
 const {html, toast, bus, draft}=kit;
 const $=id=>document.getElementById(id);
-const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
+const {cssEsc}=kit;
 const day=()=>shell.getDay();
 const onScreen=()=>shell.getScreen()==='murmur';
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,12 +62,18 @@ const changed=()=>bus.emit('days:changed');
 
 /* ============ 入力欄 ============ */
 function updatePostBtn(){ $('postBtn').disabled=!$('murmurInput').value.trim().length; }
+const KEEP_NOTE='保存できませんでした。書いた文は欄に残っています';
 async function post(){
   const inp=$('murmurInput');
   const txt=inp.value.trim();
   if(!txt||posting) return;
   posting=true;
-  try{
+  // キーボードで「のこす」を押した：のこすとボタンは無効になるので、フォーカスを欄へ戻す（body に落とさない）
+  const fromBtn=document.activeElement===$('postBtn');
+  try{ await kit.saving(()=>postNow(inp, txt, fromBtn), KEEP_NOTE); }
+  finally { posting=false; }
+}
+async function postNow(inp, txt, fromBtn){
     // 保存先は「押した瞬間」の日付で決める：きょうを見ていて日付をまたいでいたら、新しい「きょう」へ
     if(day()===todayKey) await shell.checkToday({force:true});
     const ds=day();
@@ -73,6 +82,7 @@ async function post(){
     draft.clear('murmur:'+ds);
     if(ds===day()){ inp.value=''; growCompose(); }
     updatePostBtn();
+    if(ds===day()&&(fromBtn||kit.focusLost())) try{ inp.focus({preventScroll:true}); }catch(e){}
     fresh=entry&&entry.id;
     await renderFeed();
     fresh=null;
@@ -91,7 +101,6 @@ async function post(){
       }
     }
     toast(isToday?'呟きをのこしました':dayLabel(ds)+'に呟きをのこしました');
-  } finally { posting=false; }
 }
 
 /* ============ 一覧の組み立て ============ */
@@ -110,14 +119,14 @@ function rowHTML(m, ds){
   const cls=['murmur', selRow?'is-selected':'', ed?'is-editing':'', fresh===m.id?'is-new':'', found===m.id?'found':''].filter(Boolean).join(' ');
   const badges=html`${m.source==='hand'?html`<span class="badge mm-badge">✎ 手書き</span>`:''}${m.late?html`<span class="badge mm-badge">あとから</span>`:''}`;
   const text=ed&&ed.kind==='edit'
-    ? html`<div class="mm-editor" data-editor="edit"><textarea class="field mm-input" aria-label="呟きをなおす"></textarea>${editorActions('保存')}</div>`
+    ? html`<div class="mm-editor" data-editor="edit"><textarea class="field mm-input" aria-label="呟きをなおす"></textarea>${editorActions('なおす')}</div>`
     : html`<div class="mm-text" role="button" tabindex="0" data-action="mm-select" aria-expanded="${selRow?'true':'false'}"><span class="visually-hidden">${spokenTime(m.time)}${m.kokoromi?'こころみ。':''}</span>${m.text}${badges}</div>`;
   const echoes=(m.echoes||[]).map(e=>{
     const eSel=isSel&&sel.eid===e.id;
     const what=e.result?'結果':'追伸';
     if(ed&&ed.kind==='echo'&&ed.eid===e.id){
       return html`<div class="mm-echo is-editing" data-eid="${e.id}"><p class="mm-echo-meta">${echoMeta(e, ds)}</p>
-        <div class="mm-editor" data-editor="echo"><textarea class="field mm-input mm-input--pen" aria-label="${what}をなおす"></textarea>${editorActions('保存')}</div></div>`;
+        <div class="mm-editor" data-editor="echo"><textarea class="field mm-input mm-input--pen" aria-label="${what}をなおす"></textarea>${editorActions('なおす')}</div></div>`;
     }
     return html`<div class="mm-echo${eSel?' is-selected':''}" data-eid="${e.id}">
       <div class="mm-echo-main" role="button" tabindex="0" data-action="mm-echo-select" aria-expanded="${eSel?'true':'false'}"><span class="mm-echo-meta">${echoMeta(e, ds)}</span><span class="mm-echo-text">${e.text}</span></div>
@@ -141,7 +150,7 @@ function rowHTML(m, ds){
       <button class="btn btn--quiet btn--sm mm-act mm-act--del" type="button" data-action="mm-del">消す</button></div>`:'';
   // 時刻は押して変えられる：実体の time 入力を透明で重ね、どの環境でもネイティブの時刻ピッカーが開くようにする
   return html`<li class="${cls}" data-id="${m.id}">
-    <div class="mm-time"><span class="mm-time-text num" aria-hidden="true">${m.time}</span><input type="time" class="mm-time-input" value="${timeValue(m)}" tabindex="-1" aria-label="時刻を変える"></div>
+    <div class="mm-time"><span class="mm-time-text num" aria-hidden="true">${m.time}</span><input type="time" class="mm-time-input" value="${timeValue(m)}" tabindex="-1" aria-label="${spokenTime(m.time).replace(/。$/,'')||'この'}の呟きの時刻を変える"></div>
     <div class="mm-track" aria-hidden="true"><span class="mm-mark"><svg class="ico"><use href="${m.kokoromi?'#i-bulb':'#i-murmur'}"/></svg></span></div>
     <div class="mm-main">${text}${echoes.length?html`<div class="mm-echoes">${echoes}</div>`:''}${ask}${box}</div>${acts}
   </li>`;
@@ -235,7 +244,7 @@ async function renderFeed(opts){
   if(editor) sel=null;
   if(!d.murmurs.length){
     feed.innerHTML=html`<li class="mm-none"><div class="empty">${ds===todayKey
-      ? html`<p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから、今日をはじめましょう。</p>`
+      ? html`<p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから、きょうをはじめましょう。</p>`
       : html`<p class="empty-title">この日の呟きはありません</p><p>おもいだしたことを、あとからでも残せます。</p>`}</div></li>`;
   } else {
     const sorted=[...d.murmurs].sort((a,b)=>b.ts-a.ts);
@@ -343,10 +352,12 @@ async function saveEditor(){
   try{
     // 保存先は、欄を開いたときの日（ed.ds）
     let ok=false;
+    await kit.saving(async()=>{
     if(ed.kind==='edit'){ if((ok=await saveMurmurText(ed.ds, ed.mid, val))){ changed(); toast('呟きをなおしました'); } }
     else if(ed.kind==='tsn'){ if((ok=await saveTsuishin(ed.ds, ed.mid, val))){ changed(); toast('追伸をのこしました'); } }
     else if(ed.kind==='result'){ if((ok=await saveResult(ed.ds, ed.mid, val))){ changed(); toast('こころみの結果をのこしました'); } }
     else if(ed.kind==='echo'){ if((ok=await saveEchoText(ed.ds, ed.mid, ed.eid, val))){ changed(); toast('追伸をなおしました'); } }
+    }, KEEP_NOTE);
     if(!ok){
       // 書き込まれなかった：文が同じだった（そのまま閉じる）か、元の呟き・追伸がもう無い（同期でほかの端末から消された）。
       // 無くなっていたら、欄と控えを残して知らせる（書いた文を黙って捨てない。「やめる」で閉じられる）
@@ -385,7 +396,7 @@ async function changeTime(input){
   const ds=shown.ds, mid=li.dataset.id;
   if(!(await editMurmurTime(ds, mid, input.value))) return;
   changed();
-  toast('時刻を変更しました');
+  toast('時刻を変えました');
   if(ds!==day()) return;
   clearTimeout(resortTimer);
   if(document.activeElement===input){
@@ -459,8 +470,9 @@ function syncDock(){
 export async function mount(){
   feed=$('murmurFeed');
   shell.setGuards({
-    // 日めくり（払う・← →）は、行内の入力中は受け付けない
-    canFlipDay:()=>!editor,
+    // 日めくり（払う・← →）は、行内の入力中・入力欄に書きかけがあるとき・行を選んでいるときは受け付けない
+    // （呟きの画面を映しているときだけ。振り返りの画面での日めくりは妨げない）
+    canFlipDay:()=>!editor&&!(onScreen()&&(sel||$('murmurInput').value.trim())),
     // 書きかけ（行内の欄）があるあいだは、日付をまたいでも「きょう」へ自動で追従しない
     isEditing:()=>!!editor
   });
@@ -472,7 +484,7 @@ export async function mount(){
     inp.addEventListener('input', updatePostBtn);
     // 「のこす」を押しても欄のフォーカスを保つ（キーボードを閉じない＝続けて書ける。押した瞬間に欄が縮んで的がずれることもない）
     postBtn.addEventListener('mousedown', e=>e.preventDefault());
-    postBtn.addEventListener('click', ()=>post());
+    postBtn.addEventListener('click', ()=>kit.safely('post', post));
   });
   kit.safely('feed actions', ()=>{
     const ids=el=>{ const li=el.closest('.murmur'), ec=el.closest('.mm-echo'); return {mid:li?li.dataset.id:null, eid:ec?ec.dataset.eid:null}; };

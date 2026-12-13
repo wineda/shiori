@@ -22,6 +22,13 @@
      本文 'reflect:<日>'／伝言 'dengon:<あて先>'／こころみの印 'dengonkk:<あて先>'（'1'＝つける／'0'＝外す）。
      日付移動・タブ移動・再読み込み・同期の受信で消えない。出したら消える。
      描き直し（passive）は、書きかけ・入力中の欄を上書きしない。
+     本文の控えより新しい「出した文」（savedAt が控えた時刻より後）が届いていたら（同期・上書きの復元）、欄には出した文を出し、
+     控えは 'reflectold:<日>' へ移して #rfStale で「書きかけに戻す／捨てる」を選ばせる（古い控えで、届いた文を黙って隠さない・上書きしない）。
+     打っている最中に届いたときは欄はそのままにして、「出した文を見る」（いまの欄を前の書きかけとして控え、出した文を出す）を置く。
+   ■ 出したときの知らせ
+     その日に出した伝言（from がその日の文）があるときだけ「文を出しました」。伝言が無ければ「振り返りをのこしました」
+     （本文だけでは、あしたの朝に何も届かないので）。下端の状態も同じ（「21:10 に出しました」／「21:10 にのこしました」）。
+     伝言が畳まれていて空のときは、見出しの添え書きに「書くと、あしたの朝に届きます」。
    ■ 日付またぎ（heldDay）
      「きょう」を書いている途中で 0 時を過ぎたら、その日を映している間は書き始めたときのまま保つ
      （伝言の欄・あて先・控え）。出す・ほかの日へ移る・さらに 1 日進む、で解ける。
@@ -34,7 +41,7 @@
 import * as kit from './kit.js';
 import * as shell from './shell.js';
 import {openBridge} from './share.js';
-import {fmtKey, jpMD, todayKey, dayLabel, tomorrowKey, nextDayKey, aheadLabel} from '../core/dates.js';
+import {fmtKey, jpMD, todayKey, dayLabel, tomorrowKey, nextDayKey, aheadLabel, hhmm} from '../core/dates.js';
 import {DEFAULT_PROMPTS, draftContext} from '../core/ai.js';
 import {getDay, echoMeta, saveReflectionData, LETTERS, untieLetter, pendingLetters, settings,
   snapshotLetter, restoreLetter} from '../core/model.js';
@@ -71,6 +78,9 @@ const writeTomorrowKey=()=>isHeld()?nextDayKey(heldDay):tomorrowKey();
 const destKey=()=>dengonDest==='tomorrow'?writeTomorrowKey():dengonDest;
 const letterTo=to=>LETTERS.find(l=>l.to===to)||null;
 const hasDengonDraft=to=>draft.get('dengon:'+to)!==null||draft.get('dengonkk:'+to)!==null;
+// その日に出した伝言があるか（あれば「文を出しました」、無ければ「振り返りをのこしました」）
+const sentFrom=ds=>LETTERS.some(l=>l.from===ds);
+const oldKey=ds=>'reflectold:'+ds;
 
 /* ============ 書きかけの伝言 ============ */
 // 欄の中身が、あて先に結ばれている文と違うか（＝保存で伝言に手を付けるか）
@@ -153,7 +163,7 @@ async function renderGathered(opts){
   $('gToggle').setAttribute('aria-expanded', gFolded?'false':'true');
   $('gBody').hidden=gFolded;
   if(!n){
-    list.innerHTML=html`<li class="rf-g-empty">${ds===todayKey?'今日はまだ呟きがありません。':'この日の呟きはありません。'}</li>`;
+    list.innerHTML=html`<li class="rf-g-empty">${ds===todayKey?'きょうはまだ呟きがありません。':'この日の呟きはありません。'}</li>`;
     more.hidden=true;
     return;
   }
@@ -183,7 +193,7 @@ function clockOf(ts){
   const d=new Date(ts);
   if(isNaN(d.getTime())||d.getFullYear()<2000||d.getFullYear()>2200) return '';
   const k=fmtKey(d);
-  return k===todayKey?(d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')):jpMD(k);
+  return k===todayKey?hhmm(ts):jpMD(k);
 }
 function updateStatus(){
   const inp=$('reflectInput'), note=$('savedNote'), btn=$('saveReflect');
@@ -196,8 +206,9 @@ function updateStatus(){
   let s='', tail='';
   if(pendingText||dgDirty) s='書きかけ';
   else if(reflectSaved){
-    const c=clockOf(savedAt);
-    s=(c?(/月/.test(c)?c+'に出しました':c+' に出しました'):'出してあります');
+    const c=clockOf(savedAt), sent=sentFrom(day());
+    const verb=sent?'出しました':'のこしました';
+    s=(c?(/月/.test(c)?c+'に'+verb:c+' に'+verb):(sent?'出してあります':'のこしてあります'));
     if(savedMeta.length) tail='（'+savedMeta.join('・')+'）';
   }
   // 括弧の印（あとから・手書き）は、語の途中で折らない（ひとかたまりで次の行へ）
@@ -211,7 +222,7 @@ function updateStatus(){
   const meta=$('dengonMeta');
   if(meta){
     const has=!!$('dengonInput').value.trim();
-    meta.textContent=dgDirty?'書きかけ':(has&&!dengonOpen?'結んであります':'');
+    meta.textContent=dgDirty?'書きかけ':(has&&!dengonOpen?'結んであります':(!has&&!dengonOpen?'書くと、あしたの朝に届きます':''));
   }
 }
 
@@ -361,6 +372,42 @@ function refreshLetters(){
   renderPending();
 }
 
+/* ============ 前の書きかけ（控えより新しい出した文が届いたとき） ============ */
+// typingNewer＝打っている最中に、控えより新しい出した文が届いた（欄はそのまま。「出した文を見る」を置く）
+function renderStale(typingNewer){
+  const box=$('rfStale'); if(!box) return;
+  const ds=day(), old=draft.get(oldKey(ds));
+  const when=c=>c?(/月/.test(c)?c+'に':c+' に'):'';
+  if(typingNewer){
+    box.innerHTML=html`<p class="rf-stale-text">この日の文が、ほかの端末で${when(clockOf(savedAt))}出されています。</p>
+      <div class="rf-stale-acts"><button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-show">出した文を見る</button></div>`;
+    box.hidden=false; return;
+  }
+  if(old===null){ box.hidden=true; box.textContent=''; return; }
+  box.innerHTML=html`<p class="rf-stale-text">前の書きかけがあります（${when(clockOf(draft.at(oldKey(ds))))}書いたもの）。欄には、あとから出された文を出しています。</p>
+    <div class="rf-stale-acts"><button class="btn btn--quiet btn--sm" type="button" data-action="rf-stale-drop">書きかけを捨てる</button>
+    <button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-back">書きかけに戻す</button></div>`;
+  box.hidden=false;
+}
+function staleAction(kind){
+  const ds=day(), inp=$('reflectInput'), box=$('rfStale');
+  const had=box.contains(document.activeElement);
+  if(kind==='show'){
+    // いまの欄を前の書きかけとして控え、出した文を出す
+    if(inp.value.trim()&&inp.value.trim()!==reflectSaved.trim()) draft.set(oldKey(ds), inp.value);
+    draft.clear('reflect:'+ds);
+    inp.value=reflectSaved; growReflect();
+  } else if(kind==='back'){
+    const old=draft.get(oldKey(ds)); if(old===null) return renderStale(false);
+    draft.set('reflect:'+ds, old); draft.clear(oldKey(ds));
+    inp.value=old; growReflect();
+  } else draft.clear(oldKey(ds));
+  renderStale(false);
+  updateStatus();
+  if(had&&kit.focusLost()) try{ inp.focus({preventScroll:true}); }catch(e){}
+  if(kind==='drop') toast('前の書きかけを捨てました');
+}
+
 /* ============ 本文 ============ */
 /* 振り返りの欄を、映している日の内容にする。
    enter＝画面に入った・日が変わった（それ以外は passive：入力中の欄・書きかけを上書きしない）。 */
@@ -376,10 +423,16 @@ async function loadReflection(opts){
   reflectSaved=ref&&typeof ref.text==='string'?ref.text:'';
   savedAt=ref?ref.savedAt:null;
   savedMeta=ref?[ref.late?'あとから':'', ref.source==='hand'?'手書き':''].filter(Boolean):[];
-  // 書きかけ（まだ出していない文）があればそれを、無ければ保存済みの文を
-  const dv=draft.get('reflect:'+ds);
+  // 書きかけ（まだ出していない文）があればそれを、無ければ保存済みの文を。
+  // ただし控えより新しい「出した文」が届いていたら（同期・復元）、出した文を出し、控えは「前の書きかけ」として選ばせる
+  let dv=draft.get('reflect:'+ds);
+  const typing=!enter&&document.activeElement===inp;
+  const newer=dv!==null&&!!reflectSaved&&typeof savedAt==='number'&&savedAt>draft.at('reflect:'+ds)&&dv.trim()!==reflectSaved.trim();
+  if(newer&&!typing){ draft.set(oldKey(ds), dv); draft.clear('reflect:'+ds); dv=null; }
+  else if(dv!==null&&dv.trim()===reflectSaved.trim()&&!typing){ draft.clear('reflect:'+ds); dv=null; }   // 同じ文が出されていた
   const val=dv!==null?dv:reflectSaved;
   if(inp.value!==val && (enter||document.activeElement!==inp)){ inp.value=val; growReflect(); }
+  renderStale(newer&&typing);
   if(isWritingDay()){
     if(enter){
       // 過ぎた日あての書きかけは片づける（文面は「あした」あてへ移して残す）
@@ -413,7 +466,7 @@ async function save(){
   if(!txt && !dgTxt) return;
   saving=true;
   try{
-    await saveReflectionData(ds, txt, touched?{to, text:dgTxt, kokoromi:kk}:null, {held});
+    await kit.saving(()=>saveReflectionData(ds, txt, touched?{to, text:dgTxt, kokoromi:kk}:null, {held}), '保存できませんでした。書いた文は欄に残っています');
     draft.clear('reflect:'+ds);
     let dgToast='';
     if(touched){
@@ -425,7 +478,8 @@ async function save(){
       }
     }
     bus.emit('days:changed');
-    toast(txt ? (isToday?'あしたへ文を出しました':dayLabel(ds)+'から文を出しました') : dgToast||'あしたへ文を出しました');
+    // 伝言（その日から出した文）が無ければ、あしたの朝に届くものは無い：「振り返りをのこしました」と正直に
+    toast(txt ? (!sentFrom(ds)?'振り返りをのこしました':isToday?'あしたへ文を出しました':dayLabel(ds)+'から文を出しました') : dgToast||'あしたへ文を出しました');
     if(held){
       // 出し終えたら、この日はふつうの過去日に戻る
       releaseHold();
@@ -514,7 +568,8 @@ async function refresh(){
 /* ============ 取り付け ============ */
 export function mount(){
   try{ gFolded=localStorage.getItem(FOLD_KEY)==='1'; }catch(e){}
-  shell.setGuards({isEditing});
+  // 日めくり（払う・← →）は、振り返りの画面で本文・伝言を書きかけている間は受け付けない（書きかけが画面から消えたように見えないように）
+  shell.setGuards({isEditing, canFlipDay:()=>!(onScreen()&&(draft.get('reflect:'+day())!==null||dengonDirty()))});
 
   const rIn=$('reflectInput'), dgIn=$('dengonInput');
   kit.safely('reflect input', ()=>{
@@ -546,6 +601,9 @@ export function mount(){
     'rf-dest-pick':()=>pickDate(),
     'rf-kokoromi':()=>{ setDengonKokoromi(!dengonKokoromi); saveDengonDraft(); updateStatus(); },
     'rf-p-untie':el=>untie(el.dataset.to, el),
+    'rf-stale-show':()=>staleAction('show'),
+    'rf-stale-back':()=>staleAction('back'),
+    'rf-stale-drop':()=>staleAction('drop'),
     'rf-p-edit':el=>editPending(el.dataset.to)
   }));
   kit.safely('reflect bar', ()=>{
