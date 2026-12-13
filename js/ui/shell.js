@@ -394,8 +394,9 @@ if('serviceWorker' in navigator){
   // モジュールは読み込みが遅れて実行されるので、load を過ぎていたらその場で登録する。
   const registerSW=()=>{
     navigator.serviceWorker.register('service-worker.js', {updateViaCache:'none'})
-      .then(reg=>console.log('[shiori] SW registered:', reg.scope))
-      .catch(err=>console.warn('[shiori] SW register failed:', err));
+      // 登録を止められた環境（自動操作のブラウザなど）では reg が無いことがある
+      .then(reg=>{ if(reg) console.log('[fumi] SW registered:', reg.scope); })
+      .catch(err=>console.warn('[fumi] SW register failed:', err));
   };
   if(document.readyState==='complete') registerSW(); else window.addEventListener('load', registerSW);
   // 新しい SW が有効になったら一度だけ再読み込みして、その場で新版に切り替える（初回インストール時はしない）。

@@ -73,15 +73,15 @@ export const Store = {
       if(navigator.storage && navigator.storage.persist){
         const already = await navigator.storage.persisted();
         const granted = already ? true : await navigator.storage.persist();
-        console.log('[shiori] storage.persisted():', already, '-> persist granted:', granted);
+        console.log('[fumi] storage.persisted():', already, '-> persist granted:', granted);
         if(navigator.storage.estimate){
           const est = await navigator.storage.estimate();
-          console.log('[shiori] storage.estimate():', est);
+          console.log('[fumi] storage.estimate():', est);
         }
       } else {
-        console.log('[shiori] StorageManager API 非対応（永続化は要求できません）');
+        console.log('[fumi] StorageManager API 非対応（永続化は要求できません）');
       }
-    }catch(e){ console.warn('[shiori] persist request failed:', e); }
+    }catch(e){ console.warn('[fumi] persist request failed:', e); }
   },
   async get(k){
     const v = await idbReq('readonly', os=>os.get(k));
