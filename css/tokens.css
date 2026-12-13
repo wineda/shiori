@@ -50,7 +50,6 @@
   --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
   --heat-3:color-mix(in srgb, var(--accent) 56%, var(--paper));
   --heat-4:color-mix(in srgb, var(--accent) 96%, var(--paper));
-  --theme-color:#F7F5F0;
 
   /* ---- 派生色（明暗共通の式） ---- */
   --accent-tint:color-mix(in srgb, var(--accent) 8%, transparent);     /* 選択中の面 */
@@ -138,7 +137,6 @@
     --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
     --heat-3:color-mix(in srgb, var(--accent) 46%, var(--paper));
     --heat-4:color-mix(in srgb, var(--accent) 85%, var(--paper));
-    --theme-color:#1F1E1C;
   }
 }
 :root[data-theme="dark"]{
@@ -155,7 +153,6 @@
   --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
   --heat-3:color-mix(in srgb, var(--accent) 46%, var(--paper));
   --heat-4:color-mix(in srgb, var(--accent) 85%, var(--paper));
-  --theme-color:#1F1E1C;
 }
 
 @media (min-width:900px){

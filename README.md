@@ -19,11 +19,10 @@
 | ファイル | 役割 |
 |---|---|
 | `index.html` | マークアップ |
-| `css/` | スタイル：`tokens.css` 色・文字・余白などのトークン（明／暗）／`base.css` リセットとフォント／`components.css` 共通部品／`shell.css` 画面の枠／`legacy.css` まだ作り直していない旧画面（作り直すたびに減らす） |
+| `css/` | スタイル：`tokens.css` 色・文字・余白などのトークン（明／暗）／`base.css` リセットとフォント／`components.css` 共通部品／`shell.css` 画面の枠／`screens.css` 各画面 |
 | `js/main.js` | 入口（起動の順番。ES Modules・ビルドなし） |
 | `js/core/` | データの核：`store.js` 保存庫（IndexedDB）／`dates.js` 日付／`model.js` 呟き・振り返り・文・文箱・設定の読み書き／`merge.js` 非破壊マージとサンプル掃除／`backup.js` 書き出し・バックアップ・復元／`ai.js` AI に渡す文面／`markdown.js` かんたん Markdown／`sync.js` 端末間の同期 |
-| `js/ui/` | `kit.js` 部品の動き（テンプレート・シート・トースト・取り消し・下書きなど）／`shell.js` 画面の枠（ナビ・ヘッダー・選択日・キー操作・見た目の切替・PWA 登録） |
-| `js/legacy-ui.js` | まだ作り直していない旧画面（描画・配線・AIブリッジ） |
+| `js/ui/` | `kit.js` 部品の動き（テンプレート・シート・トースト・取り消し・下書きなど）／`shell.js` 画面の枠（ナビ・ヘッダー・選択日・キー操作・見た目の切替・PWA 登録）／画面ごとのモジュール：`murmur.js` 呟き・`letter.js` 届いた文・`reflect.js` 振り返り・`history.js` 履歴・`enikki.js` 月の絵日記・`search.js` ことばで探す・`utsuroi.js` うつろい・`fubako.js` 文箱・`share.js` AI 共有シート・`settings.js` 設定と同期の表示 |
 | `manifest.webmanifest` | PWA マニフェスト |
 | `service-worker.js` | アプリ本体をキャッシュしてオフライン起動 |
 | `fonts/` | 自己ホストの日本語フォント（woff2）＋ ライセンス |

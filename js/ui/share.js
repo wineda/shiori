@@ -2,7 +2,7 @@
    AI は自動では保存しない：お願いを AI アプリへ渡し、返ってきた文章を自分で貼り、確かめてから反映する。
    マークアップは index.html（手順 1・2 は本文、手順 3 の主ボタンはいつも見える下端）。見た目は css/screens.css の「AI 共有シート」。
 
-   ■ 入口（まだ作り直していない画面からも同じ形で呼ぶ）
+   ■ 入口（どの画面からも同じ形で呼ぶ）
      openBridge({title, sub, prompt, contextText, confirmLabel, placeholder, draftKey, onResult})
        prompt        AI へのお願い（シートの中で書き換えられる。書き換えは渡す文面にだけ効き、設定は変えない）
        contextText   いっしょに送る記録（読むだけ）。渡す文面は「お願い＋空行＋記録」。この並びは変えないこと（tools/golden/ops-ai.json）。

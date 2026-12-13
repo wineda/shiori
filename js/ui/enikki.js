@@ -155,7 +155,6 @@ export async function show(ym, w, opts){
   if(cur&&cur.where==='sheet') kit.openSheet('enikkiSheet', {opener:opts&&opts.opener, onClose:()=>{ if(cur&&cur.where==='sheet') cur=null; }});
 }
 export function leavePane(){ if(cur&&cur.where==='pane') cur=null; }
-export const showing=()=>cur?{...cur}:null;
 
 /* ============ 操作 ============ */
 // 1 か月の記録＋お願い文を AI アプリへ

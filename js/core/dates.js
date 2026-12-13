@@ -3,14 +3,12 @@ export const WD = ['日','月','火','水','木','金','土'];
 
 /* ============ date helpers ============ */
 export function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-export function jpDate(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 ('+WD[d.getDay()]+')'; }
 export function jpDateShort(ds){ const [y,m,day]=ds.split('-').map(Number); const dt=new Date(y,m-1,day); return m+'月'+day+'日 ('+WD[dt.getDay()]+')'; }
 /* 「きょう」。この版では読み込み時に一度だけ決める（従来どおり）。
    取り込む側は today / todayKey をそのまま読めば、refreshToday() の後は新しい値が見える。 */
 export let today = new Date();
 export let todayKey = fmtKey(today);
 export function refreshToday(){ today = new Date(); todayKey = fmtKey(today); return todayKey; }
-export function dayOfYear(d){ const s=new Date(d.getFullYear(),0,0); return Math.floor((d-s)/86400000); }
 
 // 選択日の表示名（きょう／きのう／◯月◯日 (曜)）
 export function dayLabel(ds){

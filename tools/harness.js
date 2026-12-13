@@ -14,7 +14,7 @@
           画面の操作はドライバ（tools/drivers/）経由。--views には small（320x568）・land（844x390）・wide（1440x900）も使える。
           --only=09,10 のように場面の名の先頭で絞れる。英字つきの場面（09b など）は作り直した画面の状態で、new ドライバのときだけ撮る。
           --set=edge は、崩れやすい中身の種（文箱 50 通・長文・長い英数字・表、きょうの読み解きが無い、まったくの空）で
-          作り直した画面だけを撮る（e1〜e9）。
+          作り直した画面だけを撮る（e1〜e9 ほか。設定は s1〜s5）。
 
    どちらも pageerror と console.error（gstatic 由来は除く）を集め、1件でもあれば終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -121,6 +121,18 @@ async function runShots(browser, base, driver, errors){
     }
     await step('13-settings', async()=>{ await d.closeSheets(); await d.openSettings(); });
     if(isNew){
+      // 設定の各まとまり（記録は書き換えない）：AIへのお願い（行をひらく・保存の合図）／角度／記録を守る／あぶない操作／確認 3 種
+      await step('13b-settings-ai', async()=>{ await d.settingsGoto('ai'); await d.openSettingsFold('#setPromptWeek'); await page.evaluate(()=>{ document.querySelector('#setPromptWeek').dispatchEvent(new Event('change',{bubbles:true})); }); });
+      await step('13c-settings-angles', async()=>{ await d.openSettingsFold('#setPromptWeek', false); await d.openSettingsFold('#angleList .angle-item [data-angle="name"]'); await d.settingsScrollTo('#angleList'); });
+      await step('13d-settings-keep', async()=>{ await d.settingsGoto('keep'); });
+      await step('13e-settings-danger', async()=>{ await d.settingsGoto('danger'); });
+      await step('13f-settings-confirm-reset', async()=>{ await page.locator('#resetData').click(); await page.waitForSelector('dialog.dialog[open]'); });
+      await step('13g-settings-confirm-prompts', async()=>{ await d.cancelConfirm(); await page.locator('#resetPrompts').click(); await page.waitForSelector('dialog.dialog[open]'); });
+      await step('13h-settings-confirm-restore', async()=>{ await d.cancelConfirm(); const [fc]=await Promise.all([page.waitForEvent('filechooser'), page.locator('#restoreBtn').click()]);
+        await fc.setFiles(L.jsonFile('backup.json',{app:'shiori', schemaVersion:1, exportedAt:L.FIXED_NOW-86400000*3, data:seed})); await page.waitForSelector('dialog.dialog[open]'); });
+      await d.cancelConfirm();
+    }
+    if(isNew){
       // 振り返りの各状態（記録を書き換えるので、ほかの場面のあと＝最後に撮る）：
       // 畳んだ／書きかけ／あて先を日付で／出した直後（お知らせは保存バーの上）／AI 共有シート／下書きで置き換え（もとに戻す）／過去日（手書き由来・あとから書く）
       await step('05b-reflect-folded', async()=>{ await d.closeSheets(); await d.gotoScreen('reflect'); await d.toggleGathered(); await d.toggleDengon(); });
@@ -205,6 +217,10 @@ function edgeSeeds(){
   }
   many['journal:day:'+busy]={murmurs:ms, reflection:{text:('一日をふりかえる長い文章。'+'今日はたくさん呟いた。読み返すと、朝と夜で言葉の調子がずいぶん違う。'.repeat(5)+'\n\n').repeat(3)+LONGWORD, savedAt:at(busy,22,40)}};
   for(let i=13;i<=45;i++){ const k='journal:day:'+D(-i); if(!many[k]) many[k]={murmurs:Array.from({length:(i*7)%9+1},(_,j)=>({id:'mf'+i+'_'+j, text:'毎日の呟き '+i+'-'+j, ts:at(D(-i),8+j,i%60), time:String(8+j).padStart(2,'0')+':'+String(i%60).padStart(2,'0')})), reflection:i%2?{text:'この日の振り返り。', savedAt:at(D(-i),22,0)}:null}; }
+  many['journal:settings']={...many['journal:settings'], anglePrompts:[...many['journal:settings'].anglePrompts,
+    {id:'u2', name:'とても長い名前の角度：'+'ながいながい'.repeat(8), text:'長いお願い。'+'この角度では、ことばの選び方の移り変わりを、時期ごとに分けて丁寧に読み解いてください。'.repeat(8)},
+    {id:'u3', name:LONGWORD, text:LONGWORD}, {id:'u4', name:'空のお願い', text:''},
+    ...Array.from({length:9},(_,i)=>({id:'u'+(10+i), name:'足した角度 '+(i+1), text:'お願い '+(i+1)}))]};
   many['journal:letters']=[...many['journal:letters'], {from:D(-2), to:busy, text:'長い文。'+'あしたのわたしへ、伝えておきたいことがいくつもあります。'.repeat(6)+LONGWORD, ts:at(D(-2),22,0), kokoromi:true, readAt:at(busy,7,0), reply:{text:'読んだ。'+'返事も長く書いた。'.repeat(8), ts:at(busy,21,0), day:busy}}];
   const ymNow=L.TODAY.slice(0,7);
   many['journal:enikki:'+ymNow]={img:SVG(768,1024,'#f5efe2','#d8b7a0','月の絵日記（縦長）'), ts:at(D(-1),20,0)};
@@ -246,6 +262,13 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('h9-search-many-bottom', async()=>{ await page.evaluate(()=>{ const b=document.querySelector('#searchBody'); b.scrollTop=b.scrollHeight; }); });
         await step('h10-search-longword', async()=>{ await d.typeSearch('abcdefghij'); });
         await step('h11-history-prev-full', async()=>{ await d.closeSheets(); await d.gotoMonth(L.shiftDay(L.TODAY,-34).slice(0,7)); });
+        // 設定：角度が多い・長い名前と長い英数字・ログイン中の表示（見た目だけ。同期はこの環境では準備できないので、欄の文字を差し替える）
+        await step('s1-settings-angles-many', async()=>{ await d.closeSheets(); await d.openSettings(); await d.openSettingsFold('#angleList .angle-item:nth-of-type(2) [data-angle="name"]'); await d.settingsScrollTo('#angleList'); });
+        await step('s2-settings-angles-bottom', async()=>{ await d.settingsScrollTo('#resetPrompts'); });
+        await step('s3-settings-sync-loggedin', async()=>{ await page.evaluate(()=>{ const $=s=>document.querySelector(s); $('#syncStatus').textContent='ログイン中'; $('#syncStatus').classList.add('badge--accent');
+          $('#syncDetail').textContent='a-very-long-mail-address-for-layout-check.0123456789@example-domain-name.example.com'; const b=$('#syncLoginBtn'); b.disabled=false; b.textContent='ログアウト'; localStorage.setItem('fumi:lastBackupAt', String(Date.now()-86400000*40)); });
+          await d.closeSheets(); await d.openSettings(); await d.settingsGoto('keep'); });
+        await d.closeSheets();
         // 振り返り：呟き 28 件の日（冒頭だけ＋すべて見る）・長い本文と長い英数字・全部ひらいた下端
         // 呟き：28 件の日（長い英数字・長文・手書き・あとから・追伸・結果）。一番下まで送っても入力欄と日付ナビが残る
         await step('m1-murmur-many', async()=>{ await d.closeSheets(); await d.gotoScreen('murmur'); await d.gotoDay(L.shiftDay(L.TODAY,-1)); });
@@ -266,6 +289,9 @@ async function runEdgeShots(browser, base, driver, errors){
         await step('h13-detail-empty-today', async()=>{ await d.openDayDetail(L.TODAY); });
         await step('h14-enikki-empty', async()=>{ await d.closeSheets(); await d.openEnikki(); });
         await step('h15-search-empty-db', async()=>{ await d.closeSheets(); await d.openSearch(); await d.typeSearch('なにか'); });
+        // 設定：何も無い端末（バックアップは未保存・消す記録は 0 日分）
+        await step('s4-settings-empty-keep', async()=>{ await d.closeSheets(); await d.openSettings(); await d.settingsGoto('keep'); });
+        await stepKeep('s5-settings-empty-reset', async()=>{ await d.settingsGoto('danger'); await page.locator('#resetData').click(); await page.waitForSelector('.toast.is-on'); });
         await d.closeSheets();
         await step('e8-fubako-empty', async()=>{ await d.gotoScreen('fubako'); });
         await step('e9-utsuroi-empty', async()=>{ await d.gotoScreen('utsuroi'); });

@@ -230,6 +230,7 @@ async function applyRestore(obj, mode){
 // 日々の記録をすべて消す：不可逆で稀な操作なので、消える量を見せて確認する。消すのは journal:day:* だけ。
 async function confirmResetData(){
   const n=await countDays();
+  if(!n){ toast('消す日々の記録は、ありません'); return; }
   const last=lastBackupLabel();
   const ok=await kit.confirmDialog({
     title:'日々の記録を、すべて消しますか',

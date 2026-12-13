@@ -28,7 +28,6 @@
                                                   不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
                                                   run を持つボタンは閉じずに run({setNote}) を呼ぶ（注記の差し替え用）。
      openViewer(src, alt)                         画像を画面いっぱいに（背面は不透明）。alt は画像の代替文と、ビューアの読み上げ名になる。
-     openMenu(anchor, [{label, value, checked}]) → Promise<value | undefined>
    ■ お知らせと取り消し
      toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
      toast('消しました', {action:{label:'もとに戻す', run}})   7 秒＋次の操作まで。
@@ -403,63 +402,6 @@ export function openViewer(src, alt){
   if(!viewer.open) viewer.showModal();
   pushModal(viewer);
   viewer.querySelector('button').focus();
-}
-
-/* メニュー（発生元から出る小さな一覧）。popover が使えれば最前面に、なければ発生元の直下に通常フローで出す。 */
-export function openMenu(anchor, items, opts){
-  opts=opts||{};
-  return new Promise(resolve=>{
-    const m=document.createElement('div');
-    m.className='menu';
-    m.setAttribute('role','menu');
-    if(opts.label) m.setAttribute('aria-label',opts.label);
-    m.innerHTML=html`${items.map((it,i)=>it.sep?html`<div class="menu-sep" role="separator"></div>`
-      :html`<button type="button" class="menu-item" role="${it.checked===undefined?'menuitem':'menuitemradio'}" ${it.checked===undefined?'':raw('aria-checked="'+(it.checked?'true':'false')+'"')} data-i="${i}">${it.label}</button>`)}`;
-    const usePopover=typeof m.showPopover==='function';
-    let settled=false;
-    const finish=value=>{
-      if(settled) return; settled=true;
-      document.removeEventListener('pointerdown',outside,true);
-      if(usePopover){ try{ if(m.matches(':popover-open')) m.hidePopover(); }catch(e){} }
-      m.remove();
-      anchor.setAttribute('aria-expanded','false');
-      focusBack(anchor);
-      resolve(value);
-    };
-    const outside=e=>{ if(!m.contains(e.target)&&e.target!==anchor&&!anchor.contains(e.target)) finish(undefined); };
-    m.addEventListener('click',e=>{
-      const b=e.target.closest&&e.target.closest('.menu-item'); if(!b) return;
-      const it=items[Number(b.dataset.i)];
-      finish(it.value===undefined?it.label:it.value);
-    });
-    m.addEventListener('keydown',e=>{
-      const btns=[...m.querySelectorAll('.menu-item')], i=btns.indexOf(document.activeElement);
-      if(e.key==='ArrowDown'){ e.preventDefault(); btns[(i+1)%btns.length].focus(); }
-      else if(e.key==='ArrowUp'){ e.preventDefault(); btns[(i-1+btns.length)%btns.length].focus(); }
-      else if(e.key==='Home'){ e.preventDefault(); btns[0].focus(); }
-      else if(e.key==='End'){ e.preventDefault(); btns[btns.length-1].focus(); }
-      else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); finish(undefined); }
-      else if(e.key==='Tab'){ finish(undefined); }
-    });
-    anchor.setAttribute('aria-haspopup','menu');
-    anchor.setAttribute('aria-expanded','true');
-    if(usePopover){
-      m.setAttribute('popover','auto');
-      (anchor.closest('dialog[open]')||document.body).appendChild(m);
-      m.showPopover();
-      const a=anchor.getBoundingClientRect(), w=m.offsetWidth, h=m.offsetHeight, vw=window.innerWidth, vh=window.innerHeight;
-      const left=Math.max(8,Math.min(a.left, vw-w-8));
-      const top=(a.bottom+6+h<=vh-8)?a.bottom+6:Math.max(8,a.top-6-h);
-      m.style.left=left+'px'; m.style.top=top+'px';
-      m.addEventListener('toggle',e=>{ if(e.newState==='closed') finish(undefined); });
-    } else {
-      m.classList.add('menu--inline','is-open');
-      anchor.insertAdjacentElement('afterend',m);
-      document.addEventListener('pointerdown',outside,true);
-    }
-    const first=m.querySelector('.menu-item[aria-checked="true"]')||m.querySelector('.menu-item');
-    if(first) first.focus();
-  });
 }
 
 /* ============ トーストと取り消し ============ */

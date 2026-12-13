@@ -279,6 +279,14 @@ module.exports=function createDriver(page){
       await page.waitForSelector('#settingsSheet[open]');
       await page.waitForTimeout(400);
     },
+    // 設定のまとまり（'daily' | 'look' | 'ai' | 'keep' | 'danger'）まで送る／sel を中に持つ「押すとひらく行」をひらく（open=false でとじる）／sel を本文の上端へ（撮影場面と ui-check 用）
+    async settingsGoto(section){ await page.evaluate(s=>window.__fumi.shell.openSettings(s), section); await page.waitForTimeout(150); await blur(); },
+    async openSettingsFold(sel, open){
+      if(open===false) await page.evaluate(sel=>{ const d=document.querySelector(sel).closest('details'); if(d) d.open=false; }, sel);
+      else await openAcc(sel);
+      await page.waitForTimeout(100);
+    },
+    async settingsScrollTo(sel){ await page.evaluate(sel=>{ const b=document.querySelector('#settingsBody'), el=document.querySelector(sel); b.scrollTop+=el.getBoundingClientRect().top-b.getBoundingClientRect().top-12; }, sel); await blur(); },
     async toggleReminder(){ await $('#remToggle').click(); },
     async setReminderTime(hhmm){ await setValue('#remTime', hhmm, 'change'); },
     // 見た目：'auto' | 'light' | 'dark'

@@ -30,7 +30,6 @@
    ■ トースト  kit.toast(msg) / kit.toast(msg, {action:{label, run}})。要素は kit が作る（.toast）。
                置き場所は枠が決める：--toast-bottom（下からの高さ。下端に固定の帯がある画面は、帯の高さを --bar-h に入れるとそのぶん上がる）と
                --toast-shift（本文の列の中央へ寄せる横ずれ。css/shell.css）。シート・確認の上では窓の中央。
-   ■ メニュー  kit.openMenu(anchor, items)。要素は kit が作る（.menu / .menu-item）。
    ■ 空状態  <div class="empty"><p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから…</p></div>
                下に操作を置くときは <div class="empty-actions"> に .btn を入れる。
    ■ 検索欄  <div class="field-box search-field"><svg class="ico">…</svg><input type="search" …>
@@ -326,23 +325,6 @@ dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上で
 .toast-action:active{background:color-mix(in srgb, var(--toast-ink) 14%, transparent)}
 .toast-action:focus-visible{outline-color:var(--toast-action)}
 
-/* ---------- メニュー ---------- */
-.menu{
-  position:fixed;inset:auto;margin:0;z-index:55;
-  min-width:180px;max-width:min(320px, 92vw);padding:var(--sp-1);
-  background:var(--card);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--r-md);box-shadow:var(--shadow-2);
-}
-.menu:not(:popover-open):not(.is-open){display:none}
-.menu.menu--inline{position:static;box-shadow:none;margin-top:var(--sp-2)}
-.menu-item{
-  display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:var(--tap);
-  padding:0 var(--sp-3);border-radius:var(--r-sm);font-size:var(--fs-15);text-align:left;color:var(--ink);
-}
-.menu-item[aria-checked="true"]{color:var(--accent);font-weight:500}
-.menu-item:active{background:var(--press)}
-.menu-sep{height:1px;background:var(--line);margin:var(--sp-1) 0}
-@media (hover:hover){ .menu-item:hover{background:var(--hover)} }
-
 /* ---------- 空状態の下の操作 ---------- */
 .empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2);margin-top:var(--sp-5)}
 
@@ -414,7 +396,7 @@ dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上で
 
 /* ---------- 強制カラー（ハイコントラスト）：色以外でも状態が分かるように ---------- */
 @media (forced-colors:active){
-  .btn,.chip,.segmented>button,.field,.field-box,.card,.list-row,.switch,dialog.sheet,dialog.dialog,.menu,.toast{border:1px solid CanvasText}
+  .btn,.chip,.segmented>button,.field,.field-box,.card,.list-row,.switch,dialog.sheet,dialog.dialog,.toast{border:1px solid CanvasText}
   .chip[aria-pressed="true"],.segmented>button:is([aria-pressed="true"],[aria-checked="true"],.sel){outline:2px solid Highlight;outline-offset:-2px}
   .switch::after{background:CanvasText}
   .switch[aria-checked="true"]{background:Highlight}

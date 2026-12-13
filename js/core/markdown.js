@@ -79,9 +79,3 @@ export function mdStrip(text){
 export function mdPlain(text){
   return mdStrip((text||'').replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*$/gm, m=>m.includes('|')?'':m));
 }
-
-// 検索語の強調（エスケープしてから <mark> で囲む）
-export function msHighlight(text,q){
-  const esc=escapeHtml(text||''), eq=escapeHtml(q);
-  return esc.split(eq).join('<mark>'+eq+'</mark>');
-}
