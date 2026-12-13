@@ -10,8 +10,9 @@
 @layer shell{
 html,body{height:100%}
 body{overflow:hidden}
-/* トーストの置き場所。画面の下端に固定の帯（振り返りの保存バー）があるときは、その高さ --bar-h のぶん上へ（帯を持つ画面の JS が入れる） */
-:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3) + var(--bar-h, 0px)); --toast-shift:0px; }
+/* トーストの置き場所。画面の下端に固定の帯があるときは、その高さのぶん上へ（帯を持つ画面の JS が入れる。
+   振り返りの保存バー＝--bar-h、呟きの入力欄（スマホで下に固定のとき）＝--dock-h） */
+:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3) + var(--bar-h, 0px) + var(--dock-h, 0px)); --toast-shift:0px; }
 
 .app{
   height:100vh;

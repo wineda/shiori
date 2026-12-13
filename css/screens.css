@@ -499,4 +499,195 @@
   .rf-kk[aria-pressed="true"] .rf-kk-mark{background:Highlight;border-color:Highlight}
   .rf-status.is-draft::before{background:Highlight}
 }
+
+/* ================================================================
+   呟き：入力欄（下端／上端に貼り付く）・一覧・行の操作・行内の入力欄（js/ui/murmur.js）
+   ================================================================ */
+/* 入力欄の置き場所：スマホ（〜599px）＝画面の下端（下タブの直上）、600px 以上＝一覧の上（スクロールしても上端に残る）。
+   マークアップでは一覧より前にある（Tab の順は 入力欄 → 一覧）。スマホでは order で下へ送る。
+   --mm-docked は murmur.js が読む印（下端に貼り付いているときだけ、高さを --dock-h に入れてお知らせを上へ送る）。 */
+#screen-murmur.active{display:flex;flex-direction:column;scroll-padding-bottom:calc(var(--dock-h, 0px) + var(--sp-4))}
+#screen-murmur>.pad{flex:1 0 auto;width:100%;padding-bottom:var(--sp-8)}
+.mm-dock{
+  --mm-docked:1;
+  order:1;position:sticky;bottom:0;z-index:2;flex-shrink:0;
+  width:100%;max-width:var(--content-max);margin:0 auto;
+  padding:var(--sp-2) var(--gutter);
+  background:var(--paper);border-top:1px solid var(--line);
+}
+.mm-compose{display:flex;align-items:flex-end;gap:var(--sp-2)}
+.mm-field{flex:1;min-width:0;padding:0 var(--sp-4);border-radius:var(--r-xl)}
+/* 1 行の細い欄（高さ 44px）。入力で伸び、スマホではフォーカスでも 2 行ぶんに伸びる */
+.mm-field textarea{
+  display:block;width:100%;resize:none;field-sizing:content;
+  min-height:calc(var(--h-md) - 2px);max-height:160px;padding:8px 0;
+  line-height:var(--lh-ui);color:var(--ink);
+  transition:min-height var(--dur-2) var(--ease-out);
+}
+.mm-field textarea::placeholder{color:var(--ink-mute)}
+.mm-field:focus-within textarea{min-height:calc(1.6em * 2 + 16px)}
+.mm-post{letter-spacing:var(--ls-head)}
+@media (min-width:600px){
+  .mm-dock{--mm-docked:0;order:0;top:0;bottom:auto;border-top:none;padding:var(--sp-4) var(--gutter) var(--sp-2)}
+  /* 一覧が下をくぐるとき、紙の色へ溶かす */
+  .mm-dock::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--sp-3);background:linear-gradient(var(--paper), color-mix(in srgb, var(--paper) 0%, transparent));pointer-events:none}
+  .mm-field{border-radius:var(--r-lg)}
+  .mm-field textarea{min-height:calc(1.6em * 2 + 16px)}
+  #screen-murmur>.pad{padding-top:var(--sp-3);padding-bottom:var(--sp-12)}
+}
+/* 背の低い画面（横向きのスマホ）：欄は 1 行から */
+@media (min-width:600px) and (max-height:500px){
+  .mm-dock{padding-top:var(--sp-2)}
+  .mm-field{border-radius:var(--r-xl)}
+  .mm-field textarea,.mm-field:focus-within textarea{min-height:calc(var(--h-md) - 2px);max-height:96px}
+}
+
+/* 一覧 */
+.mm-label{margin:var(--sp-1) 0 var(--sp-2)}
+.mm-feed{list-style:none;margin:0 calc(var(--sp-2) * -1)}
+.murmur{
+  display:grid;grid-template-columns:2.75rem 20px minmax(0,1fr);column-gap:var(--sp-2);
+  padding:var(--sp-1) var(--sp-2);border-radius:var(--r-md);cursor:pointer;
+  transition:background-color var(--dur-2) var(--ease-out);
+  /* 100 件を超える日でも軽く：画面の外の行は描かない（高さは 1 度描いた値を覚える） */
+  content-visibility:auto;contain-intrinsic-size:auto 72px;
+}
+.murmur.is-selected,.murmur.is-editing{background:var(--accent-tint)}
+.murmur.is-editing{cursor:auto}
+/* のこした直後：一番上へ静かに現れる */
+.murmur.is-new{animation:mm-in var(--dur-3) var(--ease-out)}
+@keyframes mm-in{from{opacity:0;translate:0 -8px}}
+/* ことばで探すから来た呟き：一瞬光らせる */
+.murmur.found{animation:mm-found calc(var(--dur-3) * 6) var(--ease-out)}
+@keyframes mm-found{0%,60%{background-color:var(--accent-tint-2)}}
+
+/* 時刻：押すと変えられる（透明の time 入力を重ねてある。点線で控えめに示す） */
+.mm-time{position:relative;height:var(--tap);display:flex;align-items:center}
+.mm-time-text{font-size:var(--fs-12);line-height:1.5;color:var(--ink-mute);border-bottom:1px dotted var(--control)}
+.mm-time-input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:var(--fs-16)}
+.mm-time:focus-within{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-sm)}
+/* 印（呟き＝フキダシ、こころみ＝電球）と、下へ伸びる線 */
+.mm-track{display:flex;flex-direction:column;align-items:center;padding-top:12px}
+.mm-mark{flex-shrink:0;width:20px;height:20px;display:grid;place-items:center;color:var(--accent)}
+.mm-mark .ico{width:16px;height:16px}
+/* 糸は、下につづき（追伸・結果・「どうだった?」・入力欄）のある行にだけ引く（1 行だけの呟きに点のような切れ端を出さない） */
+.murmur:has(.mm-echoes, .mm-ask, .mm-editor) .mm-track::after{content:"";flex:1 1 auto;width:2px;margin:var(--sp-1) 0 var(--sp-2);border-radius:2px;background:var(--line)}
+.mm-main{min-width:0}
+.mm-text{
+  min-height:var(--tap);padding:9px 0;border-radius:var(--r-sm);
+  font-size:var(--fs-15);line-height:var(--lh-body);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.mm-badge{margin-left:var(--sp-2)}
+
+/* 追伸・結果：呟きの下に、紅の細い線を添えてペン字で連なる */
+.mm-echoes{display:flex;flex-direction:column;gap:var(--sp-1);margin-bottom:var(--sp-2)}
+.mm-echo{padding-left:var(--sp-3);border-left:2px solid var(--accent-line);border-radius:0 var(--r-sm) var(--r-sm) 0;transition:background-color var(--dur-2) var(--ease-out)}
+.mm-echo.is-selected{background:var(--accent-tint)}
+.mm-echo-main{display:block;min-height:var(--tap);padding:var(--sp-1) var(--sp-1) var(--sp-1) 0;border-radius:var(--r-sm)}
+.mm-echo-meta{display:block;font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.mm-echo-text{display:block;font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+/* どうだった?（こころみで結果がまだのとき） */
+.mm-ask{margin:0 0 var(--sp-3);color:var(--accent);border:1px dashed var(--accent);background:transparent}
+
+/* 行の操作列（選んだ行の下。文字ラベルつき。「消す」は右端に離す） */
+.mm-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);padding:var(--sp-1) 0 var(--sp-2)}
+.murmur>.mm-acts{grid-column:1 / -1;padding-bottom:var(--sp-2)}
+.mm-act{padding:0 var(--sp-3)}
+.mm-act--del{margin-left:auto}
+/* こころみの印が付いている：色＋しるし（点） */
+.mm-act--kk[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+.mm-act--kk[aria-pressed="true"]::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* 行内の入力欄（なおす・追伸・結果） */
+.mm-editor{padding:var(--sp-2) 0}
+.mm-editor--box{margin-bottom:var(--sp-2);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);border-left:2px solid var(--accent-line)}
+.mm-editor-cap{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);margin-bottom:var(--sp-2)}
+.mm-input{min-height:var(--h-md);resize:none;field-sizing:content;overflow-wrap:anywhere}
+.mm-input--pen{font-family:var(--hand);line-height:1.9;min-height:calc(var(--h-md) * 1.5)}
+.mm-editor-actions{display:flex;justify-content:flex-end;gap:var(--sp-2);margin-top:var(--sp-3)}
+.mm-none{list-style:none}
+
+@media (min-width:900px){
+  .mm-text{font-size:var(--fs-16)}
+}
+@media (hover:hover){
+  .murmur:not(.is-selected,.is-editing):hover{background:var(--hover)}
+  .mm-time:hover .mm-time-text{color:var(--ink-soft);border-bottom-color:var(--ink-mute)}
+}
+@media (forced-colors:active){
+  .mm-dock{border-top:1px solid CanvasText}
+  .murmur.is-selected,.murmur.is-editing,.mm-echo.is-selected{outline:1px solid Highlight;outline-offset:-1px}
+  .mm-act--kk[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+/* ================================================================
+   届いた文：水引のカード → 便箋（返事・つづきを結ぶ）→ 畳んだ一行（js/ui/letter.js）
+   ================================================================ */
+.lt{position:relative;margin-bottom:var(--sp-5)}
+/* 水引のカード（押すと、結びがほどけて便箋がひらく） */
+.lt-closed{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);width:100%;
+  padding:var(--sp-5) var(--sp-4);text-align:center;background:var(--surface);
+  transition:transform var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out);
+}
+button.lt-closed:active{transform:scale(.985)}
+.lt-mizuhiki{display:block;width:min(78%, 320px);height:30px;margin-bottom:var(--sp-2);overflow:visible}
+.lt-knot{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1 1}
+.lt-cap{font-family:var(--hand);font-size:var(--fs-15);line-height:var(--lh-ui);letter-spacing:.04em;color:var(--ink);text-wrap:balance}
+.lt-kk{color:var(--accent);font-weight:600}
+.lt-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+
+/* 便箋 */
+.lt-note{padding:var(--sp-4) var(--sp-5) var(--sp-1)}
+.lt-meta{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-12);line-height:var(--lh-ui);letter-spacing:.04em;color:var(--ink-mute);margin-bottom:var(--sp-2)}
+.lt-meta::after{content:"";flex:1;min-width:var(--sp-4);height:1px;background:var(--line)}
+.lt-text{font-family:var(--hand);font-size:var(--fs-16);line-height:var(--lh-letter);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+/* 返事（こころみなら結果） */
+.lt-reply{margin-top:var(--sp-3);padding-left:var(--sp-3);border-left:2px solid var(--accent-line)}
+.lt-reply-meta{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.lt-reply-meta::before{content:"↩ ";font-family:var(--sans)}
+.lt-reply-text{font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+.lt-replybox{margin-top:var(--sp-4)}
+.lt-reply-cap{display:block;font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);margin-bottom:var(--sp-2)}
+.lt-input{font-family:var(--hand);line-height:1.9;min-height:calc(var(--h-md) * 1.5);resize:none;field-sizing:content;overflow-wrap:anywhere}
+.lt-actions{display:flex;justify-content:flex-end;gap:var(--sp-2);margin-top:var(--sp-3)}
+/* つづきを結ぶ（こころみの文に結果を書いたあと） */
+.lt-relay{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);margin-top:var(--sp-4)}
+.lt-relay-cap{font-size:var(--fs-13);color:var(--ink-soft);margin-right:var(--sp-1)}
+.lt-relay-done{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.lt-relay-done .ico{flex-shrink:0;width:18px;height:18px;color:var(--accent)}
+.lt-foot{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-top:var(--sp-3);border-top:1px solid var(--line)}
+.lt-foot-gap{flex:1 1 auto}
+.lt-foot>.btn--quiet:first-child{margin-left:calc(var(--sp-3) * -1)}
+.lt-foot>.btn--quiet:last-child{margin-right:calc(var(--sp-3) * -1)}
+
+/* 畳んだ一行（きょう読んだ文） */
+.lt-mini{gap:var(--sp-2)}
+.lt-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--accent-line)}
+.lt-mini-label{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);overflow-wrap:anywhere}
+.lt-mini-go{flex-shrink:0;font-size:var(--fs-12);color:var(--ink-mute)}
+
+/* 開封：結びがほどける。ほどいた直後だけ、結ばれたカードの写しを便箋の上に重ねて
+   「結び目から左右へ線が引かれていく → カードが消える → 便箋が現れる」を CSS だけで見せる（JS は時間を数えない）。
+   動きを減らす設定では写しを出さず、便箋がすぐに出る。 */
+.lt-untie{display:none;position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .lt[data-fresh] .lt-untie{display:flex;animation:lt-card-out calc(var(--dur-3) * 2) var(--ease-in) both}
+  .lt[data-fresh] .lt-untie .lt-knot{animation:lt-untie calc(var(--dur-3) * 1.5) var(--ease-out) both}
+  .lt[data-fresh] .lt-untie .lt-knot--l{--lt-pull:-16px}
+  .lt[data-fresh] .lt-untie .lt-knot--r{--lt-pull:16px}
+  .lt[data-fresh] .lt-untie :is(.lt-cap,.lt-sub){animation:fade-out var(--dur-3) var(--ease-in) both}
+  .lt[data-fresh] .lt-note{animation:lt-note-in var(--dur-3) var(--ease-out) calc(var(--dur-3) * 1.4) both}
+}
+@keyframes lt-untie{to{stroke-dashoffset:-1;translate:var(--lt-pull, 0px) 0}}
+@keyframes lt-card-out{0%,65%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes lt-note-in{from{opacity:0;translate:0 6px}}
+@media (hover:hover){
+  button.lt-closed:hover{border-color:var(--control)}
+  .lt-mini:hover .lt-mini-go{color:var(--ink)}
+}
+@media (forced-colors:active){
+  .lt-knot{stroke:LinkText}
+  .lt-dot{background:Highlight}
+}
 }

@@ -1,30 +1,18 @@
-/* 画面（まだ作り直していない旧画面を 1 つのモジュールにまとめたもの）。
-   枠（ナビ・ヘッダー・選択日・キー操作）は js/ui/shell.js、部品の動き（シート・トースト・取り消し・下書き）は js/ui/kit.js。
-   ここは各画面の中身の描画と配線だけを持つ。データの読み書きは js/core/。
-   画面を作り直す段で js/ui/ 以下へ置き換えていく（置き換えが済んだらこのファイルは消える）。
-   起動の順番は js/main.js を参照。
-   移し終えた画面：うつろい（js/ui/utsuroi.js）・文箱（js/ui/fubako.js）・AI 共有シート（js/ui/share.js。ここからは openBridge を呼ぶだけ）・
-                   履歴（js/ui/history.js）・月の絵日記と下絵（js/ui/enikki.js）・ことばで探す（js/ui/search.js）・
-                   振り返りと、未来のわたしへの伝言を書く側（js/ui/reflect.js。日付またぎの heldDay もそちら）。
-   伝言（journal:letters）を書き換えたら 'letters:changed' を出す／受ける（届いた文の便箋と、振り返りの「結ばれている文」をそろえる）。
-   移した画面へは、同期の受信・復元・設定の変更を kit.bus の 'data:changed' で、日の記録を書き換えたことを 'days:changed' で知らせる
-   （各画面が自分で描き直す）。ことばで探すからは 'murmur:reveal' {ds, id} が届く（その日へ移って、該当の呟きを一瞬光らせる）。
-
-   この段で入れた守り（画面を作り直すときも保つこと）：
-   - 消す操作はすべて kit.undoable（消した値そのものを控えて、同じ位置へ書き戻す）。
-   - 書きかけは kit.draft に控える（呟き＝日ごと／振り返り＝日ごと／伝言＝あて先ごと／返事／行内の入力欄／文箱／AI の貼り付け欄／下絵の願い）。
-   - 描き直し（同期の受信・復元・日付またぎ）は、入力中の欄を上書きしない。
-   - 保存先の日は、編集を始めたときの日（行内の入力欄は開いたときの ds を持つ）。 */
+/* 設定まわり（まだ作り直していない残り）を 1 つのモジュールにまとめたもの。
+   枠（ナビ・ヘッダー・選択日・キー操作）は js/ui/shell.js、部品の動き（シート・トースト・取り消し・下書き）は js/ui/kit.js、
+   各画面は js/ui/*.js（呟き＝murmur.js・届いた文＝letter.js・振り返り＝reflect.js・うつろい＝utsuroi.js・文箱＝fubako.js・
+   履歴＝history.js・絵日記＝enikki.js・ことばで探す＝search.js・AI 共有シート＝share.js）。
+   ここに残っているのは：設定シートの中身（リマインド・プロンプト・読み解きの角度・書き出し・バックアップと復元・まっさらに）と、
+   同期の表示（雲・設定の同期欄）、同期の受信・復元のあとの描き直しの合図。
+   各画面へは、同期の受信・復元・設定の変更を kit.bus の 'data:changed' で、日の記録を書き換えたことを 'days:changed' で知らせる
+   （各画面が自分で描き直す。入力中・書きかけの欄は各画面が守る）。
+   起動の順番は js/main.js を参照。 */
 import * as kit from './ui/kit.js';
 import * as shell from './ui/shell.js';
-import {fmtKey, jpDateShort, jpMD, today, todayKey, dayLabel, agoLabel} from './core/dates.js';
-import {escapeHtml} from './core/markdown.js';
-import {getDay, echoMeta, timeValue,
-  addMurmur, deleteMurmur, editMurmurTime, saveMurmurText, toggleKokoromi, saveResult, saveTsuishin, saveEchoText, deleteEcho,
-  resetDays,
-  LETTERS, loadLetters, arrivedLetter, markLetterRead, replyToLetter, relayLetter,
+import {fmtKey, jpDateShort, today, todayKey} from './core/dates.js';
+import {resetDays, loadLetters,
   settings, loadSettingsData, saveSettings, setPrompt, resetPromptsToDefault, addAngle, removeAngle,
-  countDays, snapshotMurmur, restoreMurmur, snapshotEcho, restoreEcho,
+  countDays,
   snapshotAngle, restoreAngle,
   snapshotPrompts, restorePrompts} from './core/model.js';
 import {absorbToTomorrow} from './core/merge.js';
@@ -33,489 +21,7 @@ import {fb, syncBusy, syncToggleLogin} from './core/sync.js';
 
 const {toast}=kit;
 const $id=id=>document.getElementById(id);
-const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
 
-/* ============ state ============ */
-let murmurDay = todayKey;   // 呟き画面で表示・入力する日付
-function updatePostBtn(){
-  const txt=document.getElementById('murmurInput').value.trim();
-  document.getElementById('postBtn').disabled = !txt.length;
-}
-
-/* ============ 選択日（持ち主は js/ui/shell.js。ここは写しを持ち、変わったら描き直す） ============ */
-function murmurDayLabel(){ return dayLabel(murmurDay); }
-const composeDraftKey=()=>'murmur:'+murmurDay;
-let growCompose=()=>{}, growHenji=()=>{};
-// 選択日に合わせて、呟きの画面の中身を描き直す（振り返りは js/ui/reflect.js が自分で聞いて描き直す）。
-// passive＝日は同じ（同期の受信・復元・日付またぎのあとの描き直し）。入力中の欄は上書きしない。
-async function renderDay(passive){
-  murmurDay=shell.getDay();
-  const isToday=murmurDay===todayKey;
-  $id('feedLabel').textContent=(isToday?'きょう':murmurDayLabel())+'の呟き';
-  const inp=$id('murmurInput');
-  inp.placeholder = isToday ? 'いま、なにを思ってる?' : 'この日のことを、おもいだして。';
-  // 書きかけの呟きは日ごとに控えてある（日をめくっても、別の日に紛れない）
-  const dv=kit.draft.get(composeDraftKey())||'';
-  if(inp.value!==dv && !(passive&&document.activeElement===inp)){ inp.value=dv; growCompose(); }
-  updatePostBtn();
-  await renderFeed({passive});
-  renderDengon({keep:passive});
-}
-function setMurmurDay(ds){ return shell.setDay(ds); }
-// 日の記録を書き換えたあと、その日を映している所を描き直す
-async function refreshDayViews(ds){
-  if(ds===murmurDay) await renderFeed();
-  await refreshMeta();
-}
-
-/* ============ render: murmur feed ============ */
-// タイムラインの印と操作アイコン（線画）。呟き=フキダシ、こころみ=電球。
-const ICO_BUBBLE='<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
-const ICO_BULB='<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-3.6 10.8c.8.6 1.1 1.4 1.1 2.2h5c0-.8.3-1.6 1.1-2.2A6 6 0 0 0 12 3z"/><path d="M9.8 19.5h4.4"/><path d="M10.6 22h2.8"/></svg>';
-const ICO_BULB_TOGGLE='<svg viewBox="0 0 24 24"><path d="M12 5a5 5 0 0 0-3 9c.7.5.9 1.1.9 1.8h4.2c0-.7.2-1.3.9-1.8a5 5 0 0 0-3-9z"/><path d="M10.2 18.6h3.6"/><path d="M10.9 21h2.2"/><g class="rays"><path d="M12 1.2v1.6"/><path d="M4.6 4.6l1.2 1.2"/><path d="M19.4 4.6l-1.2 1.2"/><path d="M2.6 11h1.6"/><path d="M19.8 11h1.6"/></g></svg>';
-const ICO_TSN='<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M12 8.6v5.8M9.1 11.5h5.8"/></svg>';
-const ICO_EDIT='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-const ICO_DEL='<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M6 6l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
-// フィード内で別の呟きが編集中（なおす・追伸・結果の入力中）なら、その要素を返す。
-// アクティブな呟きは常に1つ：編集中は他の呟きへの操作を受け付けない。
-function feedEditingElsewhere(el){
-  const f=document.getElementById('murmurFeed');
-  const o=f && f.querySelector('.murmur.editing, .murmur.tsn-editing');
-  return (o && o!==el) ? o : null;
-}
-// 編集を始めるとき、呟き・追伸の選択をすべて解除する
-function clearFeedSelection(){
-  document.querySelectorAll('#murmurFeed .murmur.selected').forEach(x=>x.classList.remove('selected'));
-  document.querySelectorAll('#murmurFeed .echo.selected').forEach(x=>x.classList.remove('selected'));
-}
-// 行内の入力欄（なおす・追伸・結果・追伸をなおす）の書きかけを控える鍵
-const feedDraftKey=(kind, ds, mid, eid)=>'feed:'+kind+':'+ds+':'+encodeURIComponent(mid)+(eid?':'+encodeURIComponent(eid):'');
-async function renderFeed(opts){
-  const ds=murmurDay;   // この描画が映す日（各操作の保存先）
-  const feed = $id('murmurFeed');
-  // 書いている途中の欄は、同期の受信などの描き直しで上書きしない（書き終えたら描き直される）
-  if(opts&&opts.passive&&feed.querySelector('.murmur.editing, .murmur.tsn-editing')) return;
-  const day = await getDay(ds);
-  if(ds!==murmurDay) return;   // 待っている間に日が変わった
-  feed.innerHTML='';
-  if(!day.murmurs.length){
-    feed.innerHTML = ds===todayKey
-      ? '<div class="empty"><span class="big">まだ、しずかです</span>ひとことの呟きから、今日をはじめましょう。</div>'
-      : '<div class="empty"><span class="big">この日の呟きはありません</span>おもいだしたことを、あとからでも残せます。</div>';
-    return;
-  }
-  const sorted=[...day.murmurs].sort((a,b)=>b.ts-a.ts);
-  sorted.forEach(m=>{
-    const el=document.createElement('div');
-    el.className='murmur';
-    el.dataset.id=m.id;   // 検索からの移動先ハイライトに使う
-    el.tabIndex=0; el.setAttribute('data-kbd','');   // Tab で届き、Enter / Space で選べる
-    const badge=m.source==='hand'?'<span class="badge-hand">✎ 手書き</span>':'';
-    const late=m.late?'<span class="badge-hand">あとから</span>':'';
-    const tv=timeValue(m);   // 時刻ピッカーの初期値（HH:MM）
-    // 追伸（時間を置いてからの一言）と結果。呟きの下に連なる。タップで編集。
-    const echoes=(m.echoes||[]).map(e=>`
-      <div class="echo" data-eid="${escapeHtml(e.id)}" tabindex="0" data-kbd><div class="echo-meta">${escapeHtml(echoMeta(e, ds))}</div><div class="echo-text">${escapeHtml(e.text)}</div>
-        <div class="echo-actions">
-          <button class="act e-edit" type="button" aria-label="なおす" title="なおす">${ICO_EDIT}</button>
-          <button class="act e-del" type="button" aria-label="消す" title="消す">${ICO_DEL}</button>
-        </div>
-      </div>`).join('');
-    // こころみで結果がまだなら「どうだった?」の促し
-    const hasResult=(m.echoes||[]).some(e=>e.result);
-    const ask=(m.kokoromi&&!hasResult)?'<div class="ask-row"><button class="ask-btn" type="button">どうだった?</button></div>':'';
-    // 時刻はタップで変更可。実体の time input を透明で重ね、どの環境でも
-    // ネイティブの時刻ピッカーが開くようにする（iOS Safari 含む）。
-    el.innerHTML=`
-      <span class="time time-wrap"><span class="time-text">${escapeHtml(m.time)}</span><input type="time" class="time-picker" value="${escapeHtml(tv)}" aria-label="時刻を変更"></span>
-      <div class="track"><span class="mark-wrap">${m.kokoromi?ICO_BULB:ICO_BUBBLE}</span></div>
-      <div class="body">${escapeHtml(m.text)}${badge}${late}${echoes?`<div class="echoes">${echoes}</div>`:''}${ask}
-        <div class="actions">
-          <button class="act kk${m.kokoromi?' on':''}" type="button" aria-label="こころみの印" aria-pressed="${m.kokoromi?'true':'false'}" title="こころみ">${ICO_BULB_TOGGLE}</button>
-          <button class="act tsn" type="button" aria-label="追伸を書く" title="追伸">${ICO_TSN}</button>
-          <button class="act edit" type="button" aria-label="なおす" title="なおす">${ICO_EDIT}</button>
-          <button class="act del" type="button" aria-label="消す" title="消す">${ICO_DEL}</button>
-        </div>
-      </div>`;
-    const tpick=el.querySelector('.time-picker');
-    tpick.onchange=()=>editMurmurTimeUI(ds, m.id, tpick.value);
-    el.querySelector('.act.kk').onclick=(e)=>{
-      e.stopPropagation();
-      toggleKokoromiUI(ds, m.id);
-    };
-    const askBtn=el.querySelector('.ask-btn');
-    if(askBtn) askBtn.onclick=(e)=>{ e.stopPropagation(); startResult(m, el); };
-    el.querySelector('.tsn').onclick=(e)=>{
-      e.stopPropagation();
-      startTsuishin(m, el);
-    };
-    // 追伸・結果のタップ→まず選択（ペン・ゴミ箱のアイコンを出すだけ）。編集はペンから。
-    el.querySelectorAll('.echo').forEach(eEl=>{
-      const echoOf=()=> (m.echoes||[]).find(x=>x.id===eEl.dataset.eid);
-      eEl.addEventListener('click',(ev)=>{
-        ev.stopPropagation();
-        if(ev.target.closest('.echo-actions')||eEl.classList.contains('editing')) return;
-        if(el.classList.contains('editing')||el.classList.contains('tsn-editing')||feedEditingElsewhere(el)) return;
-        const was=eEl.classList.contains('selected');
-        clearFeedSelection();
-        if(!was) eEl.classList.add('selected');
-      });
-      eEl.querySelector('.e-edit').onclick=(ev)=>{
-        ev.stopPropagation();
-        const echo=echoOf();
-        if(echo) startEditEcho(m, echo, el, eEl);
-      };
-      eEl.querySelector('.e-del').onclick=async(ev)=>{
-        ev.stopPropagation();
-        const echo=echoOf();
-        if(!echo) return;
-        const snap=await snapshotEcho(ds, m.id, echo.id);
-        if(!snap) return;
-        await kit.undoable(()=>deleteEcho(ds, m.id, echo.id), ()=>restoreEcho(ds, m.id, snap), '追伸を消しました', {after:()=>refreshDayViews(ds)});
-      };
-    });
-    el.querySelector('.edit').onclick=(e)=>{
-      e.stopPropagation();
-      startEditMurmur(m, el);
-    };
-    el.querySelector('.del').onclick=async(e)=>{
-      e.stopPropagation();
-      const snap=await snapshotMurmur(ds, m.id);
-      if(!snap) return;
-      await kit.undoable(()=>deleteMurmur(ds, m.id), ()=>restoreMurmur(ds, snap), '呟きを消しました', {after:()=>refreshDayViews(ds)});
-    };
-    // タップで選択（ハイライト）→操作アイコンが現れる。時刻・ボタン・入力欄のタップは除外。
-    // 別の呟きが編集中の間は選択を受け付けない（書きかけを守り、アクティブを1つに保つ）。
-    el.addEventListener('click',(e)=>{
-      if(e.target.closest('.time-wrap')||e.target.closest('.actions')||e.target.closest('.ask-btn')||e.target.closest('.tsn-box')||el.classList.contains('editing')||el.classList.contains('tsn-editing')||feedEditingElsewhere(el)) return;
-      const wasSel=el.classList.contains('selected');
-      clearFeedSelection();   // 呟き・追伸の選択をひとつに保つ
-      if(!wasSel) el.classList.add('selected');
-    });
-    feed.appendChild(el);
-  });
-  reopenFeedDraft(ds, day, feed);
-}
-// 行内の入力欄に書きかけが控えてあれば、その欄を開き直す（再読み込み・日めくりのあと）。開く欄は常に 1 つ。
-function reopenFeedDraft(ds, day, feed){
-  for(const k of kit.draft.keys()){
-    if(!k.startsWith('feed:')) continue;
-    const [,kind,kds,mid,eid]=k.split(':');
-    if(kds!==ds) continue;
-    const m=day.murmurs.find(x=>x.id===decodeURIComponent(mid||''));
-    const el=m&&feed.querySelector('.murmur[data-id="'+cssEsc(m.id)+'"]');
-    if(!el){ kit.draft.clear(k); continue; }
-    const quiet={quiet:true};   // フォーカスは奪わない（勝手にキーボードを出さない）
-    if(kind==='edit') startEditMurmur(m, el, quiet);
-    else if(kind==='tsn') startTsuishin(m, el, quiet);
-    else if(kind==='result') startResult(m, el, quiet);
-    else if(kind==='echo'){
-      const echo=(m.echoes||[]).find(x=>x.id===decodeURIComponent(eid||''));
-      const eEl=echo&&el.querySelector('.echo[data-eid="'+cssEsc(echo.id)+'"]');
-      if(!eEl){ kit.draft.clear(k); continue; }
-      startEditEcho(m, echo, el, eEl, quiet);
-    } else { kit.draft.clear(k); continue; }
-    return;
-  }
-}
-// 登録済みの呟きの時刻を変更（表示時刻と並び順の ts を更新）。
-async function editMurmurTimeUI(ds, id, value){
-  if(!(await editMurmurTime(ds, id, value))) return;
-  if(ds===murmurDay) renderFeed();
-  toast('時刻を変更しました');
-}
-
-/* 行内の入力欄の共通部分：書きかけを控える・伸びる・Ctrl/⌘+Enter の主ボタン。
-   ds は編集を始めたときの日（保存先はここで決まる。途中で日付をまたいでも変わらない）。 */
-function wireInlineEditor(ta, key, base, o){
-  const dv=kit.draft.get(key);
-  ta.value=dv!==null?dv:base;
-  const dr=kit.draft.bind(ta, key, {base:()=>base});
-  kit.autoGrow(ta);
-  if(!(o&&o.quiet)){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
-  return dr;
-}
-// 登録済みの呟きの本文を、その場で編集する（インライン編集）。
-function startEditMurmur(m, el, o){
-  if(el.classList.contains('editing')||feedEditingElsewhere(el)) return;
-  const ds=murmurDay;
-  clearFeedSelection();
-  el.classList.add('editing');
-  const body=el.querySelector('.body');
-  body.innerHTML=`
-    <textarea class="edit-input" aria-label="呟きを編集"></textarea>
-    <div class="edit-actions">
-      <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button" data-primary>保存</button>
-    </div>`;
-  const ta=body.querySelector('.edit-input');
-  // 編集領域のタップで選択が解除されないように、内部のクリックは伝播させない。
-  body.addEventListener('click',e=>e.stopPropagation());
-  const dr=wireInlineEditor(ta, feedDraftKey('edit',ds,m.id), m.text, o);
-  const finish=()=>{ dr.clear(); el.classList.remove('editing'); if(ds===murmurDay) renderFeed(); };
-  body.querySelector('.edit-cancel').onclick=finish;
-  body.querySelector('.edit-save').onclick=async()=>{
-    const val=ta.value.trim();
-    if(!val){ ta.focus(); return; }   // 空にはできない
-    await saveMurmurTextUI(ds, m.id, val);
-    finish();
-  };
-}
-// 呟きの本文を保存する（本文のみ更新。時刻・並び順は変えない）。
-async function saveMurmurTextUI(ds, id, text){
-  if(!(await saveMurmurText(ds, id, text))) return;
-  refreshMeta();
-  toast('呟きをなおしました');
-}
-
-/* ============ こころみ（1日内の行動とフィードバック） ============ */
-// 呟きのこころみ印をつけ外しする
-async function toggleKokoromiUI(ds, id){
-  const on=await toggleKokoromi(ds, id);
-  if(on===null) return;
-  if(ds===murmurDay) renderFeed();
-  toast(on?'こころみの印をつけました':'こころみの印を外しました');
-}
-// 「どうだった?」→ その場で結果をのこす（追伸と同じ入力欄・見出しだけ変える）
-function startResult(m, el, o){
-  if(el.querySelector('.tsn-box')||el.classList.contains('editing')||feedEditingElsewhere(el)) return;
-  const ds=murmurDay;
-  clearFeedSelection();
-  el.classList.add('tsn-editing');
-  const body=el.querySelector('.body');
-  const box=document.createElement('div');
-  box.className='tsn-box';
-  box.innerHTML=`
-    <div class="tsn-cap">やってみて、どうだった?</div>
-    <textarea class="tsn-input" aria-label="結果を書く" placeholder="できたこと、できなかったこと。気づいたこと"></textarea>
-    <div class="edit-actions">
-      <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button" data-primary>結果をのこす</button>
-    </div>`;
-  const ask=el.querySelector('.ask-row'); if(ask) ask.style.display='none';
-  body.insertBefore(box, el.querySelector('.actions'));
-  const ta=box.querySelector('.tsn-input');
-  box.addEventListener('click',e=>e.stopPropagation());
-  const dr=wireInlineEditor(ta, feedDraftKey('result',ds,m.id), '', o);
-  const finish=()=>{ dr.clear(); el.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
-  box.querySelector('.edit-cancel').onclick=finish;
-  box.querySelector('.edit-save').onclick=async()=>{
-    const val=ta.value.trim();
-    if(!val){ ta.focus(); return; }
-    if(await saveResult(ds, m.id, val)){
-      toast('こころみの結果をのこしました');
-    }
-    finish();
-  };
-}
-
-// 呟きの下に追伸の入力欄（明朝）を開く。
-function startTsuishin(m, el, o){
-  if(el.querySelector('.tsn-box')||el.classList.contains('editing')||feedEditingElsewhere(el)) return;
-  const ds=murmurDay;
-  clearFeedSelection();
-  el.classList.add('tsn-editing');
-  const body=el.querySelector('.body');
-  const box=document.createElement('div');
-  box.className='tsn-box';
-  box.innerHTML=`
-    <div class="tsn-cap">時間を置いて、いま思うこと</div>
-    <textarea class="tsn-input" aria-label="追伸を書く" placeholder="あの時のことを、いまどう思う?"></textarea>
-    <div class="edit-actions">
-      <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button" data-primary>追伸をのこす</button>
-    </div>`;
-  body.insertBefore(box, el.querySelector('.actions'));
-  const ta=box.querySelector('.tsn-input');
-  // 入力中のタップで選択が解除されないように、内部のクリックは伝播させない。
-  box.addEventListener('click',e=>e.stopPropagation());
-  const dr=wireInlineEditor(ta, feedDraftKey('tsn',ds,m.id), '', o);
-  const finish=()=>{ dr.clear(); el.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
-  box.querySelector('.edit-cancel').onclick=finish;
-  box.querySelector('.edit-save').onclick=async()=>{
-    const val=ta.value.trim();
-    if(!val){ ta.focus(); return; }
-    if(await saveTsuishin(ds, m.id, val)) toast('追伸をのこしました');
-    finish();
-  };
-}
-// 追伸をその場で編集する（保存・消すも可）。親の呟きの編集とは独立。
-function startEditEcho(m, echo, murmurEl, echoEl, o){
-  if(murmurEl.classList.contains('editing')||murmurEl.querySelector('.tsn-box')||echoEl.classList.contains('editing')||feedEditingElsewhere(murmurEl)) return;
-  const ds=murmurDay;
-  clearFeedSelection();
-  murmurEl.classList.add('tsn-editing');   // 編集中は下部ボタンを隠す（追伸入力時と同じ）
-  echoEl.classList.add('editing');
-  const body=echoEl.querySelector('.echo-text');
-  body.innerHTML=`
-    <textarea class="tsn-input" aria-label="追伸を編集"></textarea>
-    <div class="edit-actions">
-      <button class="edit-cancel" type="button">やめる</button>
-      <button class="edit-save" type="button" data-primary>保存</button>
-    </div>`;
-  const ta=body.querySelector('.tsn-input');
-  const dr=wireInlineEditor(ta, feedDraftKey('echo',ds,m.id,echo.id), echo.text, o);
-  const finish=()=>{ dr.clear(); murmurEl.classList.remove('tsn-editing'); if(ds===murmurDay) renderFeed(); };
-  body.querySelector('.edit-cancel').onclick=(e)=>{ e.stopPropagation(); finish(); };
-  body.querySelector('.edit-save').onclick=async(e)=>{
-    e.stopPropagation();
-    const val=ta.value.trim();
-    if(!val){ ta.focus(); return; }   // 空にはできない（消したいときはゴミ箱から）
-    if(await saveEchoText(ds, m.id, echo.id, val)) toast('追伸をなおしました');
-    finish();
-  };
-}
-/* ============ post murmur ============ */
-let posting=false;
-async function postMurmur(){
-  const inp=$id('murmurInput');
-  const txt=inp.value.trim();
-  if(!txt||posting) return;
-  posting=true;
-  try{
-    // 保存先は「押した瞬間」の日付で決める：きょうを見ていて日付をまたいでいたら、新しい「きょう」へ
-    if(murmurDay===todayKey) await shell.checkToday({force:true});
-    const ds=murmurDay;
-    const isToday=ds===todayKey;
-    await addMurmur(ds, txt);
-    kit.draft.clear('murmur:'+ds);
-    if(ds===murmurDay){ inp.value=''; growCompose(); }
-    updatePostBtn();
-    await renderFeed(); refreshMeta();
-    toast(isToday?'呟きをのこしました':dayLabel(ds)+'に呟きをのこしました');
-  } finally { posting=false; }
-}
-
-/* ============ 伝言（未来のわたしへ／過去のわたしから） ============
-   宛先の日付を選んで文を結べる。保存は journal:letters（宛先日ごとに1通）：
-   [{from:'YYYY-MM-DD', to:'YYYY-MM-DD', text, ts, readAt?}] */
-let dengonState=null;      // 表示中の伝言 { to }
-let henjiOpenTo=null;      // 返事の入力欄を開いている文（宛先日）。書きかけは kit.draft の 'henji:'+宛先日
-// 呟き画面（今日）の伝言カードを描画。
-// 宛先日が来た未読の文（複数あれば宛先の新しい順に1通ずつ）→ 水引。今日読んだ文 → 畳んだ一行。
-function renderDengon(opts){
-  const wrap=document.getElementById('dengonLetter');
-  if(!wrap) return;
-  const keep=!!(opts&&opts.keep);
-  // 返事を書いている途中は、描き直し（同期の受信など）で閉じない
-  if(keep&&henjiOpenTo&&dengonState&&dengonState.to===henjiOpenTo&&murmurDay===todayKey&&LETTERS.some(l=>l.to===henjiOpenTo)) return;
-  // ひらいて読んでいる文は、描き直してもひらいたまま
-  const wasOpenTo=(keep&&dengonState&&wrap.classList.contains('open'))?dengonState.to:null;
-  henjiOpenTo=null;
-  wrap.style.display='none';
-  wrap.classList.remove('open','folded','opening');
-  dengonState=null;
-  if(murmurDay!==todayKey) return;
-  const got=arrivedLetter();
-  if(!got) return;
-  const t=got.letter, folded=got.folded;
-  dengonState={to:t.to};
-  const ago=agoLabel(t.from);
-  const who=(ago==='きのう'?'きのう':jpMD(t.from))+'のわたしから';
-  const kk=!!t.kokoromi;
-  document.getElementById('dgCap').innerHTML=escapeHtml(who)+'、'+(kk?'<b class="dg-kk">こころみ</b>の':'')+'文が届いています';
-  document.getElementById('dgFrom').innerHTML='<span>'+escapeHtml(who+(ago==='きのう'?'':'（'+ago+'）'))+'</span>'+(kk?'<span class="badge-k">こころみ</span>':'');
-  document.getElementById('dgMiniLabel').textContent=who+(t.reply&&t.reply.text?(kk?'（結果あり）':'（返事あり）'):'')+' — タップで読み返す';
-  document.getElementById('dgText').textContent=t.text;
-  refreshHenji(t);
-  if(wasOpenTo===t.to) wrap.classList.add('open');
-  else if(folded) wrap.classList.add('folded');
-  wrap.style.display='block';
-}
-/* --- 返事（往復書簡） --- */
-// 表示中の伝言（届いた文）を取り出す
-function currentDengonLetter(){
-  return dengonState ? LETTERS.find(l=>l.to===dengonState.to) : null;
-}
-// 便箋の返事まわり（表示・ボタン）を今の状態に合わせる
-function refreshHenji(l){
-  const view=document.getElementById('henjiView');
-  const box=document.getElementById('henjiBox');
-  const btn=document.getElementById('henjiBtn');
-  const edit=document.getElementById('henjiEditBtn');
-  if(!view) return;
-  box.style.display='none';
-  const has=!!(l && l.reply && l.reply.text);
-  const kk=!!(l && l.kokoromi);
-  view.style.display=has?'block':'none';
-  if(has){
-    document.getElementById('henjiMeta').textContent=(l.reply.day===todayKey?'きょう':jpMD(l.reply.day))+'のわたしより、'+(kk?'結果':'返事');
-    document.getElementById('henjiText').textContent=l.reply.text;
-  }
-  // こころみの文には「結果」を訊く
-  btn.textContent=kk?'結果を書く':'返事を書く';
-  btn.style.display=has?'none':'inline-block';
-  edit.style.display=has?'inline-block':'none';
-  // こころみのリレー：結果を書いたあと、まだ結んでいなければ「つづきを結ぶ？」
-  const relayRow=document.getElementById('relayRow');
-  const relayDone=document.getElementById('relayDone');
-  if(relayRow&&relayDone){
-    const relayedTo=(l&&l.relayTo&&LETTERS.some(x=>x.to===l.relayTo))?l.relayTo:null;
-    relayRow.style.display=(has&&kk&&!relayedTo)?'flex':'none';
-    relayDone.style.display=relayedTo?'block':'none';
-    if(relayedTo) relayDone.textContent='つづき：'+jpMD(relayedTo)+'のわたしへ結ばれています';
-  }
-}
-// つづきを結ぶ：同じこころみの文を、n日後のわたしへもう一度
-async function relayKokoromi(days){
-  const l=currentDengonLetter();
-  if(!Number.isFinite(days)||days<1) return;   // 正しい日数だけ（壊れた日付を relayTo・to に書かない）
-  const r=await relayLetter(l, days);
-  if(!r) return;
-  const to=r.to;
-  if(!r.ok){ toast(jpMD(to)+'には、すでに文が結ばれています'); return; }
-  refreshHenji(l);
-  kit.bus.emit('letters:changed');   // 振り返りの「結ばれている文」へ
-  toast(jpMD(to)+'のわたしへ、つづきを結びました');
-}
-// 返事の入力欄をひらく（書き直しにも使う）
-function openHenjiBox(){
-  const l=currentDengonLetter();
-  if(!l) return;
-  const ago=agoLabel(l.from);
-  const kk=!!l.kokoromi;
-  document.getElementById('henjiCap').textContent=kk?'やってみて、どうだった?':(ago==='きのう'?'きのう':jpMD(l.from))+'のわたしへ、返事';
-  document.getElementById('henjiInput').placeholder=kk?'できたこと、できなかったこと。気づいたこと':'この文をくれたわたしに、いま伝えたいこと';
-  document.getElementById('henjiSave').textContent=kk?'結果をのこす':'返事をのこす';
-  document.getElementById('henjiView').style.display='none';
-  document.getElementById('henjiBtn').style.display='none';
-  document.getElementById('henjiEditBtn').style.display='none';
-  const box=document.getElementById('henjiBox');
-  box.style.display='block';
-  const ta=document.getElementById('henjiInput');
-  henjiOpenTo=l.to;
-  const dv=kit.draft.get('henji:'+l.to);
-  ta.value=dv!==null?dv:((l.reply&&l.reply.text)||'');
-  growHenji();
-  ta.focus();
-}
-function closeHenjiBox(){
-  if(henjiOpenTo) kit.draft.clear('henji:'+henjiOpenTo);
-  henjiOpenTo=null;
-  refreshHenji(currentDengonLetter());
-}
-async function saveHenji(){
-  const l=currentDengonLetter();
-  if(!l) return;
-  const val=document.getElementById('henjiInput').value.trim();
-  if(!val){ document.getElementById('henjiInput').focus(); return; }
-  await replyToLetter(l, val);
-  kit.draft.clear('henji:'+l.to);
-  henjiOpenTo=null;
-  refreshHenji(l);
-  const ago=agoLabel(l.from);
-  const who=(ago==='きのう'?'きのう':jpMD(l.from))+'のわたし';
-  document.getElementById('dgMiniLabel').textContent=who+'から（'+(l.kokoromi?'結果':'返事')+'あり） — タップで読み返す';
-  toast(l.kokoromi?'こころみの結果をのこしました':who+'へ、返事をのこしました');
-}
-// 開封：水引がほどける → 便箋。既読を保存。
-async function openDengon(){
-  const wrap=document.getElementById('dengonLetter');
-  if(!wrap||wrap.classList.contains('opening')||wrap.classList.contains('open')) return;
-  wrap.classList.add('opening');
-  setTimeout(()=>{ wrap.classList.remove('opening'); wrap.classList.add('open'); }, 680);
-  if(dengonState) await markLetterRead(dengonState.to);
-}
 // 日の記録を書き換えたことを知らせる（履歴＝js/ui/history.js が「つづけて◯日」とカレンダーを数え直す）
 function refreshMeta(){ return kit.bus.emit('days:changed'); }
 function closeSheets(){ return kit.closeSheet(); }
@@ -657,8 +163,7 @@ async function applyRestore(obj, mode){
   await loadLetters();
   await absorbToTomorrow();
   await loadSettings();
-  await renderDay(true);
-  kit.bus.emit('data:changed');   // 作り直した画面（履歴・うつろい・文箱・ことばで探す）は、これを聞いて描き直す
+  await kit.bus.emit('data:changed');   // 各画面（js/ui/*.js）は、これを聞いて描き直す
   toast(mode==='overwrite'?'上書きで復元しました':'マージして復元しました');
 }
 // 「まっさらに」：不可逆で稀な操作なので、消える量を見せて確認する
@@ -678,7 +183,7 @@ async function confirmResetData(){
   if(ok!=='reset') return;
   await resetDays();
   await closeSheets();
-  await renderDay(true); await refreshMeta();
+  await kit.bus.emit('data:changed'); await refreshMeta();
   toast('まっさらにしました');
 }
 // 「プロンプトを既定に戻す」：書き換えた内容が消えるので確認し、戻したあとも取り消せるようにする
@@ -694,93 +199,27 @@ async function confirmResetPrompts(){
   await kit.undoable(async()=>{ resetPromptsToDefault(); await saveSettings(); }, ()=>restorePrompts(snap), 'プロンプトを既定に戻しました', {after});
 }
 
-/* ============ ことばで探す（js/ui/search.js）からの移動 ============ */
-// 祖先を巻き込まず、指定のスクロール容器の中だけで要素を中央に出す。
-// scrollIntoView はスクロール可能な祖先すべて（overflow:hidden の .app 枠まで）を
-// 動かしてしまい、上のバーが消えて画面外のシートが覗く崩れを起こすため使わない。
-function scrollIntoContainer(container, el, smooth){
+// 祖先を巻き込まず、指定のスクロール容器の中だけで要素を中ほどに出す（設定シートの中で使う）
+function scrollIntoContainer(container, el){
   if(!container||!el) return;
   const top=el.getBoundingClientRect().top - container.getBoundingClientRect().top
     + container.scrollTop - (container.clientHeight - el.clientHeight)/2;
-  container.scrollTo({top:Math.max(0,top), behavior:smooth?'smooth':'auto'});
-}
-// その日へ移り、該当の呟きを一瞬光らせる
-async function jumpToMurmur(ds,id){
-  await shell.setDay(ds);
-  await shell.settled();
-  // その日の描画が済んでから、該当の呟きへスクロールして一瞬光らせる
-  const el=document.querySelector('#murmurFeed .murmur[data-id="'+cssEsc(id)+'"]');
-  scrollIntoContainer(document.getElementById('screen-murmur'), el, !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if(el){
-    el.classList.add('found');
-    setTimeout(()=>el.classList.remove('found'),1800);
-    try{ el.focus({preventScroll:true}); }catch(e){}   // キーボードなら、そのまま Enter で選べる
-  }
+  container.scrollTo({top:Math.max(0,top), behavior:'auto'});
 }
 
 /* ============ シェルからの知らせ（js/ui/shell.js） ============ */
-// 選択日が変わった（passive＝日は同じで、描き直しだけ）
-kit.bus.on('day:changed', ({passive})=>renderDay(!!passive));
-// 「きょう」が変わった（日付をまたいだ）。このあと 'day:changed' が届く。
-kit.bus.on('today:changed', ({today:now, prev, follow})=>{
-  // 書きかけの呟きは「きょう」に付いていく（保存は押した瞬間の日付）
-  if(follow) kit.draft.move('murmur:'+prev, 'murmur:'+now);
-  setDateLimits();
-});
-// 伝言が書き換わった（振り返りで結んだ・解いた・取り消した）：届いた文の便箋（つづきの表示など）を最新に
-kit.bus.on('letters:changed', ()=>renderDengon({keep:true}));
-// ことばで探すの結果から：その日の、その呟きへ（呟きの画面へは、呼ぶ側が先に移っている）
-kit.bus.on('murmur:reveal', ({ds, id})=>jumpToMurmur(ds, id));
-// N キー：呟きの入力欄へ
-kit.bus.on('compose:focus', ()=>{ $id('murmurInput').focus(); });
-// Esc：行内の選択を解く
-kit.bus.on('key:escape', ()=>{ clearFeedSelection(); });
+// 「きょう」が変わった（日付をまたいだ）：日付に上限のある入力欄を合わせ直す
+kit.bus.on('today:changed', ()=>setDateLimits());
 // 日付に上限・下限のある入力欄を、いまの「きょう」に合わせる
 function setDateLimits(){
   ['exFrom','exTo'].forEach(id=>{ $id(id).max=todayKey; });
-}
-// 書きかけがあるか（日付をまたいだとき、「きょう」へ自動で追従してよいかの判断に使う）
-function isEditing(){
-  if(document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing')) return true;
-  if(henjiOpenTo) return true;
-  return false;   // 振り返り・伝言の書きかけは js/ui/reflect.js が答える
 }
 
 /* ============ mount（画面の取り付け） ============
    main.js が Store.init → サンプル掃除 → 伝言の読込 → 旧形式の吸収 を済ませてから呼ぶ。
    配線は 1 つずつ守って行う（どれかが失敗しても、残りと同期は生きる）。 */
 export async function mount(){
-  shell.setGuards({
-    // 日めくり（スワイプ・← →）は、行内の入力中は受け付けない
-    canFlipDay:()=>!document.querySelector('#murmurFeed .murmur.editing, #murmurFeed .murmur.tsn-editing'),
-    isEditing
-  });
   await loadSettings();
-
-  // compose input（書きかけは日ごとに控える）
-  const inp=$id('murmurInput');
-  growCompose=kit.autoGrow(inp, {max:160});
-  kit.draft.bind(inp, composeDraftKey);
-  inp.addEventListener('input', updatePostBtn);
-  $id('postBtn').onclick=postMurmur;
-
-  // 届いた文（過去のわたしから）
-  // こころみのリレー（つづきを結ぶ）
-  document.querySelectorAll('#relayRow .relay-chip').forEach(b=>{
-    b.onclick=()=>relayKokoromi(parseInt(b.dataset.d,10));
-  });
-  $id('dgClosed').onclick=openDengon;   // Enter / Space は kit が click に変える（role="button"）
-  // たたむ→再描画（次の未読の文があれば、続けて水引で届く）
-  $id('dgFold').onclick=()=>{ if(henjiOpenTo) closeHenjiBox(); renderDengon(); };
-  // 返事（往復書簡）
-  $id('henjiBtn').onclick=openHenjiBox;
-  $id('henjiEditBtn').onclick=openHenjiBox;
-  $id('henjiCancel').onclick=closeHenjiBox;
-  $id('henjiSave').onclick=saveHenji;
-  const hjIn=$id('henjiInput');
-  growHenji=kit.autoGrow(hjIn);
-  kit.draft.bind(hjIn, ()=>henjiOpenTo?'henji:'+henjiOpenTo:null, {base:()=>{ const l=currentDengonLetter(); return (l&&l.reply&&l.reply.text)||''; }});
-  $id('dgMini').onclick=()=>{ const w=$id('dengonLetter'); w.classList.remove('folded'); w.classList.add('open'); };
 
   // settings interactions
   const remTog=$id('remToggle');
@@ -828,8 +267,6 @@ export async function mount(){
   $id('restoreBtn').onclick=()=>restoreFile.click();
   restoreFile.onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) onRestoreFile(f); };
 
-  // 最初の描画（選択日＝きょう）
-  await renderDay(false);
 }
 
 /* ============ 同期（Firebase・任意）の表示 ============
@@ -839,8 +276,7 @@ export async function mount(){
 async function syncRefreshUI(){
   await loadLetters();
   await loadSettings();
-  await renderDay(true);
-  await kit.bus.emit('data:changed');   // 作り直した画面（履歴・うつろい・文箱・ことばで探す）は、これを聞いて描き直す
+  await kit.bus.emit('data:changed');   // 各画面（js/ui/*.js）は、これを聞いて描き直す（入力中・書きかけの欄は各画面が守る）
 }
 // ヘッダーの雲アイコン：
 // 'on'=同期完了/'syncing'=同期中（脈動）/'off'=未同期（斜線）/'wait'=準備中
@@ -912,8 +348,5 @@ export function wireSyncUI(){
 }
 
 /* ============ 検証・デバッグ用の公開口（main.js が window.__fumi に載せる） ============ */
-export function getState(){
-  return {murmurDay, dengonState};
-}
-export {setMurmurDay, renderDay, renderFeed, renderDengon,
-  loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};
+export function getState(){ return {}; }
+export {loadSettings, refreshMeta, syncRefreshUI, closeSheets, toast};

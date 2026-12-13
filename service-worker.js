@@ -4,7 +4,7 @@
    重要：ユーザーデータ（IndexedDB）は SW の管轄外。ここでは一切触れない。
         キャッシュの更新・削除をしても IndexedDB は消えない（別枠）。 */
 
-const CACHE = 'fumi-shell-v63';
+const CACHE = 'fumi-shell-v64';
 
 // プリキャッシュするアプリ本体。バージョンを上げたら CACHE 名も上げる。
 const SHELL = [
@@ -26,6 +26,8 @@ const SHELL = [
   './js/ui/history.js',
   './js/ui/search.js',
   './js/ui/reflect.js',
+  './js/ui/letter.js',
+  './js/ui/murmur.js',
   './js/legacy-ui.js',
   './js/core/store.js',
   './js/core/dates.js',

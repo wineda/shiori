@@ -1,180 +1,15 @@
-/* 作り直し前の画面の CSS（旧 styles.css から、まだ作り直していない画面のぶんだけを残したもの）。
+/* 作り直し前の画面の CSS（旧 styles.css から、まだ作り直していない設定シートのぶんだけを残したもの）。
    - 画面を作り直すたびに、その区画（下の見出しコメント単位）をここから消す。全部消えたらこのファイルごと消す
      （index.html の <link> と service-worker.js の SHELL からも外す）。
    - 色・文字の大きさは css/tokens.css の変数に張り替えてある（暗い配色でも読める）。新しい規則をここに足さない。
    - シェル（ヘッダー・ナビ・シートの枠・トースト・確認）は css/shell.css と css/components.css に移した。 */
 @layer legacy{
 /* ================================================================
-   共通（作り直し前の画面が共有するもの）。全画面の作り直しが済んだら消す
+   共通（日の切り替えの現れ方・空の状態の余白。いまの見た目を保つために残す）。設定を作り直す段で components / shell へ寄せて消す
    ================================================================ */
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .day-body.fade{animation:fade .3s ease}
 .empty{text-align:center;color:var(--ink-mute);font-size:var(--fs-13);padding:44px 20px;line-height:1.9}
-.empty .big{font-family:var(--hand);font-size:var(--fs-16);color:var(--ink-soft);display:block;margin-bottom:6px}
-.badge-hand{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-12);color:var(--ink-soft);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:8px;vertical-align:middle;letter-spacing:.04em}
-
-/* ================================================================
-   呟き：入力欄・一覧・行の操作・追伸・インライン編集
-   ================================================================ */
-/* ---------- compose (murmur) ---------- */
-.compose{
-  background:var(--card);border:1px solid var(--line);border-radius:14px;
-  padding:16px 16px 12px;box-shadow:var(--shadow-1);
-}
-.compose textarea{
-  width:100%;border:none;resize:none;font-size:var(--fs-16);line-height:1.7;color:var(--ink);
-  background:transparent;min-height:26px;max-height:160px;
-}
-.compose textarea::placeholder{color:var(--ink-mute)}
-.compose .row{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:10px}
-.post-btn{
-  background:var(--accent);color:var(--on-accent);font-size:var(--fs-13);font-weight:500;letter-spacing:.06em;
-  padding:9px 18px;border-radius:999px;transition:opacity .2s;flex-shrink:0;
-}
-.post-btn:disabled{opacity:.28;cursor:default}
-.feed-label{
-  font-size:var(--fs-12);letter-spacing:.16em;color:var(--ink-mute);margin:30px 4px 12px;
-  text-transform:none;display:flex;align-items:center;gap:10px;
-}
-.feed-label::after{content:"";flex:1;height:1px;background:var(--line)}
-.murmur{
-  display:flex;gap:14px;padding:14px 8px;position:relative;animation:fade .3s ease;
-  border-radius:14px;transition:background .2s;cursor:pointer;
-}
-/* タップで選択＝ハイライト。選択中だけ「消す」を本文と被らない右下に出す */
-.murmur.selected{background:var(--accent-tint)}
-.murmur .time{font-size:var(--fs-12);color:var(--ink-mute);width:38px;flex-shrink:0;padding-top:3px;letter-spacing:.02em}
-/* 時刻はタップで変更できる（登録後の時刻編集）。透明の time input を重ねて
-   どの環境でもネイティブピッカーが開くようにし、点線で編集可能を控えめに示す。 */
-.murmur .time-wrap{position:relative;display:inline-block}
-.murmur .time-wrap:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.murmur .time-text{border-bottom:1px dotted var(--line-strong)}
-.murmur .time-picker{position:absolute;top:-4px;left:-6px;width:50px;height:26px;opacity:0;margin:0;padding:0;border:0;background:none;font-size:var(--fs-16);cursor:pointer}
-.murmur .track{width:2px;background:var(--line);border-radius:2px;flex-shrink:0;position:relative;align-self:stretch}
-/* タイムラインの印：呟き=フキダシ、こころみ=電球（線画） */
-.murmur .mark-wrap{position:absolute;top:2px;left:50%;transform:translateX(-50%);width:20px;height:20px;
-  display:flex;align-items:center;justify-content:center;background:var(--paper);border-radius:50%;color:var(--accent)}
-.murmur.selected .mark-wrap,.murmur.editing .mark-wrap,.murmur.tsn-editing .mark-wrap{background:transparent}
-.murmur .mark-wrap svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.murmur .body{flex:1;font-size:var(--fs-15);line-height:1.72;color:var(--ink);padding-bottom:2px;min-width:0}
-/* 選択時の操作アイコン（こころみは左、追伸・なおす・消すは右） */
-.murmur .actions{display:none;align-items:center;gap:8px;margin-top:10px}
-.murmur.selected .actions{display:flex}
-.murmur .act{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);
-  display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-.murmur .act svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.murmur .act.del{color:var(--accent)}
-.murmur .act.edit{color:var(--ink-soft)}
-.murmur .act.tsn{color:var(--accent)}
-.murmur .act.kk{color:var(--ink-mute);margin-right:auto}
-.murmur .act.kk.on{color:var(--accent);border-color:var(--accent)}
-.murmur .act.kk svg .rays{opacity:0;transition:opacity .18s}
-.murmur .act.kk.on svg .rays{opacity:1}
-/* どうだった?（こころみで結果が未記入のとき） */
-.ask-row{margin-top:8px}
-.ask-btn{font-size:var(--fs-12);color:var(--accent);border:1px dashed var(--accent);border-radius:999px;padding:4px 13px;letter-spacing:.05em;opacity:.85;cursor:pointer;background:none}
-/* 編集中は操作アイコンを隠し、本文欄をインライン編集フォームに置き換える。 */
-.murmur.editing{background:var(--accent-tint)}
-.murmur.editing .actions,.murmur.editing .ask-row{display:none}
-.murmur.editing .body{padding-bottom:2px}
-.murmur .edit-input{width:100%;box-sizing:border-box;font:inherit;font-size:var(--fs-15);line-height:1.72;color:var(--ink);background:var(--card);border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;resize:none;min-height:44px;overflow:hidden}
-.murmur .edit-input:focus{border-color:var(--accent)}
-.murmur .edit-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
-.murmur .edit-actions button{font-size:var(--fs-12);border-radius:999px;padding:6px 18px;cursor:pointer;border:1px solid var(--line)}
-.murmur .edit-cancel{color:var(--ink-soft);background:var(--card)}
-.murmur .edit-save{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
-
-/* ---------- 追伸（時間を置いてからの一言） ---------- */
-/* 選択中に「なおす」の左へ「追伸」を出す。 */
-/* 追伸の入力中は下部ボタンを隠す。 */
-.murmur.tsn-editing{background:var(--accent-tint)}
-.murmur.tsn-editing .actions,.murmur.tsn-editing .ask-row{display:none}
-.murmur.tsn-editing .body{padding-bottom:2px}
-/* 保存済みの追伸。栞紅の細い線を添えて、明朝で連なる。 */
-.murmur .echoes{margin-top:8px;display:flex;flex-direction:column;gap:8px}
-.murmur .echo{position:relative;padding:4px 6px 4px 14px;margin-left:-6px;cursor:pointer;border-radius:10px;transition:background .18s}
-.murmur .echo.selected{background:var(--accent-tint)}
-.murmur .echo.editing{cursor:auto}
-/* 追伸・結果の選択時アイコン（ペン・ゴミ箱）。編集はペンから */
-.murmur .echo .echo-actions{display:none;align-items:center;gap:8px;justify-content:flex-end;margin-top:8px}
-.murmur .echo.selected .echo-actions{display:flex}
-.murmur .echo.editing .echo-actions{display:none}
-.murmur .echo .echo-actions .act{width:30px;height:30px}
-.murmur .echo .echo-actions .act svg{width:15px;height:15px}
-.murmur .echo .echo-actions .e-edit{color:var(--ink-soft)}
-.murmur .echo .echo-actions .e-del{color:var(--accent)}
-.murmur .echo-meta{font-size:var(--fs-12);color:var(--accent);letter-spacing:.06em;margin-bottom:2px;opacity:.85}
-.murmur .echo-text{font-size:var(--fs-15);line-height:1.72;color:var(--ink-soft)}
-/* 追伸の入力欄（明朝） */
-.murmur .tsn-box{margin-top:10px;padding-left:14px;position:relative}
-.murmur .tsn-cap{font-size:var(--fs-12);color:var(--accent);letter-spacing:.06em;margin-bottom:6px}
-.murmur .tsn-input{width:100%;box-sizing:border-box;font:inherit;font-size:var(--fs-15);line-height:1.72;color:var(--ink);background:var(--card);border:1px solid var(--line-strong);border-radius:10px;padding:9px 11px;resize:none;min-height:56px;overflow:hidden}
-.murmur .tsn-input::placeholder{color:var(--ink-mute)}
-.murmur .tsn-input:focus{border-color:var(--accent)}
-
-/* ================================================================
-   呟き：届いた文（水引 → 便箋 → 畳んだ一行）・返事・つづきを結ぶ
-   ================================================================ */
-/* ---------- 伝言（きのうのわたしからの文・水引） ---------- */
-.dg-letter{margin-bottom:16px}
-.dg-closed{position:relative;background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;
-  padding:20px 18px 18px;text-align:center;cursor:pointer;transition:transform .15s;overflow:hidden}
-.dg-closed:active{transform:scale(.985)}
-.dg-cap{font-family:var(--hand);font-size:var(--fs-13);color:var(--ink-soft);letter-spacing:.05em}
-.dg-sub{font-size:var(--fs-12);color:var(--ink-mute);margin-top:5px;letter-spacing:.04em}
-.dg-kk{color:var(--accent);font-weight:500}
-.dg-mizuhiki{display:block;margin:2px auto 12px;width:78%;height:30px}
-.dg-mizuhiki path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round}
-/* ほどける：結びが伸びて一本の線になり、フェード */
-.dg-letter.opening .dg-mizuhiki{animation:dgUntie .55s ease forwards}
-@keyframes dgUntie{50%{transform:scaleX(1.06);opacity:1}100%{transform:scaleX(1.15);opacity:0}}
-.dg-letter.opening .dg-closed{animation:dgFade .4s ease .3s forwards}
-@keyframes dgFade{to{opacity:0;transform:translateY(-6px)}}
-/* 便箋（開封後） */
-.dg-note{display:none;background:var(--card);border:1px solid var(--line-strong);border-radius:14px;padding:16px 18px 12px}
-.dg-letter.open .dg-closed{display:none}
-.dg-letter.open .dg-note{display:block;animation:fade .5s cubic-bezier(.22,.61,.36,1)}
-.dg-meta{font-size:var(--fs-12);color:var(--accent);letter-spacing:.08em;margin-bottom:7px;display:flex;align-items:center;gap:6px}
-.dg-meta::after{content:"";flex:1;height:1px;background:var(--line)}
-.dg-text{font-family:var(--hand);font-size:var(--fs-15);line-height:1.95;color:var(--ink);white-space:pre-wrap;word-break:break-word}
-/* 返事（往復書簡） */
-.henji{margin-top:12px;padding-left:14px}
-.henji-meta{font-size:var(--fs-12);color:var(--accent);letter-spacing:.06em;opacity:.85;margin-bottom:2px;display:flex;align-items:center;gap:6px}
-.henji-meta .arrow{font-size:var(--fs-12);opacity:.9}
-.henji-text{font-family:var(--hand);font-size:var(--fs-13);line-height:1.85;color:var(--ink-soft);white-space:pre-wrap;word-break:break-word}
-.henji-box{margin-top:12px;padding-left:14px}
-.henji-cap{font-size:var(--fs-12);color:var(--accent);letter-spacing:.06em;margin-bottom:6px}
-.henji-input{width:100%;box-sizing:border-box;resize:none;border:1px solid var(--line-strong);background:var(--surface);border-radius:12px;padding:10px 12px;font-family:var(--hand);font-size:var(--fs-13);line-height:1.8;min-height:52px;color:var(--ink);overflow:hidden}
-.henji-input::placeholder{color:var(--ink-mute)}
-.henji-input:focus{border-color:var(--accent)}
-.henji-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
-.henji-actions button{font-size:var(--fs-12);border-radius:999px;padding:6px 16px;border:1px solid var(--line)}
-.henji-cancel{color:var(--ink-soft);background:var(--surface)}
-.henji-save{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
-/* こころみのリレー（つづきを結ぶ） */
-.relay{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;padding-left:14px}
-.relay-cap{font-size:var(--fs-12);color:var(--ink-soft);letter-spacing:.04em}
-.relay-chip{font-size:var(--fs-12);color:var(--accent);background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;padding:5px 12px;letter-spacing:.04em;cursor:pointer}
-.relay-chip:active{background:var(--card)}
-.relay-done{margin-top:10px;padding-left:14px;font-size:var(--fs-12);color:var(--accent);letter-spacing:.05em;opacity:.9}
-.note-foot{display:flex;align-items:center;margin-top:10px}
-.henji-btn{font-size:var(--fs-12);color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:5px 14px;letter-spacing:.05em}
-.henji-edit{font-size:var(--fs-12);color:var(--ink-mute);padding:5px 10px}
-.dg-fold{margin-left:auto;font-size:var(--fs-12);color:var(--ink-mute);padding:4px 8px}
-/* 畳んだ一行（既読） */
-.dg-mini{display:none;width:100%;text-align:left;font-size:var(--fs-12);color:var(--ink-mute);padding:9px 13px;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer;letter-spacing:.03em}
-.dg-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.5;margin-right:7px;vertical-align:1px}
-.dg-letter.folded .dg-closed,.dg-letter.folded .dg-note{display:none}
-.dg-letter.folded .dg-mini{display:block;animation:fade .3s ease}
-
-/* こころみの印（届いた文の便箋の見出し） */
-.badge-k{display:inline-block;font-size:var(--fs-12);color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:0 5px;letter-spacing:.05em;opacity:.9;vertical-align:1px}
-
-/* ================================================================
-   呟き：ことばで探す（js/ui/search.js）から移ってきた呟き
-   ================================================================ */
-/* 検索から移動してきた呟きを一瞬光らせる */
-.murmur.found{background:var(--accent-tint-2)}
 
 /* ================================================================
    設定シートの中身
@@ -217,62 +52,27 @@
 .ex-btn{width:100%;background:var(--accent);color:var(--on-accent);border-radius:12px;padding:14px;font-size:var(--fs-15);letter-spacing:.06em;transition:opacity .2s}
 .ex-btn:active{opacity:.85}
 
-/* hover（マウスなど、指し示せる入力のときだけ） */
-@media (hover:hover){
-  .murmur .time-wrap:hover .time-text{color:var(--ink-soft);border-bottom-color:var(--control)}
-}
-
 /* ================================================================
    旧画面への手当て（作り直すまでのあいだ、新しい決まりに寄せる）
    ================================================================ */
 /* 入力欄は 16px 以上（iOS の自動ズーム防止）・輪郭は 3:1 以上 */
-.murmur .edit-input,.murmur .tsn-input,.henji-input,.time-input,.pf-input,.pf-name,.ex-date{font-size:var(--fs-16)}
-.murmur .edit-input,.murmur .tsn-input,.henji-input,.time-input,.pf-input,.pf-name,.ex-date,
-.relay-chip{border-color:var(--control)}
-.murmur .edit-input:focus,.murmur .tsn-input:focus,.henji-input:focus,.pf-input:focus,.pf-name:focus,
+.time-input,.pf-input,.pf-name,.ex-date{font-size:var(--fs-16)}
+.time-input,.pf-input,.pf-name,.ex-date{border-color:var(--control)}
+.pf-input:focus,.pf-name:focus,
 .time-input:focus,.ex-date:focus{border-color:var(--accent);box-shadow:var(--ring)}
-.compose:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
-.compose textarea:focus-visible{outline:none}
-/* 小さなメタ文字は栞紅にしない（墨の弱い色に） */
-.murmur .echo-meta,.murmur .tsn-cap,.dg-meta,.henji-meta,.henji-cap,.relay-done{color:var(--ink-mute);opacity:1}
-.badge-k{color:var(--accent);opacity:1;border-color:var(--accent-line)}
 /* 「消す」は栞紅にしない（もとに戻せるので、墨の弱い色で足りる） */
-.murmur .act.del,.murmur .echo .echo-actions .e-del,.angle-del{color:var(--ink-soft)}
-/* 無効の主ボタン：薄めるだけにせず、輪郭＋読める文字色 */
-.post-btn:disabled{opacity:1;background:transparent;color:var(--ink-mute);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.angle-del{color:var(--ink-soft)}
 /* 当たり判定を 44px に（見た目は変えない） */
-.murmur .act{width:var(--tap);height:var(--tap)}
-.murmur .act svg{width:20px;height:20px;stroke-width:var(--icon-stroke)}
-.murmur .echo .echo-actions .act{width:var(--tap);height:var(--tap)}
-.murmur .echo .echo-actions .act svg{width:18px;height:18px}
-.murmur .actions{gap:var(--sp-2)}
-.murmur .act.del{margin-left:var(--sp-4)}
-.post-btn,.murmur .edit-actions button,.henji-actions button{min-height:36px}
-.ask-btn,.henji-btn,.henji-edit,.dg-fold,.relay-chip,.angle-del,
-.post-btn,.murmur .edit-actions button,.henji-actions button,.reset-btn{position:relative}
-.ask-btn::after,.henji-btn::after,.henji-edit::after,.dg-fold::after,.relay-chip::after,
-.angle-del::after,.post-btn::after,.murmur .edit-actions button::after,.henji-actions button::after{
+.angle-del,.reset-btn{position:relative}
+.angle-del::after{
   content:"";position:absolute;left:0;right:0;top:50%;height:var(--tap);transform:translateY(-50%)}
-.dg-fold,.henji-edit{padding-inline:var(--sp-2)}
-.dg-mini{min-height:var(--tap)}
 .acc>summary,.angle-acc>summary{min-height:var(--tap)}
-.murmur .time-picker{top:-12px;left:-8px;width:56px;height:var(--tap)}
-/* 押した手応え */
-.post-btn:active,.murmur .act:active{opacity:.82}
-/* キーボードで行を選べるように（tabindex を持つ行） */
-.murmur:focus-visible,.murmur .echo:focus-visible{outline-offset:-2px}
-/* ペン字で読む本文：行の折り方 */
-.dg-text,.henji-text{text-wrap:pretty;line-break:strict}
-/* 数字は等幅に */
-.murmur .time{font-variant-numeric:tabular-nums}
 
 /* ---------- 狭い幅・大きな文字でも切れないように ---------- */
 /* 開始 / 終了の日付の組：入り切らなければ縦に積む */
 .ex-dates{flex-wrap:wrap}
 .ex-dates>div{flex:1 1 9.5em;min-width:0}
 .ex-date{min-width:0;max-width:100%}
-/* 促し「どうだった?」：薄めず、トークンの色で読めるように */
-.ask-btn{opacity:1}
 
 /* ---- この段で JS のインライン style を置き換えたもの ---- */
 .pf-hint--lead{margin:0 0 var(--sp-3);line-height:1.7}
@@ -280,5 +80,4 @@
 .reset-data{margin-top:var(--sp-6)}
 .set-row--stack{flex-direction:column;align-items:stretch;gap:var(--sp-3)}
 .acc-body .btn--block{margin-top:var(--sp-2)}
-.murmur:focus-visible,.echo:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-sm)}
 }

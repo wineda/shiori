@@ -26,12 +26,15 @@ module.exports=function createDriver(page){
   const dismissToast=()=>page.evaluate(()=>{ if(window.__fumi&&window.__fumi.kit) window.__fumi.kit.dismissToast(); });
   const activeScreen=()=>page.evaluate(()=>window.__fumi.shell.getScreen());
   const row=id=>$(`#murmurFeed .murmur[data-id="${id}"]`);
-  const echo=(mid,eid)=>row(mid).locator(`.echo[data-eid="${eid}"]`);
+  const echo=(mid,eid)=>row(mid).locator(`.mm-echo[data-eid="${eid}"]`);
+  const act=(id,name)=>row(id).locator(`:scope > .mm-acts [data-action="${name}"]`);
+  const editor=id=>row(id).locator('.mm-editor');
+  const selectEcho=async(mid,eid)=>{ const e=echo(mid,eid); await e.waitFor(); if(!(await e.evaluate(el=>el.classList.contains('is-selected')))) await e.locator('.mm-echo-main').click(); };
   // 呟きの行を選択状態にする（操作アイコンは選択中だけ出る）
   async function select(id){
     const r=row(id);
     await r.waitFor();
-    if(!(await r.evaluate(el=>el.classList.contains('selected')))) await r.locator('.track').click();
+    if(!(await r.evaluate(el=>el.classList.contains('is-selected')&&!!el.querySelector(':scope > .mm-acts')))) await r.locator('.mm-text').click();
   }
   // 設定シートの折りたたみ（details.acc）のうち、sel を含むものを開く
   async function openAcc(sel){
@@ -126,30 +129,34 @@ module.exports=function createDriver(page){
     /* ---- 呟き ---- */
     async postMurmur(text){ await $('#murmurInput').fill(text); await $('#postBtn').click(); },
     async selectMurmur(id){ await select(id); },
-    async editMurmur(id,text){ await select(id); await row(id).locator('.act.edit').click(); await row(id).locator('.edit-input').fill(text); await row(id).locator('.edit-save').click(); },
+    async editMurmur(id,text){ await select(id); await act(id,'mm-edit').click(); await editor(id).locator('.mm-input').fill(text); await editor(id).locator('[data-action="mm-save"]').click(); },
     async setMurmurTime(id,hhmm){
       await row(id).waitFor();
-      await page.evaluate(({id,hhmm})=>{ const t=document.querySelector(`#murmurFeed .murmur[data-id="${id}"] .time-picker`); t.value=hhmm; t.dispatchEvent(new Event('change')); },{id,hhmm});
+      await page.evaluate(({id,hhmm})=>{ const t=document.querySelector(`#murmurFeed .murmur[data-id="${id}"] .mm-time-input`); t.value=hhmm; t.dispatchEvent(new Event('change',{bubbles:true})); },{id,hhmm});
     },
-    async toggleKokoromi(id){ await select(id); await row(id).locator('.act.kk').click(); },
-    async addTsuishin(id,text){ await select(id); await row(id).locator('.act.tsn').click(); await row(id).locator('.tsn-box .tsn-input').fill(text); await row(id).locator('.tsn-box .edit-save').click(); },
+    async toggleKokoromi(id){ await select(id); await act(id,'mm-kk').click(); },
+    async addTsuishin(id,text){ await select(id); await act(id,'mm-tsn').click(); await editor(id).locator('.mm-input').fill(text); await editor(id).locator('[data-action="mm-save"]').click(); },
     // こころみの結果（「どうだった?」から）
-    async addResult(id,text){ await row(id).locator('.ask-btn').click(); await row(id).locator('.tsn-box .tsn-input').fill(text); await row(id).locator('.tsn-box .edit-save').click(); },
-    async editEcho(mid,eid,text){ const e=echo(mid,eid); await e.locator('.echo-meta').click(); await e.locator('.e-edit').click(); await e.locator('.tsn-input').fill(text); await e.locator('.edit-save').click(); },
-    async deleteEcho(mid,eid){ const e=echo(mid,eid); await e.locator('.echo-meta').click(); await e.locator('.e-del').click(); },
-    async deleteMurmur(id){ await select(id); await row(id).locator('.act.del').click(); },
+    async addResult(id,text){ await row(id).locator('[data-action="mm-result"]').click(); await editor(id).locator('.mm-input').fill(text); await editor(id).locator('[data-action="mm-save"]').click(); },
+    async editEcho(mid,eid,text){ await selectEcho(mid,eid); await echo(mid,eid).locator('[data-action="mm-echo-edit"]').click(); await editor(mid).locator('.mm-input').fill(text); await editor(mid).locator('[data-action="mm-save"]').click(); },
+    async deleteEcho(mid,eid){ await selectEcho(mid,eid); await echo(mid,eid).locator('[data-action="mm-echo-del"]').click(); },
+    async deleteMurmur(id){ await select(id); await act(id,'mm-del').click(); },
+    // 行内の入力欄をひらくだけ（保存しない）：kind は 'edit' | 'tsn' | 'result'
+    async openMurmurEditor(id,kind){ if(kind==='result') await row(id).locator('[data-action="mm-result"]').click(); else{ await select(id); await act(id,kind==='tsn'?'mm-tsn':'mm-edit').click(); } await editor(id).locator('.mm-input').waitFor(); },
 
     /* ---- 届いた文（今日の呟き画面） ---- */
-    async letterState(){ return page.evaluate(()=>{ const w=document.querySelector('#dengonLetter'); if(!w||w.style.display==='none') return 'none'; return w.classList.contains('open')?'open':w.classList.contains('folded')?'folded':'closed'; }); },
+    async letterState(){ return page.evaluate(()=>{ const w=document.querySelector('#dengonLetter'); return (!w||w.hidden)?'none':(w.dataset.state||'none'); }); },
     // 開封（水引をほどく）。演出が終わって便箋が出るまで待つ。
-    async openLetter(){ await $('#dgClosed').click(); await page.waitForFunction(()=>document.querySelector('#dengonLetter').classList.contains('open'), null, {timeout:5000}); },
+    async openLetter(){ await $('#dgClosed').click(); await page.waitForFunction(()=>document.querySelector('#dengonLetter').dataset.state==='open', null, {timeout:5000}); },
     // 畳んだ一行から読み返す
     async reopenLetter(){ await $('#dgMini').click(); },
     async foldLetter(){ await $('#dgFold').click(); },
     // 返事／こころみの結果を書く（すでにあれば書き直す）
     async replyLetter(text){
-      const edit=await page.evaluate(()=>document.querySelector('#henjiEditBtn').style.display!=='none');
-      await $(edit?'#henjiEditBtn':'#henjiBtn').click();
+      if(!(await page.evaluate(()=>!!document.querySelector('#henjiInput')))){
+        const edit=await page.evaluate(()=>!!document.querySelector('#henjiEditBtn'));
+        await $(edit?'#henjiEditBtn':'#henjiBtn').click();
+      }
       await $('#henjiInput').fill(text); await $('#henjiSave').click();
     },
     // つづきを結ぶ（days は 3 / 7 / 30）
@@ -421,8 +428,10 @@ module.exports=function createDriver(page){
     // 届いた文（呟き画面の水引カード）の表示：{state, cap（結びの上の一行）, from（ひらいた便箋の差出人）, text（本文）}
     async arrivedLetter(){
       return page.evaluate(()=>{ const w=document.querySelector('#dengonLetter'), t=s=>{ const e=document.querySelector(s); return e?e.textContent.trim():null; };
-        const state=(!w||w.style.display==='none')?'none':w.classList.contains('open')?'open':w.classList.contains('folded')?'folded':'closed';
-        return state==='none'?{state}:{state, cap:t('#dgCap'), from:t('#dgFrom'), text:t('#dgText')}; });
+        const state=(!w||w.hidden)?'none':(w.dataset.state||'none');
+        // cap は目に見えない見出し #ltHead（結ばれたカードの上の一行と同じ文）。from は、こころみの印を除いた差出人の一行
+        const from=(()=>{ const e=document.querySelector('#dgFrom'); if(!e) return null; return [...e.children].map(c=>c.textContent.trim()).join(''); })();
+        return state==='none'?{state}:{state, cap:t('#ltHead'), from, text:t('#dgText')}; });
     },
     // 結ばれている文（振り返り画面の一覧）：[{to（あて先の一行）, text}]。出ていなければ []
     async pendingLetters(){

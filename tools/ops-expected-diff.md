@@ -130,6 +130,15 @@
 + .steps.16.localStorage.fumi:syncQuiet = "1"
 ```
 
+- 届いた文（結ばれたままのカード）：改修前は、ひらく前から差出人の一行と本文が見えない要素として画面の中に入っていた。
+  作り直した届いた文（js/ui/letter.js）は、ひらくまで本文を画面に出さない（結びの上の一行 cap だけ）。ひらいたあとの from / text は改修前と同じ
+  （ops・sync-check の「ひらく」以降の手順で一致）。保存される値（journal:letters）に差は無い。
+
+```
+~ .steps.9.result.arrived.from: "12月10日のわたしから（2日前）" -> null
+~ .steps.9.result.arrived.text: "受信した、きょう届く文" -> null
+```
+
 ## nav-trace.json
 
 - 「/」でことばで探すをひらく：新しく足したキー操作（改修前は何も起きない）。検索がひらき、入力欄にフォーカスが入る。
