@@ -5,12 +5,18 @@
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
    midnight … 23:59 → 00:01：ヘッダーの日付・「›」・日付ピッカーの上限・伝言あて先の下限・呟きの保存先が追従する。
               過去日を見ているときは日を動かさない。書きかけ（振り返り）があるときは追従せず、お知らせから「きょうへ」。
+              振り返りと伝言を書いている途中でまたいで出すと、伝言は書いた日から・書いたときのあて先へ出る。
+              出さずに「きょうへ」移ると、伝言の控えは新しい「あした」あてに残る。
    undo     … 消す → もとに戻す で IndexedDB が消す前と完全に一致（呟き・追伸・文箱・結びを解く・下絵・角度・プロンプト既定戻し）。
               「まっさらに」「プロンプトを既定に戻す」の確認を「やめる」で閉じると何も変わらない。
+              確認の中でバックアップを保存すると注記が差し替わる。
    draft    … 書きかけ（振り返り・呟き・伝言・行内の追伸）が、タブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る。
               保存すると控えが消える。控えは localStorage の fumi:draft:* だけ（IndexedDB には書かない）。
    keys     … ← → / N / / / Esc / Ctrl+Enter、IME 変換中の Enter で送信しない。
+              シート・確認ダイアログの中の Ctrl+Enter は背面の主ボタンを押さない。ヘッダーの検索ボタンは呟きと履歴だけ。
    touch    … 指で払う日めくり（向き・誤爆しない条件）、シートを下へ引いて閉じる／背面を押して閉じる（スマホ幅・指の操作は模擬）。
+              ソフトキーボード相当（表示領域を縮めて模擬）：下タブを畳む／下端の主ボタンを押すと保存される／下りると戻る。
+              ピンチ拡大中は下タブを畳まない。
    theme    … 見た目の切替が効き、再読み込み後も保たれる。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -159,6 +165,43 @@ async function runMidnight(browser, base){
     check('midnight','元の日に戻ると、書きかけが残っている', (await page.locator('#reflectInput').inputValue())==='またぐ前に書いていた振り返り');
     await ctx.close();
   }
+  // 6) 振り返りと伝言を書いている途中でまたぎ、そのまま出す：伝言は、書いた日から・書いたときのあて先（その翌日）へ出る
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-6'});
+    await d.gotoScreen('reflect');
+    await page.locator('#reflectInput').fill('またぐ前に書いた振り返り');
+    await page.locator('#dengonInput').fill('またぐ前に書いた伝言');
+    const lettersBefore=(await L.waitIdle(page))['journal:letters'].length;
+    await L.advance(ctx, 2*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await settled(page);
+    const ui=await page.evaluate(()=>({dengonShown:document.querySelector('#dengonInput').getClientRects().length>0, dengon:document.querySelector('#dengonInput').value, note:document.querySelector('#destNote').textContent, min:document.querySelector('#destDate').min, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:dengon')).sort()}));
+    check('midnight','またいでも、書いている日の伝言の欄・あて先・控えはそのまま', ui.dengonShown&&ui.dengon==='またぐ前に書いた伝言'&&ui.min===tomorrow&&ui.drafts.every(k=>k.endsWith(':'+tomorrow))&&ui.drafts.includes('fumi:draft:dengon:'+tomorrow)&&ui.note.includes('きょう届きます'), ui);
+    await d.saveReflection();
+    const db=await L.waitIdle(page);
+    const day=db['journal:day:'+L.TODAY], mine=db['journal:letters'].filter(l=>l.text==='またぐ前に書いた伝言');
+    check('midnight','またいでから出す：振り返りは書いた日に（late なし）、伝言は書いた日から翌日あてに 1 通', !!day.reflection&&day.reflection.text==='またぐ前に書いた振り返り'&&!day.reflection.late&&!db['journal:day:'+tomorrow]&&mine.length===1&&mine[0].from===L.TODAY&&mine[0].to===tomorrow&&db['journal:letters'].every(l=>/^\d{4}-\d{2}-\d{2}$/.test(l.to))&&new Set(db['journal:letters'].map(l=>l.to)).size===db['journal:letters'].length, {reflection:day.reflection, mine, letters:lettersBefore+' → '+db['journal:letters'].length});
+    const after=await page.evaluate(()=>({dengonShown:document.querySelector('#dengonInput').getClientRects().length>0, held:window.__fumi.state.heldDay, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:')), min:document.querySelector('#destDate').min}));
+    check('midnight','出し終えたら、その日はふつうの過去日に戻る（控えも残らない）', !after.dengonShown&&!after.held&&after.drafts.length===0&&after.min===dayAfter, after);
+    await page.evaluate(()=>window.__fumi.shell.gotoToday()); await settled(page);
+    await d.gotoScreen('murmur');
+    const arrived=await d.arrivedLetter();
+    check('midnight','出した伝言は、新しい「きょう」に届いている', arrived.state!=='none'&&arrived.text==='またぐ前に書いた伝言', arrived);
+    await ctx.close();
+  }
+  // 7) またいだあと出さずに「きょうへ」移る：伝言の控えは捨てず、新しい「あした」あてに残る
+  {
+    const {ctx,page,d}=await open(browser, base, {now:at(L.TODAY,23,59), label:'midnight-7'});
+    await d.gotoScreen('reflect');
+    await page.locator('#dengonInput').fill('出さなかった伝言');
+    await L.advance(ctx, 2*60000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await settled(page);
+    await page.evaluate(()=>window.__fumi.shell.gotoToday()); await settled(page);
+    const ui=await page.evaluate(()=>({day:window.__fumi.shell.getDay(), dengon:document.querySelector('#dengonInput').value, drafts:Object.keys(localStorage).filter(k=>k.startsWith('fumi:draft:dengon')).sort(), held:window.__fumi.state.heldDay}));
+    check('midnight','出さずに「きょうへ」：伝言の控えは新しい「あした」あてに残る', ui.day===tomorrow&&ui.dengon==='出さなかった伝言'&&ui.drafts.every(k=>k.endsWith(':'+dayAfter))&&ui.drafts.includes('fumi:draft:dengon:'+dayAfter)&&!ui.held, ui);
+    await ctx.close();
+  }
 }
 
 async function runUndo(browser, base){
@@ -204,6 +247,17 @@ async function runUndo(browser, base){
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>!document.querySelector('dialog.dialog'));
     check('undo','「まっさらに」の確認を Esc で閉じても何も変わらない', raw(await L.waitIdle(page))===raw(before));
+    // 確認の中で「先にバックアップを保存する」→ 注記が「まだ保存していません」のままにならない
+    await page.locator('#resetData').click();
+    await page.waitForSelector('dialog.dialog[open]');
+    const note0=await page.locator('dialog.dialog .dialog-note').textContent();
+    const [dl]=await Promise.all([page.waitForEvent('download'), page.locator('dialog.dialog .dialog-actions button[data-i="0"]').click()]);
+    await dl.path(); await page.waitForTimeout(200);
+    const note1=await page.locator('dialog.dialog .dialog-note').textContent();
+    check('undo','「まっさらに」の確認の中でバックアップを保存すると、注記が差し替わる', /まだ/.test(note0)&&/保存しました/.test(note1)&&!/まだ/.test(note1)&&await page.evaluate(()=>!!localStorage.getItem('fumi:lastBackupAt'))&&await page.evaluate(()=>!!document.querySelector('dialog.dialog[open]')), {before:note0, after:note1});
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('dialog.dialog'));
+    check('undo','　（バックアップの保存だけでは何も消えない）', raw(await L.waitIdle(page))===raw(before));
   }
   await ctx.close();
 }
@@ -313,6 +367,37 @@ async function runKeys(browser, base){
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   check('keys','設定：入力したまま Esc で閉じても保存される', (await L.waitIdle(page))['journal:settings'].promptWeek==='Esc の前に書いたお願い文');
+  // シート・確認ダイアログの中の Ctrl+Enter は、背面の画面の主ボタンを押さない
+  await d.gotoDay(L.TODAY);
+  await d.gotoScreen('reflect');
+  await page.locator('#reflectInput').fill('背面にある書きかけの振り返り');
+  const behind=raw(await L.waitIdle(page));
+  await d.openSettings();
+  await page.evaluate(()=>document.querySelectorAll('#settingsSheet details').forEach(x=>{ x.open=true; }));
+  await page.focus('#setPromptDraft'); await page.keyboard.press('Control+Enter');
+  await page.focus('#remTime'); await page.keyboard.press('Meta+Enter');
+  await page.focus('#resetData'); await page.keyboard.press('Control+Enter');
+  const inSheet=raw(await L.waitIdle(page));
+  await page.locator('#resetData').click();
+  await page.waitForSelector('dialog.dialog[open]');
+  await page.keyboard.press('Control+Enter');
+  const inDialog=raw(await L.waitIdle(page));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('dialog.dialog'));
+  check('keys','シート・確認ダイアログの中の Ctrl/⌘+Enter は背面の主ボタンを押さない（IndexedDB 不変）', inSheet===behind&&inDialog===behind&&(await page.locator('#reflectInput').inputValue())==='背面にある書きかけの振り返り', {sheet:inSheet===behind, dialog:inDialog===behind});
+  await d.closeSheets();
+  await page.locator('#reflectInput').fill('');
+  // シートの中に主ボタンがあるときは、それが押される（文箱に仕舞う）
+  await d.gotoScreen('fubako');
+  await page.locator('#fbAdd').click(); await page.waitForSelector('#fubakoSheet[open] #fbText');
+  await page.locator('#fbText').fill('Ctrl+Enter で仕舞う便り'); await page.keyboard.press('Control+Enter');
+  check('keys','シートの中の主ボタンは Ctrl+Enter で押せる（文箱に仕舞う）', (await L.waitIdle(page))['journal:fubako'].some(n=>n.text==='Ctrl+Enter で仕舞う便り'));
+  await d.closeSheets();
+  // ヘッダーの虫めがねは、呟きと履歴だけ
+  const lens={};
+  for(const sc of ['murmur','reflect','history','utsuroi','fubako']){ await d.gotoScreen(sc); lens[sc]=await page.locator('#murmurSearchBtn').isVisible(); }
+  check('keys','ヘッダーの検索ボタンは呟きと履歴だけ', lens.murmur&&lens.history&&!lens.reflect&&!lens.utsuroi&&!lens.fubako, lens);
+  await d.gotoScreen('murmur');
   // 続けて押す（マウス）：切り替えの動きの最中でも取りこぼさない
   await d.gotoDay(L.TODAY);
   const pb=await page.locator('#dayPrev').boundingBox();
@@ -408,6 +493,8 @@ async function runTouch(browser, base){
   await page.touchscreen.tap(body.x+body.width/2, body.y+body.height/2);
   await page.waitForTimeout(400);
   check('touch','シート：中身を押しても閉じない', await page.evaluate(()=>document.querySelector('#detailSheet').open));
+  await d.closeSheets();
+  await runKeyboardShrink(browser, base);
   await ctx.close();
 }
 
@@ -428,6 +515,50 @@ async function runTheme(browser, base){
   const e=await read();
   check('theme','「端末に合わせる」で控えを消す', e.attr===''&&e.ls===null&&e.paper===a.paper, e);
   await ctx.close();
+}
+
+/* ソフトキーボード相当（可視高さが縮む）と、ピンチ拡大。実機のキーボードは出せないので、表示領域を縮めて模擬する。 */
+async function runKeyboardShrink(browser, base){
+  const kb=page=>page.evaluate(()=>({kb:document.querySelector('.app').classList.contains('kb-open'), nav:document.querySelector('.nav').getClientRects().length>0}));
+  // 1) 入力中に表示領域が縮む → 下タブを畳む。その状態で、画面の下端に来た主ボタンを押す → 保存される
+  for(const [label,sel,input,screen] of [['あしたへ文を出す','#saveReflect','#reflectInput','reflect'],['のこす','#postBtn','#murmurInput','murmur']]){
+    const {ctx,page,d}=await open(browser, base, {label:'kb-'+screen});
+    await d.gotoScreen(screen);
+    await page.locator(input).tap(); await page.keyboard.type('キーボードを出したまま押す');
+    const a=await kb(page);
+    await page.setViewportSize({width:390,height:520}); await page.waitForTimeout(300);
+    const b=await kb(page);
+    if(screen==='reflect') check('touch','キーボード：縮まないうちは下タブを出したまま、縮んだら畳む', !a.kb&&a.nav&&b.kb&&!b.nav, {before:a, shrunk:b});
+    // ボタンを画面の下端（下タブが戻ってくる帯）へ寄せて、指で押す
+    const pos=await page.evaluate(sel=>{ const s=document.querySelector('.screen.active'), el=document.querySelector(sel); s.scrollTop+=el.getBoundingClientRect().bottom-s.getBoundingClientRect().bottom+4; const r=el.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2, fromBottom:Math.round(innerHeight-r.bottom)}; }, sel);
+    await page.touchscreen.tap(pos.x, pos.y);
+    const day=(await L.waitIdle(page))['journal:day:'+L.TODAY];
+    const saved=screen==='reflect'?(day.reflection&&day.reflection.text==='キーボードを出したまま押す'):day.murmurs.some(m=>m.text==='キーボードを出したまま押す');
+    check('touch','キーボード表示中に「'+label+'」を押す → 保存される（下タブに奪われない）', !!saved, {buttonFromBottom:pos.fromBottom, screen:await page.evaluate(()=>window.__fumi.shell.getScreen())});
+    if(screen==='reflect'){
+      // キーボードが下りる（表示領域が戻る）と、下タブが戻る
+      await page.setViewportSize({width:390,height:844}); await page.waitForTimeout(600);
+      const c=await kb(page);
+      check('touch','キーボードが下りると下タブが戻る', !c.kb&&c.nav, c);
+    } else {
+      // 欄の外（ボタンでない所）を押してフォーカスが外れた：少し経つと下タブが戻る
+      await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await page.waitForTimeout(900);
+      const c=await kb(page);
+      check('touch','フォーカスが外れたままなら、少し経って下タブが戻る', !c.kb&&c.nav, c);
+    }
+    await ctx.close();
+  }
+  // 2) ピンチで拡大している間は、入力欄にフォーカスしても下タブを畳まない（--app-h も変えない）
+  {
+    const {ctx,page}=await open(browser, base, {label:'pinch'});
+    const cdp=await ctx.newCDPSession(page);
+    const h0=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--app-h'));
+    await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:2}); await page.waitForTimeout(300);
+    await page.evaluate(()=>{ window.dispatchEvent(new Event('resize')); document.querySelector('#murmurInput').focus(); }); await page.waitForTimeout(300);
+    const z=await page.evaluate(()=>({scale:visualViewport.scale, kb:document.querySelector('.app').classList.contains('kb-open'), nav:document.querySelector('.nav').getClientRects().length>0, appH:getComputedStyle(document.documentElement).getPropertyValue('--app-h')}));
+    check('touch','拡大中に入力欄へフォーカスしても下タブを畳まない', z.scale>1.9&&!z.kb&&z.nav&&z.appH===h0, z);
+    await ctx.close();
+  }
 }
 
 (async()=>{

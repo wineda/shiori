@@ -48,6 +48,17 @@
   ヘッダーの雲を「同期中と、同期していたはずなのに同期できていないときだけ出す」ようにしたのに伴う。ログインし直すと消える。記録データではない。
 
 ```
-+ .steps.13.localStorage.fumi:syncQuiet = "1"
-+ .steps.14.localStorage.fumi:syncQuiet = "1"
++ .steps.15.localStorage.fumi:syncQuiet = "1"
++ .steps.16.localStorage.fumi:syncQuiet = "1"
+```
+
+## nav-trace.json
+
+- 「/」でことばで探すをひらく：新しく足したキー操作（改修前は何も起きない）。検索がひらき、入力欄にフォーカスが入る。
+- Esc でシートをとじる：改修前は Esc でシートが閉じなかった。シートを `<dialog>` に載せ替え、Esc で閉じる（フォーカスは開いた所へ戻る）ようにした。
+
+```
+~ .sessions.PC：キー操作.13.ui.search: false -> true
+~ .sessions.PC：キー操作.13.ui.typing: null -> "search"
+~ .sessions.PC：キー操作.15.ui.sheet: "fubako" -> null
 ```

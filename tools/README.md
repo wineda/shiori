@@ -10,8 +10,8 @@
 node tools/verify.js . /tmp/out --baseline=<改修前の版のディレクトリ>
 ```
 
-check-shell → 起動時の移行（dump）→ 操作シナリオ（ops）→ 同期（sync-check）→ 形の検査 → 前方互換 → Service Worker（sw-check）→ 枠と守り（ui-check）、を順に回し、
-golden と違えば差分を出して終了コード 1。`--skip=ops,sync` のように一部を飛ばせる。
+check-shell → 起動時の移行（dump）→ 操作シナリオ（ops）→ 形の検査 → 前方互換 → 書き込みと送信の突き合わせ（ops-sync）→ 移動の導線と断る分岐（nav）→ 同期（sync-check）→ Service Worker（sw-check）→ 枠と守り（ui-check）、を順に回し、
+golden と違えば差分を出して終了コード 1。`--skip=ops,sync` のように一部を飛ばせる（shell, dump, ops, toasts, forward, opsync, nav, sync, sw, ui）。
 操作シナリオの「意図した差」（お知らせの文言を変えた、など）は `tools/ops-expected-diff.md` に理由つきで書く。
 verify はこの台帳を読み、台帳に無い差・台帳にあるのに出なくなった差のどちらも失敗にする。
 
@@ -22,11 +22,13 @@ verify はこの台帳を読み、台帳に無い差・台帳にあるのに出�
 | `node tools/harness.js dump <app> <out>` | 種データを IndexedDB に直接書いてから起動し、移行・掃除・補完が済んだ後の全内容を `dump.json`（いまの形の種）と `dump-legacy.json`（古い形の種）に書く。`--seed=<dump.json>` でそのファイルを種にする（前方互換の確認用） |
 | `node tools/compat.js <A.json> <B.json>` | 2つの JSON を突き合わせ、完全一致なら `OK: N keys identical`、違えば差分を列挙して終了コード 1 |
 | `node tools/ops.js <app> <out>` | 操作シナリオ。UI を実際に操作して書き込みを起こす（70 手順＋復元 8 通り＋「まっさらに」＋AI へ渡す文面 9 通り）。`ops-dump.json`（操作後の全内容）・`ops-trace.json`（手順ごとの差分、書き出した Markdown、復元の結果）・`ops-toasts.json`（手順ごとに出たお知らせの文言）・`ops-ai.json`（AI へ渡す文面＝クリップボードに出たお願い文）・`ops-backup.json`・`ops-export.md` を書く |
-| `node tools/sync-check.js <app> <out>` | Firebase の3モジュールをブラウザ内の偽物に差し替え、未ログインの控え・初回マージ・`Store.set`→`setDoc`・受信→描き直し・ログアウトを確かめて `sync-trace.json` に書く |
+| `node tools/ops-sync.js <app> <out>` | 上の操作シナリオを、はじめからログイン済み（偽の Firebase）でそのまま流し、IndexedDB への `journal:*` の書き込み（put / delete）の列と、送信（setDoc / deleteDoc）の列を突き合わせる。ログイン後は順番・キー・中身とも 1 対 1、ログイン前の書き込みは初回マージの一括送信に入っていること。同期フックを通らない書き込みがあれば終了コード 1。記録は `fb-log.json`（golden は無い。版ごとに自分の中で突き合わせる） |
+| `node tools/nav.js <app> <out>` | 移動の導線と「断る／何もしない」分岐のシナリオ（スマホ 4 場面＋PC 1 場面）。ことばで探す → その日へ飛ぶ・‹ ›・指で払う日めくり・PC の ← → / N / Esc・履歴の日送りと 2 分割・絵日記の 2 枚表示・画像ビューア・インストール案内・すでに文のある日へのつづき・空の便り・空のプロンプトの角度・空の願い・記録の無い月や期間・保存できない環境での書き出し・復元のキャンセル・旧アプリ形式の上書き。手順ごとに、ドライバの `uiState()` で読んだ状態（画面・選択日・開いているシート・ビューアと確認の開閉・検索の件数・日の詳細の見出し・文字を打てる欄）と、出たお知らせ、IndexedDB の差分を `nav-trace.json` に書く。`--only=<場面の名の一部>` で絞れる |
+| `node tools/sync-check.js <app> <out>` | Firebase の3モジュールをブラウザ内の偽物に差し替え、未ログインの控え・初回マージ・`Store.set`→`setDoc`・受信→描き直し・受信した伝言が画面に出て次の保存（返事・伝言）でも手元とクラウドに残ること・ログアウトを確かめて `sync-trace.json` に書く |
 | `node tools/validate-dump.js <dump か バックアップJSON>` | 保存形式の検査。契約に反する形は ERROR（終了コード 1）、契約に無い項目は WARN |
 | `node tools/check-shell.js [app]` | `service-worker.js` の SHELL と、index.html から辿れるファイル（CSS の url()、JS の import、manifest のアイコン）の突き合わせ。漏れ・余り・404 で終了コード 1 |
-| `node tools/sw-check.js <app> <out> [--from=<古い版>]` | Service Worker を実際に動かす（他の道具は止めている）。キャッシュに SHELL が揃うこと、通信を切って開き直しても起動すること、`--from` を付けると古い版からの入れ替え（新しい SW の取り込み → 古いキャッシュの削除 → ページの切り替え）と、その前後で記録が変わらないことを確かめる |
-| `node tools/ui-check.js <app> <out>` | 新しい UI の枠と守りを実測する：Tab を 80 回押しても `.app` がずれず、閉じたシートにフォーカスが入らない／0時またぎ（23:59 → 00:01）で表示と保存先が追従／消す → もとに戻す で IndexedDB が完全に一致／書きかけがタブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る／キー操作（← → N / Esc Ctrl+Enter、IME 変換中は送信しない）／指の操作（払って日めくり・シートを下へ引いて閉じる・背面を押して閉じる・続けて押しても取りこぼさない。指の動きは CDP で模擬）／見た目の切替。`--only=tab,midnight,undo,draft,keys,touch,theme` で絞れる。結果は `ui-check.json` |
+| `node tools/sw-check.js <app> <out> [--from=<古い版>] [--case=stale-sw\|stale-index]` | Service Worker を実際に動かす（他の道具は止めている）。キャッシュに SHELL が揃うこと、通信を切って開き直しても起動すること、`--from` を付けると古い版からの入れ替え（新しい SW の取り込み → 古いキャッシュの削除 → ページの切り替え）と、その前後で記録が変わらないことを確かめる。`--case` は配信の途中で新旧がずれた状態（`--from` が要る）：`stale-sw`＝service-worker.js だけ古いまま届く（古い SW のキャッシュに新しい index.html が入る。オフラインでは起動できないので、空の画面で止まらず「開き直してください」の知らせが出て、記録が変わらないこと。オンラインでは新しい版が起動し、SW が届けば切り替わること）／`stale-index`＝index.html だけ古いまま届く（新しい SW は取り込みをやめ、古い版が動き続け、配信が揃えば 1 回で切り替わること）。どちらの版が動いているかは `window.__fumi` の有無で見る |
+| `node tools/ui-check.js <app> <out>` | 新しい UI の枠と守りを実測する：Tab を 80 回押しても `.app` がずれず、閉じたシートにフォーカスが入らない／0時またぎ（23:59 → 00:01）で表示と保存先が追従／消す → もとに戻す で IndexedDB が完全に一致／書きかけがタブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る／振り返りと伝言を書いている途中で 0 時をまたいでも、書きはじめた日から次の日あてに出る（出さずにきょうへ進めば、伝言の控えはあしたあてに付け替わる）／キー操作（← → N / Esc Ctrl+Enter、IME 変換中は送信しない。シートや確認の中の Ctrl+Enter は背面を押さない）／指の操作（払って日めくり・シートを下へ引いて閉じる・背面を押して閉じる・続けて押しても取りこぼさない・キーボードが出て表示領域が縮んだ状態で下端の主ボタンを押す・拡大中は下タブを隠さない。指の動きは CDP で模擬）／見た目の切替。`--only=tab,midnight,undo,draft,keys,touch,theme` で絞れる。結果は `ui-check.json` |
 | `node tools/harness.js shots <app> <out>` | スマホ 390×844(dsf2)・タブレット 768×1024・PC 1280×800 × 明/暗 で、全タブ＋主なシート＋呟きの選択状態を撮る（78 枚）。`--views=phone --schemes=light` で絞れる |
 | `node tools/shots-diff.js <dirA> <dirB>` | 同名の PNG を画素単位で比べる。1画素でも違えば列挙して終了コード 1 |
 
@@ -40,6 +42,7 @@ verify はこの台帳を読み、台帳に無い差・台帳にあるのに出�
 |---|---|
 | `dump.json` / `dump-legacy.json` | 起動後の IndexedDB（いまの形の種／古い形の種） |
 | `ops-dump.json` / `ops-trace.json` / `ops-toasts.json` / `ops-ai.json` | 操作シナリオの結果（操作後の全内容／手順ごとの差分／出たお知らせの文言／AI へ渡す文面） |
+| `nav-trace.json` | 移動の導線と断る分岐の、手順ごとの状態・お知らせ・差分 |
 | `sync-trace.json` | 同期の確認の結果 |
 
 互換の確認は「同じ道具を新しい版に当てて、golden と一致するか」。データの持ち方を意図して変えたとき
@@ -55,10 +58,11 @@ golden を取り直すのは、種データやシナリオを足したときだ�
 
 ## シナリオとドライバ
 
-- **シナリオ**（何をどの順でするか）は `ops.js`・`harness.js`・`sync-check.js` が持つ。UI のセレクタは書かない。
+- **シナリオ**（何をどの順でするか）は `ops.js`・`nav.js`・`harness.js`・`sync-check.js` が持つ。UI のセレクタは書かない。
 - **ドライバ**（その UI でどう操作するか）は `drivers/` にある。`old.js` は改修前の UI 用、`new.js` は作り直した UI 用。
   画面を作り直したら、`new.js` に**同じ名前・同じ引数**の関数を書き直す（`old.js` の各関数のコメントが仕様）。
   既定では `js/main.js` があれば `new`、無ければ `old` を使う（`--driver=` で指定もできる）。
+  状態の読み取りは `uiState()`（DOM の形ではなく、画面・選択日・シートなどの「状態」を返す）にまとめてあり、nav.js はこれだけを記録する。
   `new.js` にだけある関数：`undo()`（出ているお知らせの「もとに戻す」を押す）・`cancelConfirm()`（確認ダイアログを「やめる」で閉じる）・`setTheme()`。
 - 手順のたびに時計を 1 分進めるので、id（`'m'+Date.now()` など）と ts は毎回同じになる。
 

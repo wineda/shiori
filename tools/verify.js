@@ -1,18 +1,22 @@
 /* 検証をまとめて回す（開発時のみ）。
-   使い方: node tools/verify.js [appDir] [outDir] [--baseline=<改修前の版のディレクトリ>] [--driver=old|new] [--skip=shell,dump,ops,toasts,sync,forward,sw,ui]
+   使い方: node tools/verify.js [appDir] [outDir] [--baseline=<改修前の版のディレクトリ>] [--driver=old|new] [--skip=shell,dump,ops,toasts,opsync,nav,sync,forward,sw,ui]
 
    1. check-shell          … SW の SHELL と配信ファイルの突き合わせ
    2. harness dump + compat … 起動時の移行・掃除・補完が golden（改修前の版）と同じ
    3. ops + compat          … 操作シナリオ後の IndexedDB と手順ごとの差分が golden と同じ
                               AI へ渡す文面（ops-ai.json）と、お知らせ（トースト）の文言も比べる。
                               お知らせの文言を意図して変えた段は --skip=toasts
-   4. sync-check + compat   … 偽の Firebase での同期の流れが golden と同じ
-   5. validate-dump         … 形の検査（ERROR 0）
-   6. forward（--baseline を付けたとき）… この版で操作した後の dump を改修前の版に読ませて起動し、値が変わらない
-   7. sw-check              … Service Worker を実際に動かし、キャッシュに SHELL が揃い、オフラインで起動する
+   4. ops-sync              … 同じ操作シナリオをログイン済み（偽の Firebase）で流し、journal:* への書き込み 1 回ごとに
+                              同じキー・同じ中身の送信が同じ順で出ている（同期フックを通らない書き込みが無い）
+   5. nav + compat          … 移動の導線（検索・日めくり・キー操作・履歴の日送り・画像ビューア）と
+                              「断る／何もしない」分岐の、手順ごとの状態・お知らせ・IndexedDB の差分が golden と同じ
+   6. sync-check + compat   … 偽の Firebase での同期の流れ（受信した伝言が画面に出て、次の保存でも残ることを含む）が golden と同じ
+   7. validate-dump         … 形の検査（ERROR 0）
+   8. forward（--baseline を付けたとき）… この版で操作した後の dump を改修前の版に読ませて起動し、値が変わらない
+   9. sw-check              … Service Worker を実際に動かし、キャッシュに SHELL が揃い、オフラインで起動する
                               （--baseline を付けたときは、改修前の版からの入れ替えと、
                                 index.html / service-worker.js の新旧がずれた 2 状態も）
-   8. ui-check（新しい UI のみ）… Tab でずれない・0時またぎ・消す→もとに戻す・書きかけ・キー操作・見た目の切替
+  10. ui-check（新しい UI のみ）… Tab でずれない・0時またぎ・消す→もとに戻す・書きかけ・キー操作・キーボード表示中の下端・見た目の切替
    どれかが失敗したら終了コード 1（最後まで回してから知らせる）。 */
 const {spawnSync}=require('child_process'), path=require('path'), fs=require('fs');
 const L=require('./lib.js');
@@ -58,6 +62,11 @@ if(!skip.has('ops')){
         run('forward: 改修前の版が値を変えない', [T('compat.js'), O('ops','ops-dump.json'), O('forward','dump.json')]);
     }
   }
+}
+if(!skip.has('opsync')) run('ops-sync（書き込みが 1 回ずつ同期に流れる）', [T('ops-sync.js'),appDir,O('ops-sync'),...drv]);
+if(!skip.has('nav')){
+  if(run('nav（移動の導線と、断る分岐）', [T('nav.js'),appDir,O('nav'),...drv]))
+    run('compat nav-trace.json（手順ごとの状態・お知らせ・差分）', [T('compat.js'), G('nav-trace.json'), O('nav','nav-trace.json'), ...exp('nav-trace.json')]);
 }
 if(!skip.has('sync')){
   if(run('sync-check（偽の Firebase）', [T('sync-check.js'),appDir,O('sync'),...drv]))

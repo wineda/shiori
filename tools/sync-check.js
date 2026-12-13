@@ -9,6 +9,8 @@
      - ログイン中の Store.set → setDoc('users/{uid}/journal/{キー}', {v, at})、Store.del → deleteDoc
      - 受信（onSnapshot）：手元への反映と画面の描き直し／自分の書き込みのエコーは無視／removed は削除／
        サンプルの混じった日は掃除して送り返す／journal: 以外は無視
+     - 受信した伝言が読み直されて画面（届いた文・結ばれている文）に出ること、そのあと手元で返事・伝言を書いても
+       受信した文が IndexedDB と setDoc の中身に残ること
      - ログアウト
    出力: <outDir>/sync-trace.json（tools/golden/sync-trace.json と tools/compat.js で比べる）。
    時刻は固定なので、毎回同じ内容になる。pageerror・console.error があれば終了コード 1。 */
@@ -134,10 +136,29 @@ export function onSnapshot(col,cb,err){ F.log.push(['onSnapshot',col.path]); F.s
     await d.gotoScreen('fubako');
     await emit([
       {type:'modified', id:'journal:fubako', v:[{id:'fX', title:'受信した便り', text:'本文', from:'', ts:9}]},
-      {type:'modified', id:'journal:letters', v:[{from:D(-1), to:D(2), text:'受信した文', ts:10}]},
+      {type:'modified', id:'journal:letters', v:[{from:D(-1), to:D(2), text:'受信した文', ts:10}, {from:D(-2), to:D(0), text:'受信した、きょう届く文', ts:11}]},
       {type:'modified', id:'journal:settings', v:{rem:true, remTime:'07:07', promptWeek:'受信した今週のお願い'}}
     ]);
     return {fubako:await d.fubakoIds()};
+  });
+  // 受信した伝言が、読み直されて画面に出ること・そのあとの手元の書き込みで失われないこと
+  // （受信後に伝言を読み直さない作りだと、次の保存が古い一覧で上書きし、受信した文が消える）
+  await step('受信した伝言が画面に出る（届いた文・結ばれている文）', async()=>{
+    await d.gotoScreen('murmur');
+    const arrived=await d.arrivedLetter();
+    await d.gotoScreen('reflect');
+    return {arrived, pending:await d.pendingLetters()};
+  });
+  await step('受信のあと、手元で返事と伝言を書く（受信した文が手元とクラウドに残る）', async()=>{
+    await d.gotoScreen('murmur');
+    await d.openLetter();
+    await d.replyLetter('sync：受信した文への返事');
+    await L.waitIdle(page);
+    await d.gotoScreen('reflect');
+    await d.writeDengon('sync：受信のあとに書いた伝言');
+    await d.saveReflection();
+    await L.waitIdle(page);
+    return {arrived:await d.arrivedLetter(), pending:await d.pendingLetters(), letters:(await L.dumpIDB(page))['journal:letters']};
   });
   await step('受信：サンプルの混じった日（掃除して手元へ・掃除した値を送り返す）', ()=>emit([{type:'added', id:'journal:day:'+D(-60), v:{murmurs:[{id:'s2_3', text:'サンプル', ts:1, time:'00:00'},{id:'mKeep', text:'残る呟き', ts:2, time:'00:01'}], reflection:{text:'急がなくていい日だった。', savedAt:3}}}]));
   await step('受信：サンプルだけの日（手元から消し、クラウドからも消す）', ()=>emit([{type:'added', id:'journal:day:'+D(-61), v:{murmurs:[{id:'s2_4', text:'サンプル', ts:1, time:'00:00'}], reflection:null}}]));

@@ -297,6 +297,84 @@ module.exports=function createDriver(page){
       await waitDialog(); await $('dialog.dialog .dialog-actions button[data-i="1"]').click(); await waitDialogClosed();
     },
 
+    /* ---- 移動・検索・ビューア・断る分岐（tools/nav.js が使う） ---- */
+    // いまの UI の状態（DOM の形に依らない言い方で返す）
+    async uiState(){
+      return page.evaluate(()=>{
+        const f=window.__fumi, st=f.state;
+        const vis=e=>!!e&&e.getClientRects().length>0, t=e=>e?e.textContent.replace(/\s+/g,' ').trim():null;
+        // いま文字を打てる欄：'murmur'（呟き）| 'search'（ことばで探す）| 'reflect' | 'dengon' | 'other' | null（欄にいない）
+        const typing=()=>{ const a=document.activeElement; if(!a||!a.matches('textarea,input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=file]),select,[contenteditable]')) return null;
+          return ({murmurInput:'murmur', msearchInput:'search', reflectInput:'reflect', dengonInput:'dengon'})[a.id]||'other'; };
+        const sh=document.querySelector('dialog.sheet[open]');
+        const isDetail=!!sh&&sh.id==='detailSheet';
+        const sheetEl=sh?sh.id.replace('Sheet',''):null;   // 'detail'（日の詳細・絵日記）| 'import'（AI 共有）| 'fubako' | 'settings'
+        const hd=document.querySelector('#histDate'), dd=document.querySelector('#detailDate');
+        return {screen:f.shell.getScreen(), day:f.shell.getDay(),
+          sheet:sheetEl, viewer:!!document.querySelector('dialog.viewer[open]'),
+          confirm:!!document.querySelector('dialog.dialog[open]'),
+          search:!!st.msearchOpen, results:st.msearchOpen?document.querySelectorAll('#msearchResults .ms-item').length:0,
+          detail:isDetail?t(dd):vis(hd)?t(hd):null,
+          installHint:vis(document.querySelector('#installHint')), typing:typing()};
+      });
+    },
+    // ことばで探す（呟きの横断検索）をひらく。ヘッダーに虫めがねの無い画面（振り返りなど）では「/」と同じ知らせで開く
+    async openSearch(){
+      await blur();
+      if(await $('#murmurSearchBtn').isVisible()) await $('#murmurSearchBtn').click();
+      else await page.evaluate(()=>window.__fumi.kit.bus.emit('search:open'));
+      await settled(); await page.waitForTimeout(300);
+    },
+    // ‹ ›（前の日・次の日）。押せないときは何もしない
+    async dayStep(n){
+      const b=$(n<0?'#dayPrev':'#dayNext');
+      if(await b.isDisabled()) return;
+      await b.click(); await settled(); await page.waitForTimeout(300);
+    },
+    async closeViewer(){ await page.keyboard.press('Escape'); await page.waitForFunction(()=>!document.querySelector('dialog.viewer[open]'), null, {timeout:5000}); await page.waitForTimeout(200); },
+    // 復元：ファイルを選び、確認で「やめる」
+    async cancelRestore(file){
+      await openAcc('#restoreBtn');
+      await chooseFile(()=>$('#restoreBtn').click(), file);
+      await waitDialog(); await $('dialog.dialog [data-cancel]').click(); await waitDialogClosed();
+    },
+    // 指で払う（CDP で touch を起こす。タッチ端末の表示でだけ使う）。sel の中ほどから (dx, dy) だけ動かす
+    async _swipe(sel, dx, dy){
+      const p=await page.evaluate(sel=>{ const r=document.querySelector(sel).getBoundingClientRect(); return {x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height*0.62)}; }, sel);
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y}]});
+      for(let i=1;i<=5;i++){ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:p.x+dx*i/5,y:p.y+(dy||0)*i/5}]}); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await cdp.detach();
+      await page.waitForTimeout(450);
+    },
+    // 表示中の画面（呟き・振り返り）を払う：dx<0 で次の日、dx>0 で前の日
+    async swipeScreen(dx, dy){ await d._swipe('.screen.active', dx, dy); },
+    // 履歴の日の詳細（スマホのシート）を払う：前後の記録のある日へ
+    async swipeDetail(dx){ await d._swipe('#detailSheet', dx, 0); },
+    // 検索欄にことばを入れる（結果が出るまで待つ）／i 番目の結果へ飛ぶ
+    async typeSearch(q){ await $('#msearchInput').fill(q); await page.waitForTimeout(450); },
+    async jumpSearch(i){ await $('#msearchResults .ms-item').nth(i||0).click(); await page.waitForTimeout(900); },
+    // 画像ビューアを開く（絵日記・下絵の画像を押す。手書きの原本は画面に出していないので対象外）。画像が無ければ false
+    async openImage(){
+      const img=$('.ek-img').first();
+      if(!(await img.count())) return false;
+      await img.click(); await page.waitForTimeout(400); return true;
+    },
+    // 文箱：＋ → 本文を入れて「仕舞う」を押す（閉じるのを待たない。空の本文は断られる）
+    async tapSaveFubako(text){ await $('#fbAdd').click(); await $('#fbText').fill(text); await $('#fbSave').click(); await page.waitForTimeout(400); },
+    // 書き出し・バックアップのボタンを押すだけ（ダウンロードを待たない。断られる分岐・保存できない環境の確認用）
+    async tapExport(from,to){ await openAcc('#exportBtn'); await setValue('#exFrom', from, 'change'); await setValue('#exTo', to, 'change'); await $('#exportBtn').click(); await page.waitForTimeout(500); },
+    async tapBackup(){ await openAcc('#backupBtn'); await $('#backupBtn').click(); await page.waitForTimeout(500); },
+    // 読み解きの「AI に読み解いてもらう／送り直す」を押すだけ（共有シートが開くのを待たない）
+    async tapInsight(){ const b=$('#uGen, #uRegen').first(); await b.click(); await page.waitForTimeout(400); },
+    // インストール案内：ブラウザの beforeinstallprompt を起こす（案内は少し経ってから出る）／「追加」を押す
+    async fireInstallPrompt(){
+      await page.evaluate(()=>{ const e=new Event('beforeinstallprompt',{cancelable:true}); e.prompt=()=>{ window.__prompted=(window.__prompted||0)+1; }; e.userChoice=Promise.resolve({outcome:'accepted'}); window.dispatchEvent(e); });
+      await page.waitForTimeout(4600);
+    },
+    async tapInstallAdd(){ await $('#installAdd').click(); await page.waitForTimeout(300); return page.evaluate(()=>window.__prompted||0); },
+
     /* ---- 同期（tools/sync-check.js が使う。設定シートを開いていなくても動くこと） ---- */
     // 同期の準備が済んでログインボタンが押せるようになるまで待つ（Firebase を偽物に差し替えたとき用）
     async waitSyncReady(){
@@ -317,9 +395,20 @@ module.exports=function createDriver(page){
     async fubakoIds(){ return page.evaluate(()=>[...document.querySelectorAll('#fbList .fb-card')].map(el=>el.dataset.id+':'+el.querySelector('.fb-title').textContent)); },
     async streakText(){ return page.evaluate(()=>document.querySelector('#streakNum').textContent); },
     async reflectionValue(){ return $('#reflectInput').inputValue(); },
+    // 届いた文（呟き画面の水引カード）の表示：{state, cap（結びの上の一行）, from（ひらいた便箋の差出人）, text（本文）}
+    async arrivedLetter(){
+      return page.evaluate(()=>{ const w=document.querySelector('#dengonLetter'), t=s=>{ const e=document.querySelector(s); return e?e.textContent.trim():null; };
+        const state=(!w||w.style.display==='none')?'none':w.classList.contains('open')?'open':w.classList.contains('folded')?'folded':'closed';
+        return state==='none'?{state}:{state, cap:t('#dgCap'), from:t('#dgFrom'), text:t('#dgText')}; });
+    },
+    // 結ばれている文（振り返り画面の一覧）：[{to（あて先の一行）, text}]。出ていなければ []
+    async pendingLetters(){
+      return page.evaluate(()=>{ const w=document.querySelector('#pendingWrap'); if(!w||!w.getClientRects().length) return [];
+        return [...document.querySelectorAll('#pendingList .p-item')].map(el=>({to:el.querySelector('.p-to').textContent.replace(/\s+/g,' ').trim(), text:el.querySelector('.p-text').textContent})); });
+    },
   };
   // 操作の前に、出たままのお知らせを片づける（操作つきのお知らせは次の操作まで残り、下端のボタンに重なることがある）
-  const KEEP=new Set(['name','waitReady','waitSyncReady','settle','watchToasts','toastText','undo','syncUi','feedTexts','fubakoIds','streakText','reflectionValue','dengonValue','letterState','clickSyncLogin']);
+  const KEEP=new Set(['name','waitReady','waitSyncReady','settle','watchToasts','toastText','undo','syncUi','feedTexts','fubakoIds','streakText','reflectionValue','dengonValue','letterState','clickSyncLogin','arrivedLetter','pendingLetters','uiState','_swipe','closeViewer']);
   for(const k of Object.keys(d)){
     if(KEEP.has(k)||typeof d[k]!=='function') continue;
     const fn=d[k];
