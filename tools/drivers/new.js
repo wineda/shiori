@@ -72,6 +72,12 @@ module.exports=function createDriver(page){
   // 振り返り：伝言の欄が畳まれていたら、ひらく（あて先・こころみ・文面に触れる前に）
   const openDengon=async()=>{ if(await page.evaluate(()=>{ const b=document.querySelector('#dengonToggle'); return !!b&&b.getClientRects().length>0&&b.getAttribute('aria-expanded')!=='true'; })) await $('#dengonToggle').click(); };
   const bridgeReady=()=>page.waitForSelector('#importSheet[open][data-ready="1"] #bPaste');
+  // コピーも共有もできなかったときに出る「コピーできませんでした」の窓（文を選んでコピーする欄つき）を、とじるで閉じる。出ていなければ何もしない
+  async function closeCopyFallback(){
+    await page.waitForTimeout(250);
+    const b=page.locator('dialog.dialog[open]:has(.dialog-copy) [data-cancel]');
+    if(await b.count()){ await b.click(); await page.waitForTimeout(250); }
+  }
   const PROMPT_ID={draft:'#setPromptDraft',week:'#setPromptWeek',month:'#setPromptMonth',custom:'#setPromptCustom',enikki:'#setPromptEnikki',shitae:'#setPromptShitae'};
   const toastOn=()=>page.evaluate(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t?t.textContent:''; });
 
@@ -266,9 +272,9 @@ module.exports=function createDriver(page){
       await page.waitForFunction(()=>{ const t=document.querySelector('.toast.is-on .toast-msg'); return t && /貼りました|読み込めません/.test(t.textContent); }, null, {timeout:10000});
     },
     // 下絵の願いを書いて「この願いをAIへ（共有）」（願いが控えられる）
-    async shareShitaeWish(text){ await d.selectEnikkiTab('shitae'); await $('#ekWish').fill(text); await $('#skShare').click(); },
+    async shareShitaeWish(text){ await d.selectEnikkiTab('shitae'); await $('#ekWish').fill(text); await $('#skShare').click(); await closeCopyFallback(); },
     // 絵日記の「この月をAIへ（共有）」（その月の絵日記がまだ無いとき）
-    async shareEnikki(){ await d.selectEnikkiTab('enikki'); await $('#ekShare').click(); await page.waitForTimeout(300); },
+    async shareEnikki(){ await d.selectEnikkiTab('enikki'); await $('#ekShare').click(); await page.waitForTimeout(300); await closeCopyFallback(); },
     async deleteImage(kind){ await d.selectEnikkiTab(kind); await $('.ek-foot [data-action="ek-del"]').click(); },
 
     /* ---- 設定 ---- */
