@@ -7,7 +7,9 @@
      esc(str)                  文字列を 1 つエスケープ（属性にも使える。' も置換する）。
      el.innerHTML=html`…`      そのまま代入できる。利用者の文字列は必ず html`` か textContent を通す。
      highlight(text, q)        text の中の q（大文字小文字は区別しない）を <mark> で囲む。文字はすべてエスケープ（検索の一致の印）。
-     excerpt(text, q, max)     長い文から、q に一致した所の前後を max 文字ほど抜き出す（先頭から遠いときは「…」を前に付ける）。
+     excerpt(text, q, max, {lead, near, tail})  長い文から、q に一致した所の前後を max 文字ほど抜き出す（先頭から遠いときは「…」を前に付ける）。
+                               lead＝一致の前に残す文字数（既定 max/4）、near＝一致がこれより前なら先頭から（既定 lead）、tail:false＝末尾に「…」を付けない。
+     cssEsc(str)               属性セレクタに入れる値のエスケープ（querySelector('[data-id="'+cssEsc(id)+'"]')）。
    ■ イベント
      actions(root, {name(el, ev){…}})   root の中の [data-action="name"] のクリックを 1 か所で受ける。
      on(root, type, selector, fn)        委譲。
@@ -16,8 +18,7 @@
    ■ 状態と連絡
      createStore(初期値) → {get(key), set(patch), subscribe(fn)}
      bus.on(名前, fn) / bus.emit(名前, 値)    画面どうしは import し合わず、bus で知らせる。
-       シェルが出す知らせ：'screen:changed' {screen, prev}／'day:changed' {day, prev, dir}／'today:changed' {today, prev}／
-                           'search:open'／'key:arrow' {dir}（履歴など日付ナビの無い画面で ←→）
+       シェルが出す知らせの一覧と値の形は js/ui/shell.js の冒頭（ここには重ねて書かない）。
    ■ シート・ダイアログ（<dialog>.showModal）
      openSheet(el または id, {focus, onClose})   同時に開くシートは 1 枚（別のシートは先に閉じる）。
      closeSheet() → Promise                       Esc・背面タップ・[data-sheet-close]・下スワイプ（スマホ）でも閉じる。
@@ -28,20 +29,29 @@
                                                   不可逆で稀な操作だけ。ボタン名は結果を具体的に。Esc・背面・やめる＝null。
                                                   run を持つボタンは閉じずに run({setNote}) を呼ぶ（注記の差し替え用）。
                                                   確認は 1 枚だけ。開いている間の次の呼び出しは開かずに null を返す（二度押しで重ならない）。
+                                                  copyText を渡すと、選んでコピーできる読むだけの欄を出す（コピーできない環境の代わり。初期フォーカスは欄）。
      openViewer(src, alt)                         画像を画面いっぱいに（背面は不透明）。alt は画像の代替文と、ビューアの読み上げ名になる。
    ■ お知らせと取り消し
      toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
-     toast('消しました', {action:{label:'もとに戻す', run}})   7 秒＋次の操作まで。
+     toast('消しました', {action:{label:'もとに戻す', run}})   7 秒＋次の操作まで（Tab・Shift などの移動・修飾キーは「次の操作」に数えない）。
+                                                  出ている間は、文字の欄の外で Ctrl/⌘+Z を押すとその操作を押したことになる（キーボードでも直接戻せる）。
+     dismissToast(msg?)                           お知らせを消す。msg を渡すと、その文言のお知らせが出ているときだけ消す。
+     toastShowing()                               出ているお知らせの文言（無ければ ''）。
      undoable(消す関数, 戻す関数, '呟きを消しました')        すぐ消して、トーストから戻せるようにする。
                                                   戻す関数は「消した値そのもの（id・ts を変えない）」を Store に書き戻すこと。
+     saving(fn, '保存できませんでした。書いた文は欄に残っています')   書き込みを包む。中で保存庫への書き込みが失敗したら、
+                                                  この文言で知らせる（main.js が core/store.js の setFailHook から writeFailed を呼ぶ）。
+                                                  失敗は投げ直すので、呼び出し側の「済んだあと」の処理（欄を空にする等）は走らない。
+     writeFailed(err)                             保存庫の書き込みの失敗を知らせる（容量不足なら一言添える）。saving の中なら、その文言で。
    ■ 下書き（端末の中だけ。localStorage の fumi:draft:*。同期・バックアップには流れない）
-     draft.get(key) / draft.set(key, text) / draft.clear(key)
+     draft.get(key) / draft.set(key, text) / draft.clear(key) / draft.at(key)（控えた時刻。無ければ 0）
      draft.bind(textarea, key または ()=>key, {base:()=>保存済みの値})  入力のたびに控える。base と同じ・空なら消す。
        → {restore()：控えがあれば欄に戻す（戻したら true）, clear(), key()}
      保存・投稿したら clear()。描き直しで欄を上書きする前に、必ず控えを確かめること。
    ■ 小物
      autoGrow(textarea)        中身に合わせて伸ばす（field-sizing が使えない環境の代わり）。値を入れ替えたら返り値の関数を呼ぶ。
      swipe(el, {onSwipe(dir), canStart(ev)})   横スワイプ。dir は +1（左へ＝次）／-1（右へ＝前）。入力欄・横スクロール・[data-noswipe] からは始まらない。
+                               成立は、横に幅の 25%（96〜160px）以上・横が縦の 2 倍以上・450ms 以内（ゆっくり引いた・短い動きではめくらない）。
      transition(更新する関数, 名前)   View Transition で包む（非対応・動きを減らす設定なら素直に実行）。名前は html[data-vt] に入る。
                                      何を動かすかは CSS で名前ごとに決める（html[data-vt="名前"] 器{view-transition-name:…}）。
                                      ページ全体は取り込まない（取り込んだ要素は動きの間 押せなくなる）。css/shell.css の「画面の切り替え」を参照。
@@ -83,15 +93,16 @@ export function highlight(text, q){
   out.push(html`${text.slice(i)}`);
   return html`${out}`;
 }
-export function excerpt(text, q, max){
-  text=(text===null||text===undefined)?'':String(text); max=max||160;
+export function excerpt(text, q, max, o){
+  text=(text===null||text===undefined)?'':String(text); max=max||160; o=o||{};
   const i=q?text.toLowerCase().indexOf(String(q).toLowerCase()):-1;
-  const lead=Math.floor(max/4);
-  if(i<=lead) return text.length>max?text.slice(0,max)+'…':text;
+  const lead=o.lead!==undefined?o.lead:Math.floor(max/4), near=o.near!==undefined?o.near:lead+1, tail=o.tail!==false;
+  if(i<near) return text.length>max?text.slice(0,max)+(tail?'…':''):text;
   const cut=text.slice(i-lead, i-lead+max);
   // 先頭の「…」は次の文字から離さない（長い英数字が続くと「…」だけが行に残るため、U+2060 でつなぐ）
-  return '…\u2060'+cut+(i-lead+max<text.length?'…':'');
+  return '…\u2060'+cut+(tail&&i-lead+max<text.length?'…':'');
 }
+export const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
 
 /* ============ イベント ============ */
 export function safely(label, fn){
@@ -340,6 +351,7 @@ export function confirmDialog(opts){
     d.innerHTML=html`
       <h2 class="dialog-title" id="${uid}t">${opts.title||''}</h2>
       ${opts.body?html`<p class="dialog-body" id="${uid}b">${opts.body}</p>`:''}
+      ${opts.copyText?html`<textarea class="field dialog-copy" readonly rows="6" aria-label="${opts.copyLabel||'コピーする文'}">${opts.copyText}</textarea>`:''}
       <p class="dialog-note" aria-live="polite" ${opts.note?'':raw('hidden')}>${opts.note||''}</p>
       <div class="dialog-actions">
         ${(opts.actions||[]).map((a,i)=>html`<button type="button" class="btn btn--${a.kind||'secondary'}" data-i="${i}">${a.label}</button>`)}
@@ -373,8 +385,10 @@ export function confirmDialog(opts){
     (topModal()||document.body).appendChild(d);
     d.showModal();
     pushModal(d);
-    // 取り返しのつかない操作なので、最初のフォーカスは「やめる」に置く
-    const c=d.querySelector('[data-cancel]'); if(c) c.focus();
+    // 取り返しのつかない操作なので、最初のフォーカスは「やめる」に置く（コピー用の欄があるときは、欄を選んだ状態で）
+    const cp=d.querySelector('.dialog-copy');
+    if(cp){ cp.focus(); try{ cp.select(); }catch(e){} }
+    else { const c=d.querySelector('[data-cancel]'); if(c) c.focus(); }
     rehostToast();
   });
 }
@@ -411,7 +425,10 @@ export function openViewer(src, alt){
 
 /* ============ トーストと取り消し ============ */
 const TOAST_MS=2500, TOAST_ACTION_MS=7000;
+const MOD_KEYS=new Set(['Shift','Control','Alt','Meta','CapsLock','AltGraph']);
 let toastEl=null, toastTimer=0, toastOff=null, toastSeq=0;
+// 文字の欄の外の Ctrl/⌘+Z（お知らせの操作を押すキー）
+const isUndoKey=e=>(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='z'||e.key==='Z')&&!e.isComposing&&!isTextField(document.activeElement);
 function ensureToast(){
   if(toastEl) return toastEl;
   toastEl=document.createElement('div');
@@ -429,7 +446,9 @@ function rehostToast(){
   const host=topModal()||document.body;
   if(toastEl.parentNode!==host) host.appendChild(toastEl);
 }
-export function dismissToast(){
+export function toastShowing(){ return (toastEl&&toastEl.classList.contains('is-on')&&toastEl.dataset.msg)||''; }
+export function dismissToast(msg){
+  if(msg!==undefined&&toastShowing()!==msg) return;
   clearTimeout(toastTimer);
   if(toastOff){ toastOff(); toastOff=null; }
   if(toastEl){ toastEl.classList.remove('is-on'); toastEl.dataset.msg=''; }
@@ -441,7 +460,7 @@ export function toast(msg, opts){
   rehostToast();
   const seq=++toastSeq;
   const action=opts.action;
-  el.innerHTML=html`<span class="toast-msg">${msg}</span>${action?html`<button type="button" class="toast-action">${action.label}</button>`:''}`;
+  el.innerHTML=html`<span class="toast-msg">${msg}</span>${action?html`<button type="button" class="toast-action" aria-keyshortcuts="Control+Z Meta+Z">${action.label}</button>`:''}`;
   el.classList.toggle('has-action',!!action);
   el.dataset.msg=String(msg);
   el.classList.add('is-on');
@@ -451,9 +470,14 @@ export function toast(msg, opts){
       dismissToast();
       safely('toast action', ()=>action.run());
     });
-    // 7 秒は必ず出しておき、そのあとは次の操作（トーストの外）で消す
+    // 7 秒は必ず出しておき、そのあとは次の操作（トーストの外）で消す。
+    // Tab・Shift+Tab・修飾キーだけの押下は「次の操作」に数えない（キーボードでお知らせのボタンまで移れるように）
     toastTimer=setTimeout(()=>{
-      const bye=e=>{ if(e&&el.contains(e.target)) return; if(seq===toastSeq) dismissToast(); };
+      const bye=e=>{
+        if(e&&el.contains(e.target)) return;
+        if(e&&e.type==='keydown'&&(e.key==='Tab'||MOD_KEYS.has(e.key)||isUndoKey(e))) return;
+        if(seq===toastSeq) dismissToast();
+      };
       document.addEventListener('pointerdown',bye,true);
       document.addEventListener('keydown',bye,true);
       toastOff=()=>{ document.removeEventListener('pointerdown',bye,true); document.removeEventListener('keydown',bye,true); };
@@ -462,16 +486,37 @@ export function toast(msg, opts){
     toastTimer=setTimeout(()=>{ if(seq===toastSeq) dismissToast(); }, opts.duration||TOAST_MS);
   }
 }
+// お知らせの操作（「もとに戻す」など）を、文字の欄の外の Ctrl/⌘+Z でも押せるように（欄の中の Ctrl+Z は文字の取り消しのまま）
+document.addEventListener('keydown',e=>{
+  if(!isUndoKey(e)) return;
+  const b=toastEl&&toastEl.classList.contains('is-on')&&toastEl.querySelector('.toast-action');
+  if(!b) return;
+  e.preventDefault();
+  b.click();
+});
+
+/* ============ 書き込みの失敗 ============ */
+let failNote=null;
+export async function saving(fn, note){
+  const prev=failNote; failNote=note||null;
+  try{ return await fn(); }
+  finally{ failNote=prev; }
+}
+export function writeFailed(err){
+  const quota=!!err&&(err.name==='QuotaExceededError'||/quota/i.test(String(err.message||'')));
+  toast((failNote||'保存できませんでした')+(quota?'（端末の空き容量が足りないかもしれません）':''), {duration:6000});
+}
+
 /* すぐ消して、トーストから戻せるようにする。
    run：消す（Store への書き込みを済ませる）。undo：消した値そのものを Store に書き戻す。
    opts.after：消したあと・戻したあとの描き直し。 */
 export async function undoable(run, undo, message, opts){
   opts=opts||{};
-  const r=await run();
+  const r=await saving(run, opts.runFailed||'消せませんでした');
   if(r===false) return false;   // 消すものが無かった
   if(opts.after) await opts.after();
   toast(message,{action:{label:opts.undoLabel||'もとに戻す', run:async()=>{
-    const ok=await undo();
+    const ok=await saving(undo, 'もとに戻せませんでした');
     if(opts.after) await opts.after();
     toast(ok===false?(opts.failedMessage||'もとに戻せませんでした'):(opts.undoneMessage||'もとに戻しました'));
   }}});
@@ -488,6 +533,10 @@ export const draft={
       const o=JSON.parse(s);
       return (o&&typeof o.v==='string'&&o.v)?o.v:null;
     }catch(e){ return null; }
+  },
+  // 控えた時刻（無い・読めないときは 0）
+  at(key){
+    try{ const o=JSON.parse(localStorage.getItem(DRAFT+key)); return (o&&typeof o.v==='string'&&o.v&&Number(o.at))||0; }catch(e){ return 0; }
   },
   set(key, text){
     if(!text||!String(text).trim()) return draft.clear(key);
@@ -561,6 +610,7 @@ export async function pasteInto(el){
 
 /* 横スワイプ。誤爆しにくいように：横の動きが明確に優勢・十分な距離・短い時間・
    入力欄や横スクロールできる所、[data-noswipe] からは始まらない。 */
+const SWIPE_MIN=96, SWIPE_MAX=160, SWIPE_MS=450;
 export function swipe(el, opts){
   let s=null;
   const blocked=t=>{
@@ -574,7 +624,7 @@ export function swipe(el, opts){
   el.addEventListener('touchstart',e=>{
     s=null;
     if(e.touches.length!==1||blocked(e.target)||(opts.canStart&&!opts.canStart(e))) return;
-    s={x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now()};
+    s={x:e.touches[0].clientX, y:e.touches[0].clientY, t:performance.now()};
   },{passive:true});
   el.addEventListener('touchmove',e=>{ if(s&&e.touches.length!==1) s=null; },{passive:true});
   el.addEventListener('touchcancel',()=>{ s=null; },{passive:true});
@@ -582,8 +632,8 @@ export function swipe(el, opts){
     const st=s; s=null;
     if(!st) return;
     const t=e.changedTouches[0], dx=t.clientX-st.x, dy=t.clientY-st.y;
-    const need=Math.max(64, Math.min(120, el.clientWidth*0.18));
-    if(Math.abs(dx)<need||Math.abs(dx)<Math.abs(dy)*2||Date.now()-st.t>700) return;
+    const need=Math.max(SWIPE_MIN, Math.min(SWIPE_MAX, el.clientWidth*0.25));
+    if(Math.abs(dx)<need||Math.abs(dx)<Math.abs(dy)*2||performance.now()-st.t>SWIPE_MS) return;
     if(opts.canStart&&!opts.canStart(e)) return;
     opts.onSwipe(dx<0?1:-1);
   },{passive:true});

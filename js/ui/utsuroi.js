@@ -14,7 +14,7 @@
      読んでいる位置（フォーカス）は保つ。AI 共有シートの中身には触れない。 */
 import * as kit from './kit.js';
 import * as shell from './shell.js';
-import {fmtKey, jpMD, today, todayKey} from '../core/dates.js';
+import {fmtKey, jpMD, today, todayKey, hhmm} from '../core/dates.js';
 import {mdToHtml, mdStrip} from '../core/markdown.js';
 import {digestArr, insightPrompt} from '../core/ai.js';
 import {LETTERS, settings, gatherPeriod, gatherRange, insightKey, getInsight, saveInsight, restoreInsight, listInsights,
@@ -23,7 +23,7 @@ import {openBridge} from './share.js';
 
 const {html, raw, toast, bus}=kit;
 const $=id=>document.getElementById(id);
-const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
+const {cssEsc}=kit;
 const PAST_STEP=8;   // 「これまでの読み解き」を一度に見せる件数
 
 let period='week';   // 'week' | 'month' | 'custom'
@@ -73,7 +73,7 @@ function dayText(ds){
   const y=Number(ds.slice(0,4));
   return (y===today.getFullYear()?'':y+'年')+jpMD(ds);
 }
-const hm=at=>{ const d=new Date(at); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+const hm=hhmm;
 // 対象の期間：{kind:'1週間', span:'12/6〜12/12'}
 function spanOf(it){
   if(it.period==='custom') return {kind:'えらんだ期間', span:slash(it.from)+'〜'+slash(it.to)};
@@ -128,9 +128,9 @@ async function generate(){
       const prev=await getInsight(key);
       if(prev&&typeof prev.text==='string'){
         // 送り直し：前の読み解きと入れ替える（もとに戻せる）
-        await kit.undoable(()=>saveInsight(key, text), ()=>restoreInsight(key, prev), '読み解きを入れ替えました', {after:()=>render()});
+        await kit.undoable(()=>saveInsight(key, text), ()=>restoreInsight(key, prev), '読み解きを入れ替えました', {after:()=>render(), runFailed:'読み解きを保存できませんでした。貼った文は、もう一度ひらくと残っています'});
       } else {
-        await saveInsight(key, text);
+        await kit.saving(()=>saveInsight(key, text), '読み解きを保存できませんでした。貼った文は、もう一度ひらくと残っています');
         await render();
         toast('読み解きをのこしました');
       }
@@ -145,7 +145,7 @@ async function keep(key){
   keeping=true;
   try{
     if((await getFubako()).some(n=>n.text===it.text)){ toast('もう仕舞ってあります'); await refreshKept(); return; }
-    await saveFubakoNote(newFubakoNote(fubakoTitleOf(it.text), it.text, it.from));
+    await kit.saving(()=>saveFubakoNote(newFubakoNote(fubakoTitleOf(it.text), it.text, it.from)), '文箱に仕舞えませんでした');
     toast('文箱に仕舞いました');
     await refreshKept();
   } finally { keeping=false; }

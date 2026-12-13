@@ -5,7 +5,9 @@
    4. 保存庫を開く → サンプルの掃除 → 伝言の読込 → 旧形式の伝言の吸収 → 画面の取り付け
       （画面 js/ui/*.js を 1 つずつ守って取り付ける。設定＝settings.js は設定の読み込みを兼ねるので最後）
    5. 同期の初期化（4 のどこかで転けても、同期だけは生かす）
-   画面の取り付けが済むと <html data-ready="1">（検証の道具が待つ目印）。 */
+   画面の取り付けが済むと <html data-ready="1">（検証の道具が待つ目印）。
+   保存庫を開けない（4 の前半で転けた）ときは、空の日記を見せずに知らせる（#bootFail の文言を差し替え、画面は隠す＝書けない）。
+   書き込みの失敗は core/store.js の setFailHook → kit.writeFailed（お知らせ）。 */
 import * as sync from './core/sync.js';
 import * as store from './core/store.js';
 import * as dates from './core/dates.js';
@@ -31,11 +33,14 @@ const {Store}=store;
 // 書き込みが同期に流れる状態になっていること（掛かっていなければ、書き込む前に知らせる）
 if(!store.hasWriteHook()) console.error('[fumi] 同期フックが掛かっていません（core/sync.js の読み込みを確かめてください）');
 
+store.setFailHook(err=>kit.writeFailed(err));
+let storeReady=false;   // 保存庫を開いて、記録を読み終えたか
 async function boot(){
   await Store.init();
   await merge.cleanSampleData();
   await model.loadLetters();
   await merge.absorbToTomorrow();   // 旧形式（day.toTomorrow）を journal:letters へ
+  storeReady=true;
   kit.safely('share', ()=>share.mount());
   kit.safely('utsuroi', ()=>utsuroi.mount());
   kit.safely('fubako', ()=>fubako.mount());
@@ -69,6 +74,16 @@ kit.safely('shell', ()=>shell.init());
 sync.setSyncUI(settings.syncHandlers);
 // ログインボタンの配線と同期の初期化は、アプリ初期化の成否に関わらず必ず走らせる
 settings.wireSyncUI();
+// 保存庫を開けなかった：空の画面（記録が消えたように見える）を出さず、知らせて止める
+function storeFailed(e){
+  const b=document.getElementById('bootFail'), a=document.getElementById('app');
+  const t=document.getElementById('bootFailTitle'), x=document.getElementById('bootFailText');
+  if(t) t.textContent='記録を開けませんでした';
+  if(x) x.textContent='ほかのタブやウィンドウで文を開いていたら、それを閉じてから開き直してください。記録は消えていません。';
+  if(b){ b.hidden=false; b.dataset.reason='store'; }
+  if(a) a.style.display='none';
+  document.documentElement.dataset.bootFailed='store';
+}
 boot()
-  .catch(e=>console.warn('[fumi] init error:',e))
+  .catch(e=>{ console.warn('[fumi] init error:',e); if(!storeReady) kit.safely('store failed', ()=>storeFailed(e)); })
   .finally(()=>{ sync.initSync(); });

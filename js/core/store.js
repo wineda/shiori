@@ -2,7 +2,8 @@
    Store はオブジェクトのまま公開する。Store.set / Store.del は、IndexedDB への書き込みが済んでから
    書き込みフック（setWriteHook で差し込まれた関数＝同期の送信）を呼ぶ。フックの設置は import の順番に依らない：
    sync.js が読み込み時に差し込み、差し込まれないまま書き込むと console.error で知らせる。
-   書き込みは必ず Store.set / Store.del を通すこと。rawStore（フックを通さない）は同期の受信専用。 */
+   書き込みは必ず Store.set / Store.del を通すこと。rawStore（フックを通さない）は同期の受信専用。
+   書き込みに失敗したら（容量不足・取引の中断など）、setFailHook で差し込まれた関数（UI の知らせ）を呼んでから投げ直す。 */
 
 /* ============ storage (IndexedDB) ============
    保存の正はここ一つ。キー体系は不変（journal:day:* / journal:settings /
@@ -50,6 +51,14 @@ function notifyWrite(k,v){
   }
   try{ writeHook(k,v); }catch(e){ console.warn('[fumi] write hook failed:',k,e); }
 }
+/* 書き込みの失敗の知らせ：Store.set / Store.del が失敗したとき fail(err, k) を呼ぶ（UI が利用者に知らせる）。失敗はそのあと投げ直す。 */
+let failHook=null;
+export function setFailHook(fn){ failHook=(typeof fn==='function')?fn:null; }
+function failed(k, e){
+  const err=e||new Error('write aborted: '+k);   // 取引を中断したときは error が null のことがある
+  if(failHook){ try{ failHook(err, k); }catch(x){} }
+  return err;
+}
 /* フックを通さない書き込み。同期の受信専用（他の端末から受けたものを送り返さない）。画面・model からは使わない。 */
 export const rawStore = {
   async set(k,v){ await idbReq('readwrite', os=>os.put(v, k)); },
@@ -79,11 +88,11 @@ export const Store = {
     return v===undefined ? null : v;
   },
   async set(k,v){
-    await idbReq('readwrite', os=>os.put(v, k));
+    try{ await idbReq('readwrite', os=>os.put(v, k)); }catch(e){ throw failed(k, e); }
     notifyWrite(k,v);
   },
   async del(k){
-    await idbReq('readwrite', os=>os.delete(k));
+    try{ await idbReq('readwrite', os=>os.delete(k)); }catch(e){ throw failed(k, e); }
     notifyWrite(k,null);
   },
   async listDays(){

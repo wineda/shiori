@@ -443,29 +443,7 @@ export async function keepShitaeWish(ym, wish){
   const prev=await Store.get('journal:shitae:'+ym);
   if(wish&&(!prev||prev.wish!==wish)) await Store.set('journal:shitae:'+ym, {...(prev||{}), wish, ts:(prev&&prev.ts)||Date.now()});
 }
-// 取り込み画像の圧縮：長辺1600pxに縮小 → 品質→大きさの順で下げ、
-// Firestoreの1ドキュメント1MB上限に収まるサイズ（約700KB）まで落とす
-export async function compressEnikkiImage(file){
-  const url=URL.createObjectURL(file);
-  try{
-    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
-    const draw=(sc)=>{
-      const c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(img.width*sc));
-      c.height=Math.max(1,Math.round(img.height*sc));
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      return c;
-    };
-    let scale=Math.min(1, 1600/Math.max(img.width,img.height));
-    let q=0.85;
-    let canvas=draw(scale);
-    let data=canvas.toDataURL('image/jpeg',q);
-    while(data.length>700000 && q>0.55){ q-=0.1; data=canvas.toDataURL('image/jpeg',q); }
-    while(data.length>700000 && canvas.width>500){ scale*=0.8; canvas=draw(scale); data=canvas.toDataURL('image/jpeg',Math.max(q,0.6)); }
-    return data;
-  } finally { URL.revokeObjectURL(url); }
-}
-// 圧縮済みの画像（data URL）を月の頁として貼る。kind は 'enikki' か 'shitae'。
+// 圧縮済みの画像（data URL）を月の頁として貼る（縮小は画面側＝js/ui/enikki.js の compressEnikkiImage。core は DOM を使わない）。kind は 'enikki' か 'shitae'。
 // 下絵の願いは、wishInput（入力欄の値）→ 既存の願い → '' の順で決める。
 export async function saveEnikkiImage(ym, kind, img, wishInput){
   if(kind==='shitae'){
@@ -570,8 +548,10 @@ export function snapshotPrompts(){
   const o={}; for(const k of PROMPT_FIELDS){ if(k in settings) o[k]=cloneValue(settings[k]); }
   return o;
 }
-export async function restorePrompts(snap){
+// expect（既定に戻した直後の値）を渡すと、いまの値がそれと違う（戻したあとに書き換えた）ときは戻さずに false
+export async function restorePrompts(snap, expect){
   if(!snap) return false;
+  if(expect&&JSON.stringify(snapshotPrompts())!==JSON.stringify(expect)) return false;
   for(const k of PROMPT_FIELDS){ if(k in snap) settings[k]=cloneValue(snap[k]); }
   await saveSettings();
   return true;

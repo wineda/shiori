@@ -22,7 +22,7 @@ import {getFubako, fubakoTitleOf, saveFubakoNote, newFubakoNote, deleteFubakoNot
 
 const {html, raw, toast, bus}=kit;
 const $=id=>document.getElementById(id);
-const cssEsc=v=>(window.CSS&&CSS.escape)?CSS.escape(String(v)):String(v).replace(/["\\]/g,'\\$&');
+const {cssEsc}=kit;
 
 let query='';
 let view=null;      // シートの中身：{mode:'read'|'edit'|'new', id}
@@ -44,10 +44,8 @@ function excerpt(n, q){
   let plain=mdPlain(n.text||'');
   const nl=plain.indexOf('\n'), first=(nl<0?plain:plain.slice(0,nl)).trim();
   if(first===titleOf(n)) plain=nl<0?'':plain.slice(nl+1);
-  if(!q) return plain.slice(0,400);
-  const i=plain.toLowerCase().indexOf(q.toLowerCase());
-  if(i<60) return plain.slice(0,400);
-  return '…\u2060'+plain.slice(i-40, i+360);   // 「…」だけが行に残らないよう、次の文字とつなぐ
+  // 抜き出しは kit.excerpt（一致の前 40 字から 400 字。一致が 60 字より前なら先頭から。札は行数で切るので末尾の「…」は付けない）
+  return kit.excerpt(plain, q, 400, {lead:40, near:60, tail:false});
 }
 const draftKey=id=>'fubako:'+(id||'new');
 const hasDraft=id=>kit.draft.get(draftKey(id))!==null||kit.draft.get(draftKey(id)+':title')!==null;
@@ -183,7 +181,7 @@ async function save(){
   try{
     const title=ti.value.trim()||fubakoTitleOf(text);
     const note=n?{...n, title, text}:newFubakoNote(title, text, '');
-    await saveFubakoNote(note);
+    await kit.saving(()=>saveFubakoNote(note), '仕舞えませんでした。書いた文は欄に残っています');
     kit.draft.clear(dk); kit.draft.clear(dk+':title');
     lastId=note.id;
     toast(n?'便りをなおしました':'文箱に仕舞いました');

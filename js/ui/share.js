@@ -10,6 +10,10 @@
        onResult(text) 「反映」を押したときに 1 度だけ呼ぶ。保存先は呼び出し側が、シートを開く時点で決めて閉じ込めておくこと
                       （開いている間に期間・角度・日付が変わっても、開いたときの行き先へ入る）。
      shareText(text)  文面を共有（保険でクリップボードにも）。共有できない環境ではコピーして知らせる。
+                      コピーもできなかったときは「コピーできませんでした」と、文面を選んでコピーできる窓を出す（成功と言わない）。
+     canShare()       共有（navigator.share）が使えるか。使えない環境では、ボタン名に「（共有）」を付けない。
+     渡し方は 1 つの道具（handOver）にまとめてある：クリップボードへ写し → 共有があれば共有。結果は
+       'shared'（共有した）｜'copied'（共有は無いか失敗したが、写せた）｜'cancelled'（共有をやめた）｜'failed'（どちらもできない）。
    ■ 動き
      - 共有できない環境では「AIアプリに共有」を出さない（コピーが 2 つ並ばない）。
      - 渡したら手順 1 に済みの印を付け、手順 2（貼り付け欄）を見える位置へ送る。貼ると手順 2 にも印が付き、手順 3 が押せる。
@@ -23,13 +27,28 @@ let cur=null;          // 開いているお願い：{ctx, draftKey, onResult}
 let wired=false;
 let growPrompt=()=>{}, growPaste=()=>{};
 
-// 共有（保険でクリップボードにも）
+export const canShare=()=>typeof navigator.share==='function';
+// 渡す：クリップボードへ写し（共有先が文を落としても貼れるように）、共有があれば共有する
+async function handOver(text, share){
+  let copied=false;
+  try{ await navigator.clipboard.writeText(text); copied=true; }catch(e){}
+  if(share&&canShare()){
+    try{ await navigator.share({text}); return 'shared'; }
+    catch(e){ if(e&&e.name==='AbortError') return 'cancelled'; }
+  }
+  return copied?'copied':'failed';
+}
+// コピーもできなかったとき：文面を選んでコピーできる窓
+function showCopyFallback(text){
+  return kit.confirmDialog({title:'コピーできませんでした', body:'下の文を長押し（または選んで）コピーし、AIアプリに貼り付けてください。',
+    copyText:text, copyLabel:'AIへのお願い文', actions:[], cancelLabel:'とじる'});
+}
+// 絵日記・下絵のお願い文を AI アプリへ
 export async function shareText(text){
-  try{ await navigator.clipboard.writeText(text); }catch(e){}
-  try{
-    if(navigator.share) await navigator.share({text});
-    else toast('お願い文をコピーしました。AIアプリに貼り付けてください');
-  }catch(e){}
+  const r=await handOver(text, true);
+  if(r==='copied') toast('お願い文をコピーしました。AIアプリに貼り付けてください');
+  else if(r==='failed'){ toast('コピーできませんでした'); await showCopyFallback(text); }
+  return r;
 }
 
 // AI へ渡す文面：お願い＋（あれば）空行＋記録
@@ -61,17 +80,15 @@ function wire(){
   growPaste=kit.autoGrow(paste, {max:280});
   kit.actions(sheet, {
     'b-share':async()=>{
-      const text=payload();
-      // 共有時もお願いは常にクリップボードへ（共有先がテキストを落としても貼れるように）
-      try{ await navigator.clipboard.writeText(text); }catch(e){}
-      try{
-        if(navigator.share){ await navigator.share({text}); handed(); }
-        else { toast('まとめてコピーしました'); handed(); }
-      }catch(e){}
+      const r=await handOver(payload(), true);
+      if(r==='shared') handed();
+      else if(r==='copied'){ toast('まとめてコピーしました'); handed(); }
+      else if(r==='failed') toast('コピーできませんでした。お願いの欄を選んでコピーしてください');
     },
     'b-copy':async()=>{
-      try{ await navigator.clipboard.writeText(payload()); toast('まとめてコピーしました'); handed(); }
-      catch(e){ toast('コピーできませんでした'); }
+      const r=await handOver(payload(), false);
+      if(r==='copied'){ toast('まとめてコピーしました'); handed(); }
+      else toast('コピーできませんでした。お願いの欄を選んでコピーしてください');
     },
     'b-paste':async()=>{
       const ok=await kit.pasteInto(paste);
@@ -82,9 +99,10 @@ function wire(){
       const t=paste.value.trim();
       if(!t||!cur) return;
       const c=cur; cur=null;
-      if(c.draftKey) kit.draft.clear(c.draftKey);
       kit.closeSheet();
-      if(c.onResult) kit.safely('bridge result', ()=>c.onResult(t));
+      // 貼った文の控えは、反映が済んでから消す（保存に失敗したら残る＝開き直すと戻る）
+      Promise.resolve().then(()=>c.onResult&&c.onResult(t))
+        .then(()=>{ if(c.draftKey) kit.draft.clear(c.draftKey); }, e=>console.warn('[fumi] bridge result:',e));
     }
   });
 }
@@ -101,7 +119,7 @@ export function openBridge(opts){
   const wrap=$('bContextWrap');
   wrap.hidden=!cur.ctx; wrap.open=false;
   $('bContext').textContent=cur.ctx;
-  $('bShare').hidden=!navigator.share;
+  $('bShare').hidden=!canShare();
   $('bPasteBtn').hidden=!kit.canReadClipboard();
   paste.placeholder=opts.placeholder||'ここにAIの文章を貼り付け';
   const kept=cur.draftKey?kit.draft.get(cur.draftKey):null;

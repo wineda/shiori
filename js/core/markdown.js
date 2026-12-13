@@ -1,5 +1,7 @@
 /* 文字列の HTML エスケープと、かんたん Markdown（DOM に触れない）。 */
-export function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+// 規則は js/ui/kit.js の esc と同じ（' も置換する。属性に入れても崩れない）
+const ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+export function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>ESC[c]); }
 
 /* ============ かんたんMarkdown表示 ============
    AIの回答はMarkdownで返ることが多いため、文箱・うつろいの表示で整える。
@@ -7,7 +9,9 @@ export function escapeHtml(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'
    印を展開するので、貼り付けた内容がHTMLとして実行されることはない。
    対応：見出し(#〜####)・**強調**・*斜体*・`コード`・コードブロック・
    箇条書き(-,*,・)・番号(1.)・引用(>)・表(|)・罫線(---)・リンク
-   見出しは読み上げにも見出しとして伝わるよう role="heading" を付ける（置かれる場所が h2 の下なので、# は 3 段目から）。 */
+   見出しは読み上げにも見出しとして伝わるよう role="heading" を付ける。置かれる場所が h2 の下なので、
+   本文の中でいちばん浅い見出し（AI はよく ## から書く）を 3 段目に当て、そこから相対で段を決める（段が飛ばない）。
+   見た目（md-h1〜4）は # の数のまま。 */
 export function mdInline(s){
   return s
     .replace(/`([^`]+)`/g,'<code>$1</code>')
@@ -17,6 +21,9 @@ export function mdInline(s){
 }
 export function mdToHtml(src){
   const lines=escapeHtml(src||'').split('\n');
+  // いちばん浅い見出しの # の数（コードブロックの中は数えない）
+  let top=4, fence=false;
+  for(const l of lines){ const t=l.trim(); if(/^```/.test(t)){ fence=!fence; continue; } const h=!fence&&t.match(/^(#{1,4})\s+/); if(h) top=Math.min(top, h[1].length); }
   let html='', list=null, inCode=false, code=[];
   const closeList=()=>{ if(list){ html+='</'+list+'>'; list=null; } };
   let i=0;
@@ -47,7 +54,7 @@ export function mdToHtml(src){
     let m;
     if(!t){ closeList(); }
     else if(/^(-{3,}|_{3,}|\*{3,})$/.test(t)){ closeList(); html+='<hr class="md-hr">'; }
-    else if((m=t.match(/^(#{1,4})\s+(.*)/))){ closeList(); html+='<div class="md-h md-h'+m[1].length+'" role="heading" aria-level="'+(m[1].length+2)+'">'+mdInline(m[2])+'</div>'; }
+    else if((m=t.match(/^(#{1,4})\s+(.*)/))){ closeList(); html+='<div class="md-h md-h'+m[1].length+'" role="heading" aria-level="'+(m[1].length-top+3)+'">'+mdInline(m[2])+'</div>'; }
     else if((m=t.match(/^&gt;\s?(.*)/))){ closeList(); html+='<blockquote class="md-q">'+mdInline(m[1])+'</blockquote>'; }
     else if((m=t.match(/^[-*・]\s+(.*)/))){ if(list!=='ul'){ closeList(); html+='<ul>'; list='ul'; } html+='<li>'+mdInline(m[1])+'</li>'; }
     else if((m=t.match(/^\d+[.)]\s+(.*)/))){ if(list!=='ol'){ closeList(); html+='<ol>'; list='ol'; } html+='<li>'+mdInline(m[1])+'</li>'; }

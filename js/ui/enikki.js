@@ -2,7 +2,7 @@
    1 か月の記録を AI に渡して絵日記の画像を作ってもらい、その画像を月の頁として貼っておく（journal:enikki:YYYY-MM＝{img, ts}）。
    下絵は「この月をどう過ごしたいか」の絵（journal:shitae:YYYY-MM＝{img?, wish?, ts}）。月が過ぎたら 2 枚をならべて見比べる。
    見た目は css/screens.css の「月の絵日記・下絵」、枠は index.html（#enikkiSheet・履歴の右の欄 #histDetail・#enikkiFile）。
-   データの読み書き・画像の圧縮は js/core/model.js（圧縮は compressEnikkiImage のまま。保存の形は変えない）。
+   データの読み書きは js/core/model.js（保存の形は変えない）。画像の縮小（canvas を使う）はここ（compressEnikkiImage。中身は改修前のまま）。
 
    ■ 入口（js/ui/history.js が呼ぶ）
      show(ym, 'sheet' | 'pane')   その月の頁を出す。'sheet'＝#enikkiSheet（スマホは下から、600px〜 は窓）／'pane'＝履歴の右の欄（1100px〜）。
@@ -19,11 +19,11 @@
      - 同期の受信（'data:changed'）：出している頁を描き直す。願いを書いている途中は描き直さない。
    ■ AI へ渡す：shareText（js/ui/share.js）。文面は js/core/ai.js の enikkiRequest / shitaeRequest（変えない）。 */
 import * as kit from './kit.js';
-import {shareText} from './share.js';
+import {shareText, canShare} from './share.js';
 import {fmtKey, jpMD, todayKey} from '../core/dates.js';
 import {digestArr, enikkiRequest, shitaeRequest} from '../core/ai.js';
 import {LETTERS, settings, gatherRange, getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish,
-  compressEnikkiImage, saveEnikkiImage, snapshotMonthImage, restoreMonthImage} from '../core/model.js';
+  saveEnikkiImage, snapshotMonthImage, restoreMonthImage} from '../core/model.js';
 
 const {html, toast, bus}=kit;
 const $=id=>document.getElementById(id);
@@ -70,7 +70,7 @@ function enikkiEmpty(m){
     <p class="ek-note">この月の記録から絵日記の画像を作って、ここに貼れます。</p>
     <ol class="ek-flow"><li>この月を AI へ</li><li>画像を作って保存</li><li>取り込む</li></ol>
     <div class="ek-actions">
-      <button class="btn btn--primary btn--block" id="ekShare" type="button" data-action="ek-share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>この月をAIへ（共有）</button>
+      <button class="btn btn--primary btn--block" id="ekShare" type="button" data-action="ek-share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>この月をAIへ${canShare()?'（共有）':''}</button>
       <button class="btn btn--secondary btn--block" id="ekImport" type="button" data-action="ek-import" data-kind="enikki"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>画像を取り込む</button>
     </div>
     <p class="field-hint">画像が作れる AI（ChatGPT など）に共有し、できた絵日記の画像を保存してから「画像を取り込む」で選んでください。取り込んだ画像は自動で軽く圧縮され、同期・バックアップにも含まれます。お願い文は設定の「AIへのお願い」で調整できます。</p>
@@ -88,7 +88,7 @@ function shitaeEmpty(ym, m){
     <label class="field-label" for="ekWish">この月への願い</label>
     <textarea class="field ek-wish-input" id="ekWish" placeholder="ひとことでいい。この月をどう過ごしたい?"></textarea>
     <div class="ek-actions">
-      <button class="btn btn--primary btn--block" id="skShare" type="button" data-action="sk-share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>この願いをAIへ（共有）</button>
+      <button class="btn btn--primary btn--block" id="skShare" type="button" data-action="sk-share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg>この願いをAIへ${canShare()?'（共有）':''}</button>
       <button class="btn btn--secondary btn--block" id="skImport" type="button" data-action="ek-import" data-kind="shitae"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>画像を取り込む</button>
     </div>
     <p class="field-hint">画像が作れる AI に共有し、できた下絵の画像を保存してから「画像を取り込む」で選んでください。願いのひとことは画像といっしょに保存されます。</p>
@@ -156,6 +156,30 @@ export async function show(ym, w, opts){
 }
 export function leavePane(){ if(cur&&cur.where==='pane') cur=null; }
 
+/* ============ 画像の縮小（DOM を使うので core ではなくここ） ============ */
+// 取り込み画像の圧縮：長辺1600pxに縮小 → 品質→大きさの順で下げ、
+// Firestoreの1ドキュメント1MB上限に収まるサイズ（約700KB）まで落とす
+async function compressEnikkiImage(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const draw=(sc)=>{
+      const c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(img.width*sc));
+      c.height=Math.max(1,Math.round(img.height*sc));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      return c;
+    };
+    let scale=Math.min(1, 1600/Math.max(img.width,img.height));
+    let q=0.85;
+    let canvas=draw(scale);
+    let data=canvas.toDataURL('image/jpeg',q);
+    while(data.length>700000 && q>0.55){ q-=0.1; data=canvas.toDataURL('image/jpeg',q); }
+    while(data.length>700000 && canvas.width>500){ scale*=0.8; canvas=draw(scale); data=canvas.toDataURL('image/jpeg',Math.max(q,0.6)); }
+    return data;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 /* ============ 操作 ============ */
 // 1 か月の記録＋お願い文を AI アプリへ
 async function shareEnikki(ym){
@@ -185,9 +209,13 @@ async function importFile(file){
   const job=pending; pending=null;
   if(!job||!file) return;
   const {ym, kind}=job;
+  let img;
   try{
     toast('取り込んでいます…');
-    const img=await compressEnikkiImage(file);
+    img=await compressEnikkiImage(file);
+  }catch(e){ console.warn('[fumi] enikki import failed:',e); toast('画像を読み込めませんでした'); return; }
+  // 保存の失敗は kit.saving が知らせる（読み込めなかった、とは言わない）
+  try{ await kit.saving(async()=>{
     if(kind==='shitae'){
       // 願い：その月の頁がまだ出ていれば欄の値、そうでなければ控え（どちらも無ければ、保存済みの願いが残る）
       const w=(cur&&cur.ym===ym)?where(cur.where).body.querySelector('#ekWish'):null;
@@ -199,8 +227,8 @@ async function importFile(file){
       await saveEnikkiImage(ym, 'enikki', img);
       toast('絵日記を貼りました');
     }
-    await changed(ym);
-  }catch(e){ console.warn('[fumi] enikki import failed:',e); toast('画像を読み込めませんでした'); }
+  }, '画像を保存できませんでした'); }catch(e){ console.warn('[fumi] enikki save failed:',e); return; }
+  await changed(ym);
 }
 async function changed(ym){
   if(cur&&cur.ym===ym) await render({keepScroll:true});

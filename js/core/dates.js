@@ -4,8 +4,9 @@ export const WD = ['日','月','火','水','木','金','土'];
 /* ============ date helpers ============ */
 export function fmtKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 export function jpDateShort(ds){ const [y,m,day]=ds.split('-').map(Number); const dt=new Date(y,m-1,day); return m+'月'+day+'日 ('+WD[dt.getDay()]+')'; }
-/* 「きょう」。この版では読み込み時に一度だけ決める（従来どおり）。
-   取り込む側は today / todayKey をそのまま読めば、refreshToday() の後は新しい値が見える。 */
+/* 「きょう」。起動時に決め、js/ui/shell.js の checkToday() が refreshToday() で数え直す
+   （戻ってきたとき・フォーカス・15 秒ごと。日付をまたいでいたら 'today:changed' を出す）。
+   取り込む側は today / todayKey をそのまま読めば（生きた束縛）、refreshToday() の後は新しい値が見える。 */
 export let today = new Date();
 export let todayKey = fmtKey(today);
 export function refreshToday(){ today = new Date(); todayKey = fmtKey(today); return todayKey; }
@@ -54,9 +55,10 @@ export function elapsedLabel(fromDs, toDs){
   if(d<365) return Math.floor(d/30)+'か月後';
   return Math.floor(d/365)+'年後';
 }
+// 時刻の表記（HH:MM・0 埋め）。画面の時刻はすべてこれで書く。
+export function hhmm(ts){ const d=new Date(ts); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 // 追伸/結果の書いた時刻（HH:MM）。古いデータで ts が無ければ空。
 export function echoTime(e){
   if(!e.ts) return '';
-  const d=new Date(e.ts);
-  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return hhmm(e.ts);
 }
