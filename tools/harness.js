@@ -243,6 +243,8 @@ async function runEdgeShots(browser, base, driver, errors){
       await d.waitReady();
       const shot=async(n)=>{ await d.settle(); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); };
       const step=async(n,fn)=>{ try{ await fn(); if(wanted(n)) await shot(n); }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
+      // お知らせが出ているうちに撮る（settle を待つと消える）
+      const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
       if(set==='many'){
         await step('e1-fubako-many', async()=>{ await d.gotoScreen('fubako'); });
         await step('e2-fubako-many-scrolled', async()=>{ await d.scrollToBottom(); });
