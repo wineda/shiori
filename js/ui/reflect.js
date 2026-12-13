@@ -90,7 +90,7 @@ function saveDengonDraft(){
    （いちばん新しいあて先のものを 1 つ。こころみの印も一緒に）。 */
 function carryStaleDengonDrafts(){
   const limit=isHeld()?heldDay:todayKey;
-  const stale=draft.keys().filter(k=>k.startsWith('dengon:')&&k.slice(7)<=limit).sort();
+  const stale=draft.keys().filter(k=>k.startsWith('dengon:')&&isDateKey(k.slice(7))&&k.slice(7)<=limit).sort();
   const t=writeTomorrowKey();
   const keep=stale.length&&draft.get('dengon:'+t)===null ? stale[stale.length-1].slice(7) : null;
   if(keep){ draft.move('dengon:'+keep, 'dengon:'+t); draft.move('dengonkk:'+keep, 'dengonkk:'+t); }
@@ -415,6 +415,7 @@ function applyDraft(ds, text){
       if(ds===day()){
         if(shown) put(prevVal); else await loadReflection({enter:true});
         setAiNote(true);
+        if(kit.focusLost()&&onScreen()) inp.focus({preventScroll:true});   // 押した「もとに戻す」は消える。戻した本文へ
       }
       toast('もとの本文に戻しました');
     }}});

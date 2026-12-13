@@ -1348,7 +1348,7 @@ async function runReflect(browser, base){
     const a2={v:await val(page,'#reflectInput'), toast:await toastNow(page), bar:await bar(page), draft:await lsDraft(page,'reflect:'+L.TODAY), f:await active(page)};
     check(G,'AI 下書き：Enter で AI 共有シート → Ctrl+Enter で反映 → 本文を置き換え（書きかけ・控えに入る・フォーカスは元のボタンへ）→「もとに戻す」で置き換え前の本文と状態に戻る。記録は変わらない',
       a0.sheet==='importSheet'&&a0.title==='呟きからAI下書き'&&a0.confirm==='下書きに反映'&&a1.v==='キーボードで貼った下書き'&&a1.toast==='本文を下書きに置き換えました'&&a1.f==='#aiDraftBtn'&&a1.bar.status==='書きかけ'&&a1.draft==='キーボードで貼った下書き'&&/下書き/.test(a1.note)
-      &&a2.v==='キーボードで書いた振り返り'&&a2.toast==='もとの本文に戻しました'&&a2.bar.status==='21:10 に出しました'&&a2.draft===null&&a2.f!=='BODY'&&raw(await L.waitIdle(page))===raw(dbA), {a0,a1,a2});
+      &&a2.v==='キーボードで書いた振り返り'&&a2.toast==='もとの本文に戻しました'&&a2.bar.status==='21:10 に出しました'&&a2.draft===null&&a2.f==='#reflectInput'&&raw(await L.waitIdle(page))===raw(dbA), {a0,a1,a2});
     // 同期の受信：空にした伝言欄（取り消しの意思）・書きかけの本文を上書きしない
     await d.editPending(D(10));
     await page.locator('#dengonInput').fill(''); await page.locator('#reflectInput').fill('受信のあいだも残る書きかけ'); await blur(page);
@@ -1437,10 +1437,20 @@ async function runReflect(browser, base){
     const geo=()=>page.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); const b=e.getBoundingClientRect(); return {t:Math.round(b.top), b:Math.round(b.bottom), l:Math.round(b.left), r:Math.round(b.right), h:Math.round(b.height)}; };
       const btn=document.querySelector('#saveReflect').getBoundingClientRect(); const hit=document.elementFromPoint(btn.left+btn.width/2, btn.top+btn.height/2);
       return {bar:r('#reflectBar'), nav:r('#nav'), screen:r('#screen-reflect'), btn:r('#saveReflect'), hit:hit&&(hit.id||hit.className), barH:getComputedStyle(document.documentElement).getPropertyValue('--bar-h'), sticky:getComputedStyle(document.querySelector('#reflectBar')).position, vh:innerHeight}; });
+    await page.locator('#reflectInput').fill('スマホで出す'); await blur(page);   // 書くとボタンが押せるようになる
+    // 画面の切り替えの動き（view transition）のあいだは、どこを押しても当たらない。終わるのを待ってから測る
+    const calm=()=>page.waitForFunction(()=>!document.getAnimations().some(a=>a.effect&&String(a.effect.pseudoElement||'').startsWith('::view-transition')), null, {timeout:5000});
+    await calm();
     const g0=await geo();
     await d.scrollToBottom(); const g1=await geo();
     check(G,'スマホ：保存バーは下タブの直上に貼り付く（スクロールしても同じ位置・ナビと重ならない・ボタンは 44px 以上で、押すとボタンに当たる）', g0.sticky==='sticky'&&Math.abs(g0.bar.b-g0.nav.t)<=1&&g1.bar.b===g0.bar.b&&g0.btn.h>=44&&g0.hit==='saveReflect'&&g1.hit==='saveReflect'&&g0.barH.trim()===g0.bar.h+'px', {g0,g1});
-    await page.locator('#reflectInput').fill('スマホで出す'); await d.saveReflection(); await page.waitForSelector('.toast.is-on');
+    await d.saveReflection(); await page.waitForSelector('.toast.is-on');
+    // 実際に指で押して出せる（下タブに奪われない）
+    await page.locator('#reflectInput').fill('スマホで出す。指で押す'); await blur(page);
+    { const r=await page.evaluate(()=>{ const b=document.querySelector('#saveReflect').getBoundingClientRect(); return {x:b.left+b.width/2, y:b.top+b.height/2}; });
+      await page.mouse.click(r.x, r.y); await page.waitForTimeout(400); }
+    const tapped={screen:await page.evaluate(()=>window.__fumi.shell.getScreen()), text:(await L.waitIdle(page))['journal:day:'+L.TODAY].reflection.text};
+    check(G,'スマホ：保存バーのボタンを座標で押して出せる（下タブへ移らない）', tapped.screen==='reflect'&&tapped.text==='スマホで出す。指で押す', tapped);
     const t1=await page.evaluate(()=>{ const t=document.querySelector('.toast.is-on').getBoundingClientRect(), b=document.querySelector('#reflectBar').getBoundingClientRect(); return {toastBottom:Math.round(t.bottom), barTop:Math.round(b.top)}; });
     check(G,'スマホ：お知らせは保存バーの上に出る（重ならない）', t1.toastBottom<=t1.barTop, t1);
     const small=await smallTargets(page,'#screen-reflect'), mf=await minFont(page), ov=await overflow(page,['#screen-reflect','#reflectBody']);
@@ -1460,6 +1470,7 @@ async function runReflect(browser, base){
     // 横向き 844×390
     await page.setViewportSize({width:844, height:390}); await page.waitForTimeout(250);
     await page.evaluate(()=>{ document.querySelector('#screen-reflect').scrollTop=0; });
+    await calm();
     const g3=await geo(), ov3=await overflow(page,['#screen-reflect','#reflectBar']);
     const seen=await page.evaluate(()=>{ const s=document.querySelector('#screen-reflect').getBoundingClientRect(), b=document.querySelector('#reflectBar').getBoundingClientRect(); return Math.round(b.top-s.top); });
     check(G,'横向き（844×390）：保存バーは画面の下端・本文の見える高さが 150px 以上・はみ出さない', Math.abs(g3.bar.b-g3.screen.b)<=1&&g3.hit==='saveReflect'&&seen>=150&&ov3.length===0, {bar:g3.bar, seen, ov3});
