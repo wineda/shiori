@@ -24,9 +24,9 @@
                <div class="sheet-body">…</div>
                <footer class="sheet-foot">…</footer>（任意。主ボタンを常に届く位置に置くとき）
              </dialog>
-     スマホ＝下からのシート、600px 以上＝中央の窓。.sheet--full でスマホは全画面（設定）。開閉は kit.openSheet(el) / kit.closeSheet()。
+     スマホ＝下からのシート、600px 以上＝中央の窓（暗い配色では縁に罫 1 本＝--window-line。確認ダイアログも同じ）。.sheet--full でスマホは全画面（設定）。開閉は kit.openSheet(el) / kit.closeSheet()。
    ■ 確認ダイアログ  kit.confirmDialog({title, body, actions}) が <dialog class="dialog"> を組み立てる（不可逆で稀な操作だけ）。
-   ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。
+   ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。背面は不透明（--viewer-bg）。
    ■ トースト  kit.toast(msg) / kit.toast(msg, {action:{label, run}})。要素は kit が作る（.toast）。
                置き場所は枠が決める：--toast-bottom（下からの高さ。下端に固定の帯がある画面はそのぶん上げる）と
                --toast-shift（本文の列の中央へ寄せる横ずれ。css/shell.css）。シート・確認の上では窓の中央。

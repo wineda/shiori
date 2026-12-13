@@ -44,7 +44,7 @@ function row(h, i, q){
   if(h.kind==='murmur'){
     meta=html`${h.m.kokoromi?html`<span class="badge badge--accent">こころみ</span>`:''}<span class="s-date num">${dateLabel(h.ds)}　${h.m.time||''}</span>`;
     text=hl(h.m.text, q);
-    subs=h.echoHits.map(e=>html`<span class="s-sub">${e.result?'結果':'追伸'}：${hl(e.text, q, 100)}</span>`);
+    subs=h.echoHits.map(e=>html`<span class="s-sub"><span class="s-label">${e.result?'結果':'追伸'}：</span>${hl(e.text, q, 100)}</span>`);
   } else if(h.kind==='reflect'){
     meta=html`<span class="s-date num">${dateLabel(h.ds)}</span>`;
     text=hl(h.text, q);
@@ -52,7 +52,7 @@ function row(h, i, q){
     const l=h.letter;
     meta=html`${l.kokoromi?html`<span class="badge badge--accent">こころみ</span>`:''}<span class="s-date num">${dateLabel(h.ds)}${isDs(l.to)?html` → ${jpMD(l.to)}のわたしへ`:''}</span>`;
     text=unread(l)?html`<span class="s-unread">まだひらいていない文です</span>`:hl(l.text, q);
-    if(h.inReply) subs=[html`<span class="s-sub">${l.kokoromi?'結果':'返事'}：${hl(l.reply.text, q, 100)}</span>`];
+    if(h.inReply) subs=[html`<span class="s-sub"><span class="s-label">${l.kokoromi?'結果':'返事'}：</span>${hl(l.reply.text, q, 100)}</span>`];
   } else {
     const n=h.note, title=n.title||fubakoTitleOf(n.text);
     meta=html`<span class="s-date num">${dateLabel(h.ds)}</span>`;

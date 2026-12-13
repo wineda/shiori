@@ -361,6 +361,8 @@
   margin-top:var(--sp-1);padding-left:var(--sp-3);border-left:2px solid var(--line-strong);
   font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere;
 }
+/* 「追伸：」などの見出しは途中で折らない（直後に長い英数字が来ても、見出しの中で行が割れない） */
+.s-label{white-space:nowrap}
 .s-none{overflow-wrap:anywhere}
 .s-unread{font-family:var(--sans);font-size:var(--fs-13);color:var(--ink-soft)}
 @media (min-width:600px){ #searchSheet{width:min(640px, calc(100vw - var(--sp-12)));height:min(86dvh, 780px)} }
