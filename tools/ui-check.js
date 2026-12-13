@@ -1,5 +1,5 @@
 /* 枠と守りの確認（開発時のみ。新しい UI 用）。時刻は固定（tools/lib.js）。
-   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,theme]
+   使い方: node tools/ui-check.js <appDir> <outDir> [--only=tab,midnight,undo,draft,keys,touch,theme]
 
    tab      … Tab を 80 回押しても .app がずれない／閉じたシートの中にフォーカスが入らない（スマホ・タブレット・PC）。
               設定シートを開いた状態でも同じ（フォーカスはシートの中にとどまる）。
@@ -10,6 +10,7 @@
    draft    … 書きかけ（振り返り・呟き・伝言・行内の追伸）が、タブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る。
               保存すると控えが消える。控えは localStorage の fumi:draft:* だけ（IndexedDB には書かない）。
    keys     … ← → / N / / / Esc / Ctrl+Enter、IME 変換中の Enter で送信しない。
+   touch    … 指で払う日めくり（向き・誤爆しない条件）、シートを下へ引いて閉じる／背面を押して閉じる（スマホ幅・指の操作は模擬）。
    theme    … 見た目の切替が効き、再読み込み後も保たれる。
    結果は <outDir>/ui-check.json。1 つでも NG なら終了コード 1。 */
 const fs=require('fs'), path=require('path');
@@ -305,6 +306,108 @@ async function runKeys(browser, base){
   const cell=page.locator(`#calGrid .cell[data-ds="${D(-1)}"]`);
   await cell.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   check('keys','カレンダーの日：Enter でひらく', (await page.locator('#histDate').textContent()).startsWith((Number(D(-1).slice(5,7)))+'月'), await page.locator('#histDate').textContent());
+  // 設定の欄はフォーカスが外れたときに保存する。入力したまま Esc で閉じても保存されること
+  await d.openSettings();
+  await page.locator('#settingsSheet summary',{hasText:'AIへのお願い'}).click();
+  await page.locator('#setPromptWeek').fill('Esc の前に書いたお願い文');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+  check('keys','設定：入力したまま Esc で閉じても保存される', (await L.waitIdle(page))['journal:settings'].promptWeek==='Esc の前に書いたお願い文');
+  // 続けて押す（マウス）：切り替えの動きの最中でも取りこぼさない
+  await d.gotoDay(L.TODAY);
+  const pb=await page.locator('#dayPrev').boundingBox();
+  for(let i=0;i<5;i++){ await page.mouse.click(pb.x+pb.width/2, pb.y+pb.height/2); await page.waitForTimeout(100); }
+  await settled(page);
+  check('keys','‹ を続けて 5 回クリックすると 5 日戻る', (await day())===D(-5), await day());
+  await ctx.close();
+}
+
+// 指の動きは CDP の Input.dispatchTouchEvent で起こす（touch と pointer の両方のイベントが出る）
+async function runTouch(browser, base){
+  const {ctx,page,d}=await open(browser, base, {label:'touch'});
+  const cdp=await ctx.newCDPSession(page);
+  const drag=async(x1,y1,x2,y2,steps,stepMs)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1}]});
+    for(let i=1;i<=(steps||6);i++){
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*i/(steps||6), y:y1+(y2-y1)*i/(steps||6)}]});
+      await page.waitForTimeout(stepMs||16);
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForTimeout(80);
+  };
+  const day=()=>page.evaluate(()=>window.__fumi.shell.getDay());
+  const feed=await page.locator('#murmurFeed').boundingBox();
+  const y=Math.min(feed.y+120, 700);
+  await drag(60,y,300,y+6); await settled(page);
+  const a=await day();
+  await drag(300,y,60,y+6); await settled(page);
+  const b=await day();
+  await drag(300,y,60,y+6); await settled(page);
+  const c=await day();
+  check('touch','日めくり：右へ払うと前の日、左へ払うと次の日（きょうより先へは行かない）', a===D(-1)&&b===L.TODAY&&c===L.TODAY, {a,b,c});
+  await drag(200,y,290,y+200); await settled(page);
+  const v=await day();
+  await drag(200,y,240,y); await settled(page);
+  check('touch','日めくり：斜め・短い動きではめくらない', v===L.TODAY&&(await day())===L.TODAY);
+  const box=await page.locator('#murmurInput').boundingBox();
+  await drag(box.x+20,box.y+box.height/2,box.x+280,box.y+box.height/2); await settled(page);
+  check('touch','日めくり：入力欄の上から払ってもめくらない', (await day())===L.TODAY);
+  // 続けて払う・続けて押す：切り替えの動きの最中でも取りこぼさない
+  await drag(60,y,300,y+6); await drag(60,y,300,y+6); await drag(60,y,300,y+6); await settled(page);
+  check('touch','日めくり：続けて 3 回払うと 3 日戻る', (await day())===D(-3), await day());
+  await d.gotoDay(L.TODAY);
+  const pb=await page.locator('#dayPrev').boundingBox();
+  for(let i=0;i<5;i++){ await page.touchscreen.tap(pb.x+pb.width/2, pb.y+pb.height/2); await page.waitForTimeout(120); }
+  await settled(page);
+  check('touch','‹ を続けて 5 回押すと 5 日戻る（動きの最中の押下を取りこぼさない）', (await day())===D(-5), await day());
+  await d.gotoDay(L.TODAY);
+  for(const t of ['reflect','history','utsuroi','fubako','murmur','history']){
+    const r=await page.locator(`.nav-item[data-screen="${t}"]`).boundingBox();
+    await page.touchscreen.tap(r.x+r.width/2, r.y+r.height/2); await page.waitForTimeout(100);
+  }
+  await settled(page);
+  check('touch','タブを続けて 6 回押すと最後に押した画面になる', (await page.evaluate(()=>window.__fumi.shell.getScreen()))==='history');
+  // 切り替えの動き（View Transition）は本文の器だけを取り込む
+  const vt=await page.evaluate(async()=>{
+    if(typeof document.startViewTransition!=='function') return null;
+    const names=()=>[...new Set(document.getAnimations().map(a=>a.effect&&a.effect.pseudoElement).filter(Boolean))].sort();
+    // 動きが始まるまで少し待ちながら、出てきた名前を集める
+    const watch=async()=>{ const seen=new Set(); for(let i=0;i<20;i++){ await new Promise(r=>requestAnimationFrame(r)); names().forEach(n=>seen.add(n)); } return [...seen].sort(); };
+    document.querySelector('.nav-item[data-screen="murmur"]').click();
+    const tab=await watch();
+    await window.__fumi.shell.settled(); await new Promise(r=>setTimeout(r,500));
+    document.querySelector('#dayPrev').click();
+    const dayv=await watch();
+    await window.__fumi.shell.settled(); await new Promise(r=>setTimeout(r,500));
+    return {tab, day:dayv, after:names(), attr:document.documentElement.dataset.vt||''};
+  });
+  check('touch','切り替えの動き：タブは本文の器、日めくりは日付の下だけ（ページ全体は取り込まない）', !vt||(vt.tab.some(n=>n.includes('(main)'))&&vt.day.some(n=>n.includes('(day-body)'))&&![...vt.tab,...vt.day].some(n=>n.includes('(root)'))&&vt.after.length===0&&vt.attr===''), vt||'View Transition 非対応');
+  await d.gotoDay(L.TODAY);
+  // シート：見出しを下へ引いて閉じる／少しだけ引いて離すと戻る／背面を押して閉じる
+  await d.gotoScreen('history');
+  await d.openDayDetail(D(-1));
+  await page.waitForSelector('#detailSheet[open]'); await page.waitForTimeout(450);
+  let h=await page.locator('#detailSheet .sheet-head').boundingBox();
+  await drag(h.x+80,h.y+12,h.x+80,h.y+42,6,60); await page.waitForTimeout(450);
+  const stay=await page.evaluate(()=>{ const el=document.querySelector('#detailSheet'); return {open:el.open, translate:el.style.translate, cls:el.className}; });
+  check('touch','シート：少し引いて離すと元に戻る', stay.open&&!stay.translate&&stay.cls==='sheet', stay);
+  h=await page.locator('#detailSheet .sheet-head').boundingBox();
+  await drag(h.x+80,h.y+12,h.x+80,h.y+260,8,16);
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]'), null, {timeout:3000}).catch(()=>{});
+  const gone=await page.evaluate(()=>({open:document.querySelector('#detailSheet').open, rects:document.querySelector('#detailSheet').getClientRects().length, sheet:window.__fumi.kit.sheetOpen()}));
+  check('touch','シート：見出しを下へ引くと閉じる', !gone.open&&gone.rects===0&&!gone.sheet, gone);
+  await d.openDayDetail(D(-1));
+  await page.waitForSelector('#detailSheet[open]'); await page.waitForTimeout(450);
+  const top=(await page.locator('#detailSheet').boundingBox()).y;
+  await page.touchscreen.tap(195, Math.max(4, top/2));
+  await page.waitForFunction(()=>!document.querySelector('dialog[open]'), null, {timeout:3000}).catch(()=>{});
+  check('touch','シート：背面を押すと閉じる', !(await page.evaluate(()=>document.querySelector('#detailSheet').open)), {sheetTop:top});
+  await d.openDayDetail(D(-1));
+  await page.waitForSelector('#detailSheet[open]'); await page.waitForTimeout(450);
+  const body=await page.locator('#detailSheet .sheet-body').boundingBox();
+  await page.touchscreen.tap(body.x+body.width/2, body.y+body.height/2);
+  await page.waitForTimeout(400);
+  check('touch','シート：中身を押しても閉じない', await page.evaluate(()=>document.querySelector('#detailSheet').open));
   await ctx.close();
 }
 
@@ -332,7 +435,7 @@ async function runTheme(browser, base){
   const server=await L.serve(appDir);
   const base='http://127.0.0.1:'+server.address().port;
   const browser=await L.launch();
-  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, theme:runTheme};
+  const jobs={tab:runTab, midnight:runMidnight, undo:runUndo, draft:runDraft, keys:runKeys, touch:runTouch, theme:runTheme};
   try{
     for(const [name,fn] of Object.entries(jobs)){
       if(only&&!only.has(name)) continue;

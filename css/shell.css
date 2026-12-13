@@ -88,16 +88,19 @@ body{overflow:hidden}
 .screen{display:none;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 .screen.active{display:block}
 .pad{max-width:var(--content-max);margin:0 auto;padding:var(--sp-4) var(--gutter) var(--sp-12)}
-/* 画面の切り替え：短いクロスフェード（View Transition。非対応なら素直に切り替わる） */
+/* 画面の切り替え：短いクロスフェード（View Transition。非対応なら素直に切り替わる）。
+   取り込まれた要素は動いている間 押せなくなるので、ページ全体（root）は取り込まず、名前ごとに決めた器だけを取り込む。
+   → ヘッダーとナビは切り替えの最中も押せる（‹ や タブを続けて押しても取りこぼさない）。 */
+:root{view-transition-name:none}
 ::view-transition{pointer-events:none}
-::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-2)}
-/* 日めくり：めくった向きへ短く動いてフェード */
-.day-body{view-transition-name:day-body}
+html[data-vt="tab"] .main{view-transition-name:main}
+::view-transition-old(main),::view-transition-new(main){animation-duration:var(--dur-2)}
+/* 日めくり：日付の下の内容だけが、めくった向きへ短く動いてフェード */
+html[data-vt^="day"] .screen.active .day-body{view-transition-name:day-body}
 html[data-vt="day-next"]::view-transition-old(day-body){animation:var(--dur-1) var(--ease-in) both day-out-left}
 html[data-vt="day-next"]::view-transition-new(day-body){animation:var(--dur-2) var(--ease-out) both day-in-right}
 html[data-vt="day-prev"]::view-transition-old(day-body){animation:var(--dur-1) var(--ease-in) both day-out-right}
 html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) var(--ease-out) both day-in-left}
-html[data-vt^="day"]::view-transition-old(root),html[data-vt^="day"]::view-transition-new(root){animation:none}
 @keyframes day-out-left{to{opacity:0;translate:-20px 0}}
 @keyframes day-out-right{to{opacity:0;translate:20px 0}}
 @keyframes day-in-right{from{opacity:0;translate:20px 0}}

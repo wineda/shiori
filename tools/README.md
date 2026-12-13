@@ -26,7 +26,7 @@ verify はこの台帳を読み、台帳に無い差・台帳にあるのに出�
 | `node tools/validate-dump.js <dump か バックアップJSON>` | 保存形式の検査。契約に反する形は ERROR（終了コード 1）、契約に無い項目は WARN |
 | `node tools/check-shell.js [app]` | `service-worker.js` の SHELL と、index.html から辿れるファイル（CSS の url()、JS の import、manifest のアイコン）の突き合わせ。漏れ・余り・404 で終了コード 1 |
 | `node tools/sw-check.js <app> <out> [--from=<古い版>]` | Service Worker を実際に動かす（他の道具は止めている）。キャッシュに SHELL が揃うこと、通信を切って開き直しても起動すること、`--from` を付けると古い版からの入れ替え（新しい SW の取り込み → 古いキャッシュの削除 → ページの切り替え）と、その前後で記録が変わらないことを確かめる |
-| `node tools/ui-check.js <app> <out>` | 新しい UI の枠と守りを実測する：Tab を 80 回押しても `.app` がずれず、閉じたシートにフォーカスが入らない／0時またぎ（23:59 → 00:01）で表示と保存先が追従／消す → もとに戻す で IndexedDB が完全に一致／書きかけがタブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る／キー操作（← → N / Esc Ctrl+Enter、IME 変換中は送信しない）／見た目の切替。`--only=tab,midnight,undo,draft,keys,theme` で絞れる。結果は `ui-check.json` |
+| `node tools/ui-check.js <app> <out>` | 新しい UI の枠と守りを実測する：Tab を 80 回押しても `.app` がずれず、閉じたシートにフォーカスが入らない／0時またぎ（23:59 → 00:01）で表示と保存先が追従／消す → もとに戻す で IndexedDB が完全に一致／書きかけがタブ移動・日付移動・再読み込み・同期受信の描き直しのあとも残る／キー操作（← → N / Esc Ctrl+Enter、IME 変換中は送信しない）／指の操作（払って日めくり・シートを下へ引いて閉じる・背面を押して閉じる・続けて押しても取りこぼさない。指の動きは CDP で模擬）／見た目の切替。`--only=tab,midnight,undo,draft,keys,touch,theme` で絞れる。結果は `ui-check.json` |
 | `node tools/harness.js shots <app> <out>` | スマホ 390×844(dsf2)・タブレット 768×1024・PC 1280×800 × 明/暗 で、全タブ＋主なシート＋呟きの選択状態を撮る（78 枚）。`--views=phone --schemes=light` で絞れる |
 | `node tools/shots-diff.js <dirA> <dirB>` | 同名の PNG を画素単位で比べる。1画素でも違えば列挙して終了コード 1 |
 

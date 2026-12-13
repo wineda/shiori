@@ -38,6 +38,8 @@
      autoGrow(textarea)        中身に合わせて伸ばす（field-sizing が使えない環境の代わり）。値を入れ替えたら返り値の関数を呼ぶ。
      swipe(el, {onSwipe(dir), canStart(ev)})   横スワイプ。dir は +1（左へ＝次）／-1（右へ＝前）。入力欄・横スクロール・[data-noswipe] からは始まらない。
      transition(更新する関数, 名前)   View Transition で包む（非対応・動きを減らす設定なら素直に実行）。名前は html[data-vt] に入る。
+                                     何を動かすかは CSS で名前ごとに決める（html[data-vt="名前"] 器{view-transition-name:…}）。
+                                     ページ全体は取り込まない（取り込んだ要素は動きの間 押せなくなる）。css/shell.css の「画面の切り替え」を参照。
      isTextField(el) */
 
 /* ============ テンプレート ============ */
@@ -138,16 +140,19 @@ export function createStore(initial){
 
 /* ============ 動き ============ */
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let vtSeq=0;
 export function transition(update, name){
   const run=()=>Promise.resolve().then(update);
   if(typeof document.startViewTransition!=='function'||reducedMotion()||document.visibilityState!=='visible') return run().then(()=>false);
   const root=document.documentElement;
+  const seq=++vtSeq;
   let vt;
   try{
     if(name) root.dataset.vt=name; else delete root.dataset.vt;
     vt=document.startViewTransition(()=>update());
   }catch(e){ delete root.dataset.vt; return run().then(()=>false); }
-  const clear=()=>{ if(root.dataset.vt===name) delete root.dataset.vt; };
+  // 片づけるのは最後に始めた切り替えだけ（続けて切り替えたとき、前の終わりが次の名前を消さないように）
+  const clear=()=>{ if(seq===vtSeq) delete root.dataset.vt; };
   vt.finished.then(clear,clear);
   vt.ready.catch(()=>{});   // 途中で次の切り替えが来たときの中断は正常
   return vt.updateCallbackDone.then(()=>true);
@@ -555,7 +560,8 @@ export function swipe(el, opts){
   let s=null;
   const blocked=t=>{
     for(let n=t; n&&n!==el&&n.nodeType===1; n=n.parentElement){
-      if(n.matches('input,textarea,select,[contenteditable=""],[contenteditable="true"],[data-noswipe]')) return true;
+      // 文字を打つ欄・つまみを横に動かす欄からは始めない（時刻・日付の欄は横の動きを使わないので妨げない）
+      if(n.matches('input:not([type="time"],[type="date"],[type="month"],[type="checkbox"],[type="radio"],[type="button"],[type="file"]),textarea,select,[contenteditable=""],[contenteditable="true"],[data-noswipe]')) return true;
       if(n.scrollWidth>n.clientWidth+1){ const o=getComputedStyle(n).overflowX; if(o==='auto'||o==='scroll') return true; }
     }
     return false;
