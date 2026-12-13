@@ -16,8 +16,9 @@
      settled()                     進行中の切り替え（描き直し・View Transition の更新）が済むと解決する Promise。
      resumeToday()                 書きかけのために追従しなかったあと、書きかけが片づいたら画面側が呼ぶ（まだその日を映していて、
                                    誰も書きかけを持っていなければ、新しい「きょう」へ追従する）。
-     setGuards({canFlipDay, isEditing})   画面側が「いま日をめくってよいか」「書きかけがあるか」を答える関数を預ける。
+     setGuards({canFlipDay, canSwipeDay, isEditing})   画面側が「いま日をめくってよいか」「指で払ってめくってよいか」「書きかけがあるか」を答える関数を預ける。
                                    画面ごとに呼んでよい（足される）：めくれるのは全画面がよいと答えたとき、書きかけは 1 画面でもあると答えたとき。
+                                   canSwipeDay は払いだけに効く（書きかけの文がある・呟きを選んでいる間は、うっかりの払いで日を変えない。← → と ‹ › は効く）。
      setSyncBadge(state, title, show)     ヘッダーの雲（同期）。show が true のときだけ見せる。
      singleKeys() / setSingleKeys(on)     一文字のキー操作（N・/）を使うか（端末の中だけの好み：localStorage の fumi:singleKeys。既定は使う）。
                                    切ると N・/ は効かず、レールの手引きからも消える（音声入力などで思わず画面が移らないように）。
@@ -74,6 +75,7 @@ export const getDay=()=>app.get('day');
 const guardSets=[];
 const guards={
   canFlipDay:()=>guardSets.every(g=>!g.canFlipDay||g.canFlipDay()),
+  canSwipeDay:()=>guards.canFlipDay()&&guardSets.every(g=>!g.canSwipeDay||g.canSwipeDay()),
   isEditing:()=>guardSets.some(g=>!!g.isEditing&&g.isEditing())
 };
 export function setGuards(g){ if(g) guardSets.push(g); }
@@ -431,7 +433,7 @@ export function init(){
   kit.safely('scroll rule', ()=>$('main').addEventListener('scroll', updateScrolled, {capture:true, passive:true}));
   // 日めくりスワイプ（呟き・振り返り）。入力欄・横スクロールからは始まらない（kit.swipe）。編集中・検索中は画面側が断る。
   document.querySelectorAll('.screen--day').forEach(s=>kit.safely('day swipe', ()=>kit.swipe(s,{
-    canStart:()=>guards.canFlipDay(),
+    canStart:()=>guards.canSwipeDay(),
     onSwipe:n=>{ if(n>0&&app.get('day')===todayKey) return; shiftDay(n); }
   })));
   // 「きょう」の数え直し：戻ってきたとき・フォーカス・一定間隔

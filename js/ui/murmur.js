@@ -470,9 +470,10 @@ function syncDock(){
 export async function mount(){
   feed=$('murmurFeed');
   shell.setGuards({
-    // 日めくり（払う・← →）は、行内の入力中・入力欄に書きかけがあるとき・行を選んでいるときは受け付けない
+    // 日めくりは、行内の入力中は受け付けない。指で払うのは、入力欄に書きかけがあるとき・行を選んでいるときも受け付けない（← → と ‹ › は効く）
     // （呟きの画面を映しているときだけ。振り返りの画面での日めくりは妨げない）
-    canFlipDay:()=>!editor&&!(onScreen()&&(sel||$('murmurInput').value.trim())),
+    canFlipDay:()=>!editor,
+    canSwipeDay:()=>!(onScreen()&&(sel||$('murmurInput').value.trim())),
     // 書きかけ（行内の欄）があるあいだは、日付をまたいでも「きょう」へ自動で追従しない
     isEditing:()=>!!editor
   });

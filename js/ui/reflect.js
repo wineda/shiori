@@ -568,8 +568,8 @@ async function refresh(){
 /* ============ 取り付け ============ */
 export function mount(){
   try{ gFolded=localStorage.getItem(FOLD_KEY)==='1'; }catch(e){}
-  // 日めくり（払う・← →）は、振り返りの画面で本文・伝言を書きかけている間は受け付けない（書きかけが画面から消えたように見えないように）
-  shell.setGuards({isEditing, canFlipDay:()=>!(onScreen()&&(draft.get('reflect:'+day())!==null||dengonDirty()))});
+  // 指で払う日めくりは、振り返りの画面で本文・伝言を書きかけている間は受け付けない（うっかりの払いで書きかけが消えたように見えないように。← → と ‹ › は効く）
+  shell.setGuards({isEditing, canSwipeDay:()=>!(onScreen()&&(draft.get('reflect:'+day())!==null||dengonDirty()))});
 
   const rIn=$('reflectInput'), dgIn=$('dengonInput');
   kit.safely('reflect input', ()=>{
