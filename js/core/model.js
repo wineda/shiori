@@ -6,7 +6,7 @@
    - 値の形・id の採番・ts / time / late の付け方は互換の核心。変えないこと。 */
 import {Store, dayKey} from './store.js';
 import {fmtKey, today, todayKey, nextDayKey, elapsedLabel, echoTime} from './dates.js';
-import {DEFAULT_PROMPTS, DEFAULT_ANGLES} from './ai.js';
+import {DEFAULT_PROMPTS, DEFAULT_ANGLES, LEGACY_ENIKKI_PROMPTS} from './ai.js';
 import {mdStrip, mdPlain} from './markdown.js';
 
 /* ============ 日（呟き・振り返り） ============ */
@@ -321,7 +321,7 @@ export async function loadSettingsData(){
   if(!settings.promptWeek) settings.promptWeek=DEFAULT_PROMPTS.week;
   if(!settings.promptMonth) settings.promptMonth=DEFAULT_PROMPTS.month;
   if(!settings.promptCustom) settings.promptCustom=DEFAULT_PROMPTS.custom;
-  if(!settings.promptEnikki) settings.promptEnikki=DEFAULT_PROMPTS.enikki;
+  if(!settings.promptEnikki || LEGACY_ENIKKI_PROMPTS.includes(settings.promptEnikki)) settings.promptEnikki=DEFAULT_PROMPTS.enikki;   // 書き換えていない旧い既定は今の既定へ（メモリだけ。保存は次に設定を書いたとき）
   if(!settings.promptShitae) settings.promptShitae=DEFAULT_PROMPTS.shitae;
   // 角度プロンプト集が未導入の旧データには既定を種まき（全削除した場合は空のまま）
   if(!Array.isArray(settings.anglePrompts)){
