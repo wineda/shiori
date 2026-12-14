@@ -30,9 +30,10 @@
 | `fonts/` | 自己ホストの日本語フォント（woff2）＋ ライセンス |
 | `icons/` | アプリアイコン（ロゴC・192/512・maskable） |
 | `tools/` | 開発時の検証ツール（アプリには不要。使い方は `tools/README.md`） |
-| `fumi-*-mock.html` ほか直下の HTML | 過去のモック・比較の資料（アプリからは読まない） |
+| `docs/` | 仕様と決定の記録 `shiori-spec.md`、まんがマニュアル `fumi-manga-manual.html` |
+| `design/` | 過去の資料（アプリからは読まない）：`mocks/` 画面ごとのモック／`boards/` デザイン・ロゴの案ボード／`legacy/` 旧プロトタイプ `shiori-journal-v15.html` |
 
-保存キー（IndexedDB `shiori` / ストア `kv`）：`journal:day:YYYY-MM-DD` ／ `journal:letters` ／ `journal:fubako` ／ `journal:settings` ／ `journal:insight:*` ／ `journal:enikki:YYYY-MM` ／ `journal:shitae:YYYY-MM`。端末の中だけの好みや書きかけは localStorage の `fumi:*`（同期・バックアップには流れない）。形と約束は `shiori-spec.md` §0.2。
+保存キー（IndexedDB `shiori` / ストア `kv`）：`journal:day:YYYY-MM-DD` ／ `journal:letters` ／ `journal:fubako` ／ `journal:settings` ／ `journal:insight:*` ／ `journal:enikki:YYYY-MM` ／ `journal:shitae:YYYY-MM`。端末の中だけの好みや書きかけは localStorage の `fumi:*`（同期・バックアップには流れない）。形と約束は `docs/shiori-spec.md` §0.2。
 
 ## ローカルで動かす
 
@@ -54,7 +55,7 @@ python3 -m http.server 8000
 
 - `js/core/` はデータの核で DOM に触れない。書き込みは必ず `Store.set` / `Store.del`（同期のフックが掛かる）。画面は `js/ui/` のモジュールごとに `mount()` され、画面どうしは import し合わず `kit.bus` で知らせ合う。起動の順番は `js/main.js` の冒頭コメント。
 - 部品と枠の決まりは `css/components.css`・`js/ui/kit.js`・`js/ui/shell.js` の冒頭コメントが規約書。色・文字・余白は `css/tokens.css` の変数だけを使う。
-- 決定の記録とデータ互換の約束は `shiori-spec.md` §0。
+- 決定の記録とデータ互換の約束は `docs/shiori-spec.md` §0。
 
 ### 検証
 
@@ -105,5 +106,5 @@ pyftsubset KleeOne-Regular.ttf \
 - アプリのコード：`LICENSE` を参照。
 - 同梱フォント：**SIL Open Font License 1.1**
   - Klee One — `fonts/OFL-KleeOne.txt`
-  - Shippori Mincho — `fonts/OFL-ShipporiMincho.txt`（アプリでは使わず、`fumi-*-mock.html` の比較用にだけ残している）
+  - Shippori Mincho — `fonts/OFL-ShipporiMincho.txt`（アプリでは使わず、`design/` のモックの比較用にだけ残している）
   - Zen Kaku Gothic New — `fonts/OFL-ZenKakuGothicNew.txt`
