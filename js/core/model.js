@@ -436,6 +436,11 @@ export async function listInsights(){
    保存は journal:enikki:YYYY-MM = {img, ts} ／ journal:shitae:YYYY-MM = {img?, wish?, ts}（月1枚）。 */
 export async function getEnikki(ym){ return Store.get('journal:enikki:'+ym); }
 export async function getShitae(ym){ return Store.get('journal:shitae:'+ym); }
+// 絵日記を貼ってある月（古い順）。画像は読まず、キーだけを見る（めくるとき 1 枚ずつ読む）。
+export async function listEnikkiMonths(){
+  const keys=await Store.listAll();
+  return keys.filter(k=>k.startsWith('journal:enikki:')).map(k=>k.slice(15)).filter(ym=>/^\d{4}-\d{2}$/.test(ym)).sort();
+}
 export async function deleteEnikki(ym){ await Store.del('journal:enikki:'+ym); }
 export async function deleteShitae(ym){ await Store.del('journal:shitae:'+ym); }
 // 下絵の願いを控える（画像はまだ無くてもよい）。同じ願いなら何もしない。
