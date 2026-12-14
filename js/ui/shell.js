@@ -193,7 +193,7 @@ export function checkToday(opts){
     } else {
       renderDayNav();
       await bus.emit('day:changed',{day:app.get('day'), prev:app.get('day'), dir:0, passive:true});
-      if(onToday) kit.toast('日付が変わりました',{action:{label:'きょうへ', run:()=>gotoToday()}});
+      if(onToday) kit.toast('日付が変わりました',{action:{label:'きょうへ', noUndoKey:true, run:()=>gotoToday()}});
     }
   });
 }

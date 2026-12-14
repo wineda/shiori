@@ -33,7 +33,7 @@
      openViewer(src, alt)                         画像を画面いっぱいに（背面は不透明）。alt は画像の代替文と、ビューアの読み上げ名になる。
    ■ お知らせと取り消し
      toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
-     toast('消しました', {action:{label:'もとに戻す', run}})   7 秒＋次の操作まで（Tab・Shift などの移動・修飾キーは「次の操作」に数えない）。
+     toast('消しました', {action:{label:'もとに戻す', run}})   7 秒。Ctrl/⌘+Z でも押せる（action.noUndoKey:true で外す）。＋次の操作まで（Tab・Shift などの移動・修飾キーは「次の操作」に数えない）。
                                                   出ている間は、文字の欄の外で Ctrl/⌘+Z を押すとその操作を押したことになる（キーボードでも直接戻せる）。
      dismissToast(msg?)                           お知らせを消す。msg を渡すと、その文言のお知らせが出ているときだけ消す。
      toastShowing()                               出ているお知らせの文言（無ければ ''）。
@@ -460,7 +460,8 @@ export function toast(msg, opts){
   rehostToast();
   const seq=++toastSeq;
   const action=opts.action;
-  el.innerHTML=html`<span class="toast-msg">${msg}</span>${action?html`<button type="button" class="toast-action" aria-keyshortcuts="Control+Z Meta+Z">${action.label}</button>`:''}`;
+  el.innerHTML=html`<span class="toast-msg">${msg}</span>${action?(action.noUndoKey?html`<button type="button" class="toast-action">${action.label}</button>`:html`<button type="button" class="toast-action" aria-keyshortcuts="Control+Z Meta+Z">${action.label}</button>`):''}`;
+  el.dataset.undoKey=action&&!action.noUndoKey?'1':'';
   el.classList.toggle('has-action',!!action);
   el.dataset.msg=String(msg);
   el.classList.add('is-on');
@@ -489,7 +490,7 @@ export function toast(msg, opts){
 // お知らせの操作（「もとに戻す」など）を、文字の欄の外の Ctrl/⌘+Z でも押せるように（欄の中の Ctrl+Z は文字の取り消しのまま）
 document.addEventListener('keydown',e=>{
   if(!isUndoKey(e)) return;
-  const b=toastEl&&toastEl.classList.contains('is-on')&&toastEl.querySelector('.toast-action');
+  const b=toastEl&&toastEl.classList.contains('is-on')&&toastEl.dataset.undoKey==='1'&&toastEl.querySelector('.toast-action');
   if(!b) return;
   e.preventDefault();
   b.click();

@@ -246,7 +246,7 @@ function setDengonKokoromi(on){
   }else{
     $('dengonLabel').textContent='未来のわたしへ、ひとこと';
     input.placeholder='その日のわたしに、伝えておきたいこと';
-    hint.textContent='えらんだ日の朝、呟き画面に結んで届きます。書かなくても文は出せます。';
+    hint.textContent='えらんだ日の朝、呟き画面に結んで届きます。書かなければ、振り返りだけをのこします。';
   }
 }
 /* あて先を決め、その日の書きかけ → 無ければ、その日に結ばれている文を欄に呼び出す（こころみの印も一緒に）。
