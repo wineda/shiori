@@ -28,7 +28,7 @@
              </dialog>
      スマホ＝下からのシート、600px 以上＝中央の窓（暗い配色では縁に罫 1 本＝--window-line。確認ダイアログも同じ）。.sheet--full でスマホは全画面（設定）。開閉は kit.openSheet(el) / kit.closeSheet()。
    ■ 確認ダイアログ  kit.confirmDialog({title, body, actions}) が <dialog class="dialog"> を組み立てる（不可逆で稀な操作だけ）。
-   ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。背面は不透明（--viewer-bg）。
+   ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。背面は不透明（--viewer-bg）。pager を渡すと .has-pager（‹ › と下の見出し）。
    ■ トースト  kit.toast(msg) / kit.toast(msg, {action:{label, run}})。要素は kit が作る（.toast）。
                置き場所は枠が決める：--toast-bottom（下からの高さ。下端に固定の帯がある画面は、帯の高さを --bar-h に入れるとそのぶん上がる）と
                --toast-shift（本文の列の中央へ寄せる横ずれ。css/shell.css）。シート・確認の上では窓の中央。
@@ -308,7 +308,23 @@ dialog.viewer[open]{display:flex;animation:fade-in var(--dur-2) var(--ease-out)}
 dialog.viewer.is-closing{animation:fade-out var(--dur-1) var(--ease-in) forwards}
 dialog.viewer::backdrop{background:transparent}
 dialog.viewer img{max-width:100%;max-height:100%;border-radius:var(--r-sm);cursor:zoom-out}
-dialog.viewer .icon-btn{position:fixed;top:calc(var(--sp-2) + var(--safe-t));right:var(--sp-2);color:var(--viewer-ink);background:var(--viewer-btn)}
+dialog.viewer .icon-btn{position:fixed;color:var(--viewer-ink);background:var(--viewer-btn)}
+dialog.viewer .viewer-close{top:calc(var(--sp-2) + var(--safe-t));right:var(--sp-2)}
+/* めくり（pager を渡したときだけ）：左右の ‹ ›・下の「年月 · n / 全数」。端のボタンは薄く */
+dialog.viewer .viewer-nav,dialog.viewer .viewer-cap{display:none}
+dialog.viewer.has-pager .viewer-nav{display:inline-flex;top:50%;transform:translateY(-50%)}
+dialog.viewer .viewer-nav--prev{left:var(--sp-2)}
+dialog.viewer .viewer-nav--next{right:var(--sp-2)}
+dialog.viewer .viewer-nav:disabled{opacity:.25;cursor:default}
+dialog.viewer.has-pager .viewer-cap{
+  display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sp-3) + var(--safe-b));margin:0;
+  padding:var(--sp-1) var(--sp-3);border-radius:999px;background:var(--viewer-btn);color:var(--viewer-ink);
+  font-size:var(--fs-13);white-space:nowrap
+}
+dialog.viewer img.is-turn-next{animation:viewer-turn-next var(--dur-2) var(--ease-out)}
+dialog.viewer img.is-turn-prev{animation:viewer-turn-prev var(--dur-2) var(--ease-out)}
+@keyframes viewer-turn-next{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes viewer-turn-prev{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
 
 /* ---------- トースト ---------- */
 .toast{

@@ -11,7 +11,8 @@
      変わったら bus 'enikki:changed' {ym}（取り込んだ・消した・戻した）。
    ■ 表示
      未来の月＝下絵だけ。今月・すんだ月＝下絵があるか今月ならセグメントで切り替え（ならべて見る｜絵日記｜下絵）。
-     画像を押すと画面いっぱいに（kit.openViewer）。
+     画像を押すと画面いっぱいに（kit.openViewer）。絵日記は、貼ってある月どうしを古い順に前後へめくれる
+     （左右に払う・← →・‹ ›。空の月は飛ばす。下絵はその月の 1 枚だけ）。
    ■ 守り
      - 取り込み先の月と種類は「画像を取り込む／差し替える」を押した時点で決める（ファイルを選んでいる間に月を送っても、押したときの月へ入る）。
      - 消す＝kit.undoable（消した値をそのまま戻せる）。
@@ -22,7 +23,7 @@ import * as kit from './kit.js';
 import {shareText, canShare} from './share.js';
 import {fmtKey, jpMD, todayKey} from '../core/dates.js';
 import {digestArr, enikkiRequest, shitaeRequest} from '../core/ai.js';
-import {LETTERS, settings, gatherRange, getEnikki, getShitae, deleteEnikki, deleteShitae, keepShitaeWish,
+import {LETTERS, settings, gatherRange, getEnikki, getShitae, listEnikkiMonths, deleteEnikki, deleteShitae, keepShitaeWish,
   saveEnikkiImage, snapshotMonthImage, restoreMonthImage} from '../core/model.js';
 
 const {html, toast, bus}=kit;
@@ -242,10 +243,23 @@ async function remove(kind){
   await kit.undoable(()=>kind==='shitae'?deleteShitae(ym):deleteEnikki(ym), ()=>restoreMonthImage(kind, ym, snap),
     KIND[kind]+'を消しました', {after:()=>changed(ym)});
 }
+const ymLabel=ym=>{ const [y,m]=ym.split('-').map(Number); return `${y}年${m}月`; };
 async function view(kind){
   if(!cur) return;
-  const v=await (kind==='shitae'?getShitae(cur.ym):getEnikki(cur.ym));
-  if(v&&v.img) kit.openViewer(v.img, 'この月の'+KIND[kind]);
+  const ym=cur.ym;
+  if(kind==='shitae'){
+    const v=await getShitae(ym);
+    if(v&&v.img) kit.openViewer(v.img, 'この月の下絵');
+    return;
+  }
+  // 絵日記：貼ってある月どうしをめくれるように
+  const [v, months]=await Promise.all([getEnikki(ym), listEnikkiMonths()]);
+  if(!(v&&v.img)) return;
+  const index=months.indexOf(ym);
+  if(index<0){ kit.openViewer(v.img, 'この月の絵日記'); return; }
+  const caption=i=>`${ymLabel(months[i])} · ${i+1} / ${months.length}`;
+  kit.openViewer(v.img, 'この月の絵日記', {caption:caption(index), pager:{count:months.length, index,
+    load:async i=>{ const e=await getEnikki(months[i]); return {src:e&&e.img, alt:ymLabel(months[i])+'の絵日記', caption:caption(i)}; }}});
 }
 
 /* ============ 取り付け ============ */

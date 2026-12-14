@@ -31,6 +31,8 @@
                                                   確認は 1 枚だけ。開いている間の次の呼び出しは開かずに null を返す（二度押しで重ならない）。
                                                   copyText を渡すと、選んでコピーできる読むだけの欄を出す（コピーできない環境の代わり。初期フォーカスは欄）。
      openViewer(src, alt)                         画像を画面いっぱいに（背面は不透明）。alt は画像の代替文と、ビューアの読み上げ名になる。
+     openViewer(src, alt, {pager})                pager＝{count, index, load(i)→Promise<{src, alt, caption}>} を渡すと、前後へめくれる
+                                                  （左右に払う・← →・‹ › ボタン）。端では止まる（回り込まない）。画像の外を押すと閉じる。
    ■ お知らせと取り消し
      toast('のこしました')                        2.5 秒。重ねない。「自動保存しました」の類には使わない。
      toast('消しました', {action:{label:'もとに戻す', run}})   7 秒。Ctrl/⌘+Z でも押せる（action.noUndoKey:true で外す）。＋次の操作まで（Tab・Shift などの移動・修飾キーは「次の操作」に数えない）。
@@ -393,13 +395,45 @@ export function confirmDialog(opts){
   });
 }
 
-/* 画像ビューア */
+/* 画像ビューア（pager を渡すと、前後へめくれる） */
 let viewer=null;
-export function openViewer(src, alt){
+function viewerLabel(alt, caption){ viewer.setAttribute('aria-label', alt||'画像'); viewer.querySelector('.viewer-cap').textContent=caption||''; }
+function viewerNavState(){
+  const p=viewer._pager, many=!!p&&p.count>1;
+  viewer.classList.toggle('has-pager', many);
+  viewer.querySelector('[data-viewer-nav="-1"]').disabled=!many||p.index<=0;
+  viewer.querySelector('[data-viewer-nav="1"]').disabled=!many||p.index>=p.count-1;
+}
+// めくる。dir は +1（次）／-1（前）。読み込みが追い越されたら、あとから来た方だけを出す。
+async function viewerTurn(dir){
+  const p=viewer&&viewer.open&&viewer._pager;
+  if(!p||p.count<2) return;
+  const i=p.index+dir;
+  if(i<0||i>=p.count) return;
+  p.index=i; const my=++p.seq;
+  const held=document.activeElement;
+  viewerNavState();
+  // 押していたボタンが端で押せなくなったら、とじるへ（押せないボタンからはフォーカスが外れ、← → が効かなくなる）
+  if(held&&held.disabled) viewer.querySelector('.viewer-close').focus();
+  let v=null;
+  try{ v=await p.load(i); }catch(e){ console.warn('[fumi] viewer load failed:', e); }
+  if(my!==p.seq||!viewer.open||viewer._pager!==p) return;
+  const img=viewer.querySelector('img');
+  img.hidden=!(v&&v.src);
+  if(v&&v.src){ img.src=v.src; img.alt=v.alt||''; }
+  viewerLabel(v&&v.alt, v?v.caption:'この頁は見つかりませんでした');
+  img.classList.remove('is-turn-next','is-turn-prev'); void img.offsetWidth;
+  img.classList.add(dir>0?'is-turn-next':'is-turn-prev');
+}
+export function openViewer(src, alt, opts){
   if(!viewer){
     viewer=document.createElement('dialog');
     viewer.className='viewer';
-    viewer.innerHTML=html`<img alt=""><button type="button" class="icon-btn" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>`;
+    viewer.innerHTML=html`<img alt="">
+      <button type="button" class="icon-btn viewer-close" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button type="button" class="icon-btn viewer-nav viewer-nav--prev" data-viewer-nav="-1" aria-label="前へ"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" class="icon-btn viewer-nav viewer-nav--next" data-viewer-nav="1" aria-label="次へ"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <p class="viewer-cap num" aria-live="polite"></p>`;
     const close=async()=>{
       if(!viewer.open||viewer.classList.contains('is-closing')) return;
       viewer.classList.add('is-closing');
@@ -408,19 +442,36 @@ export function openViewer(src, alt){
       if(viewer.open) viewer.close();
       popModal(viewer);
       focusBack(viewer._opener);
+      viewer._pager=null;
       viewer.remove();
     };
     viewer.addEventListener('cancel',e=>{ e.preventDefault(); close(); });
-    viewer.addEventListener('click',close);
+    viewer.addEventListener('click',e=>{
+      const nav=e.target.closest&&e.target.closest('[data-viewer-nav]');
+      if(nav){ viewerTurn(Number(nav.dataset.viewerNav)); return; }
+      if(e.target.closest&&e.target.closest('.viewer-cap')) return;
+      close();
+    });
+    viewer.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight') return;
+      if(e.altKey||e.ctrlKey||e.metaKey) return;
+      e.preventDefault();
+      viewerTurn(e.key==='ArrowLeft'?-1:1);
+    });
+    swipe(viewer, {onSwipe:dir=>viewerTurn(dir), canStart:()=>!!(viewer._pager&&viewer._pager.count>1)});
   }
   viewer._opener=document.activeElement;
+  const p=opts&&opts.pager;
+  viewer._pager=p?{count:p.count, index:Math.max(0,Math.min(p.count-1,p.index||0)), load:p.load, seq:0}:null;
   const img=viewer.querySelector('img');
+  img.hidden=false; img.classList.remove('is-turn-next','is-turn-prev');
   img.src=src; img.alt=alt||'';
-  viewer.setAttribute('aria-label', alt||'画像');   // 読み上げ名は、渡された名前（無ければ「画像」）
+  viewerLabel(alt, p?(opts.caption||''):'');   // 読み上げ名は、渡された名前（無ければ「画像」）
+  viewerNavState();
   (topModal()||document.body).appendChild(viewer);
   if(!viewer.open) viewer.showModal();
   pushModal(viewer);
-  viewer.querySelector('button').focus();
+  viewer.querySelector('.viewer-close').focus();
 }
 
 /* ============ トーストと取り消し ============ */
