@@ -50,6 +50,13 @@ body{overflow:hidden}
   .topbar-main{grid-column:2}
   .topbar-actions{grid-column:3;justify-self:end}
 }
+/* 390px 未満（360px の Android など）：右のアイコンが 2 個のタブ（呟き）では中央に入り切らず、日付が左へずれていた。
+   押せる高さ（44px）は保ったまま、ヘッダーのボタンの横幅と日付の左右の余白だけを詰めて、中央に収める。 */
+@media (max-width:389px){
+  .topbar-actions .icon-btn{width:38px}
+  .daynav .icon-btn{width:34px}
+  .daynav-label{padding:0 var(--sp-1)}
+}
 /* 罫は、本文をスクロールしたときだけ現れる */
 .topbar.is-scrolled{border-bottom-color:var(--line)}
 /* ロゴ「文」：ペン字一字＋紅の傍線、線の結びに封蝋の点 */
