@@ -43,7 +43,7 @@ fs.mkdirSync(outDir,{recursive:true});
 if(!skip.has('shell')) run('check-shell', [T('check-shell.js'), appDir]);
 if(!skip.has('dump')){
   if(run('harness dump', [T('harness.js'),'dump',appDir,O('dump'),...drv])){
-    run('compat dump.json（いまの形の種）', [T('compat.js'), G('dump.json'), O('dump','dump.json')]);
+    run('compat dump.json（いまの形の種）', [T('compat.js'), G('dump.json'), O('dump','dump.json'), ...exp('dump.json')]);
     run('compat dump-legacy.json（古い形の種）', [T('compat.js'), G('dump-legacy.json'), O('dump','dump-legacy.json')]);
     run('validate dump.json', [T('validate-dump.js'), O('dump','dump.json')]);
     run('validate dump-legacy.json', [T('validate-dump.js'), O('dump','dump-legacy.json')]);
