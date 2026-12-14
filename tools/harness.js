@@ -24,6 +24,17 @@ const {buildSeed, buildLegacySeed}=require('./seed.js');
 const {pos,opt}=L.parseArgs(process.argv.slice(2));
 const [mode='shots', appDir='.', outDir='shots']=pos;
 
+// 送りの動き（scrollTo の smooth など）が止まるまで待つ。お知らせを出したまま撮る場面（stepKeep）は settle を通らないので、
+// 400ms の固定の待ちだけでは、のこした直後の送りの途中で撮ることがあった（03i）。送り位置が 4 回続けて変わらなければ止まったとみる（上限 1.5 秒）
+async function scrollCalm(page){
+  await page.evaluate(()=>new Promise(res=>{
+    const pos=()=>[...document.querySelectorAll('.screen.active, dialog[open] *')].filter(e=>e.scrollHeight>e.clientHeight).map(e=>e.scrollTop).join(',');
+    let last=pos(), same=0; const t0=performance.now();
+    const tick=()=>{ const p=pos(); same=(p===last)?same+1:0; last=p; if(same>=4||performance.now()-t0>1500) res(); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
+}
+
 async function runDump(browser, base, driver, errors){
   const jobs=opt.seed
     ? [{file:'dump.json', seed:JSON.parse(fs.readFileSync(opt.seed,'utf8')), label:'seed-file'}]
@@ -63,7 +74,7 @@ async function runShots(browser, base, driver, errors){
     const step=async(n,fn)=>{ try{ await fn(); if(wanted(n)) await shot(n); }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
     const isNew=driver.name==='new';
     // お知らせ（トースト）を出したまま撮る場面用（settle はお知らせを片づけるので使わない）
-    const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
+    const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await scrollCalm(page); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
 
     await step('01-murmur', async()=>{});
     await step('02-letter-open', async()=>{ await d.openLetter(); });
@@ -157,7 +168,10 @@ async function runShots(browser, base, driver, errors){
       await step('03f-murmur-echo-selected', async()=>{ await cancel(); await page.locator(`#murmurFeed .murmur[data-id="${todayMurmurs[2].id}"] .mm-echo-main`).click(); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
       await step('03g-murmur-kokoromi-selected', async()=>{ await d.selectMurmur(todayMurmurs[1].id); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
       await step('03h-murmur-compose-long', async()=>{ await page.keyboard.press('Escape'); await page.locator('#murmurInput').fill('書きはじめると、欄が伸びる。\n二行目。三行目まで書いても、のこすボタンは欄の右下にある。\n'+'長く書いても、欄の中で送れる。'.repeat(6)); });
-      await stepKeep('03i-murmur-posted', async()=>{ await page.locator('#murmurInput').fill('のこした直後。一番上に現れる。'); await page.locator('#postBtn').click(); await page.waitForSelector('.toast.is-on'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
+      await stepKeep('03i-murmur-posted', async()=>{ await page.locator('#murmurInput').fill('のこした直後。一番上に現れる。');
+        // 長い文から短い文へ替えると入力欄が縮み、送り位置が描画しだいで変わる。落ち着いてから、送り位置をそろえて押す
+        await scrollCalm(page); await page.evaluate(()=>{ document.querySelector('#screen-murmur').scrollTop=0; }); await scrollCalm(page);
+        await page.locator('#postBtn').click(); await page.waitForSelector('.toast.is-on'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
       await step('03j-letter-kokoromi-open', async()=>{ await d.openLetter(); });
       await step('03k-letter-reply-box', async()=>{ await page.locator('#henjiBtn').click(); await page.locator('#henjiInput').fill('三日つづけて片づけた。机が広いと、朝の気分がすこし違う。'); });
       await step('03l-letter-relay-offer', async()=>{ await page.locator('#henjiSave').click(); await page.waitForSelector('#relayRow'); await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); });
@@ -251,7 +265,7 @@ async function runEdgeShots(browser, base, driver, errors){
       const shot=async(n)=>{ await d.settle(); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); };
       const step=async(n,fn)=>{ try{ await fn(); if(wanted(n)) await shot(n); }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
       // お知らせが出ているうちに撮る（settle を待つと消える）
-      const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
+      const stepKeep=async(n,fn)=>{ try{ await fn(); if(wanted(n)){ await page.waitForTimeout(400); await scrollCalm(page); await page.screenshot({path:path.join(outDir,`${tag}-${n}.png`), animations:'disabled', caret:'hide'}); } }catch(e){ errors.push(tag+': '+n+': '+String(e&&e.message||e).split('\n')[0]); } };
       if(set==='many'){
         await step('e1-fubako-many', async()=>{ await d.gotoScreen('fubako'); });
         await step('e2-fubako-many-scrolled', async()=>{ await d.scrollToBottom(); });
