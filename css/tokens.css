@@ -1,0 +1,161 @@
+/* 文（ふみ）デザイントークン
+   ここにある変数だけを使う（生の hex・rgba・px の文字サイズを CSS や JS に書かない）。
+   読み込み順は index.html の <link> の順。重なりの強さは下の @layer の順で決まる（後ろほど強い）。
+     tokens → base → components → shell → screens（各画面）→ utilities
+
+   色の決まり
+   - 紙：--paper（地）＜ --surface（少し持ち上げた面）＜ --card（便箋・入力の面）。沈んだ面は --sunken。
+   - 文字：--ink（本文）／--ink-soft（補助）／--ink-mute（メタ・ヒント。どの面でも 4.5:1 以上）。
+     --decor は罫・飾り専用（文字に使わない）。
+   - 線：--line（紙の折り目）／--line-strong（箱の輪郭）／--control（入力欄・チップ・トグルの輪郭。面に対して 3:1 以上）。
+   - 差し色は栞紅 --accent 一色。主操作・選択中・印（こころみ・水引・封蝋・リンク）にだけ使う。
+     「消す」と小さなメタ文字には使わない。塗りの上の文字は --on-accent。
+   - 濃淡は color-mix() で --accent / --ink から作る（--accent-tint など）。
+   コントラスト（計算値）
+     明：ink 11.7 / ink-soft 6.3 / ink-mute 5.1 / accent 5.5（生成り地）、on-accent 6.0、control 3.4
+     暗：ink 13.5 / ink-soft 8.7 / ink-mute 6.1 / accent 7.6（夜の便箋）、on-accent 7.8、control 4.2 */
+@layer tokens, base, components, shell, screens, utilities;
+
+@layer tokens{
+:root{
+  color-scheme:light;
+
+  /* ---- 色（明：生成りの便箋） ---- */
+  --paper:#F7F5F0;
+  --surface:#FBFAF6;
+  --card:#FFFEFB;
+  --sunken:#F1EEE7;
+  --ink:#34322E;
+  --ink-soft:#5E5A53;
+  --ink-mute:#6E6860;
+  --decor:#A19B92;
+  --line:#E7E3DA;
+  --line-strong:#D9D4C9;
+  --control:#8A8378;
+  --rule:#ECE7DC;              /* 便箋の罫 */
+  --accent:#9C4A50;            /* 栞紅（しおりべに）— 封蝋の色 */
+  --on-accent:#FFFFFF;
+  --knob:#FFFFFF;              /* トグルのつまみ */
+  --toast-bg:#34322E;
+  --toast-ink:#F7F5F0;
+  --toast-action:#F0B9BD;
+  --scrim:color-mix(in srgb, #1E201E 36%, transparent);
+  --window-line:transparent;   /* 窓（600px 以上のシート・確認）の縁。暗い配色でだけ見える */
+  --viewer-bg:#181917;   /* 不透明（透かすと、背面の文字が画像に重なって二重に見える） */
+  --viewer-ink:#ECE7DD;
+  --viewer-btn:color-mix(in srgb, #0B0A09 40%, transparent);
+  --shadow-color:30 24 16;
+  /* ヒートマップ 4 段（数字は lv1〜3＝墨、lv4＝塗りの上の文字色） */
+  --heat-1:color-mix(in srgb, var(--accent) 14%, var(--paper));
+  --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
+  --heat-3:color-mix(in srgb, var(--accent) 56%, var(--paper));
+  --heat-4:color-mix(in srgb, var(--accent) 96%, var(--paper));
+
+  /* ---- 派生色（明暗共通の式） ---- */
+  --accent-tint:color-mix(in srgb, var(--accent) 8%, transparent);     /* 選択中の面 */
+  --accent-tint-2:color-mix(in srgb, var(--accent) 16%, transparent);  /* 検索の一致・一瞬光らせる */
+  --accent-line:color-mix(in srgb, var(--accent) 45%, transparent);    /* 紅の細い輪郭 */
+  --press:color-mix(in srgb, var(--ink) 6%, transparent);              /* 押したときの面 */
+  --hover:color-mix(in srgb, var(--ink) 4%, transparent);
+  --focus:var(--accent);
+  --ring:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+
+  /* ---- 書体 ---- */
+  --sans:'Zen Kaku Gothic New', system-ui, -apple-system, 'Hiragino Kaku Gothic ProN', sans-serif;   /* UI と呟き */
+  --hand:'Klee One', 'Zen Kaku Gothic New', sans-serif;   /* 読む側（振り返り・届いた文・見出し・ロゴ） */
+  --mono:ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ---- 文字の段階（rem。12px 相当未満は作らない。入力欄は --fs-16 以上） ---- */
+  --fs-12:.75rem;      /* メタ・ヒント・ラベル */
+  --fs-13:.8125rem;    /* 補助の本文・チップ・小さなボタン */
+  --fs-15:.9375rem;    /* 呟きの本文・行の題・ボタン */
+  --fs-16:1rem;        /* 入力欄・読む本文 */
+  --fs-18:1.125rem;    /* シートや月の見出し */
+  --fs-22:1.375rem;    /* 画面の見出し・ロゴ */
+  --lh-tight:1.35;
+  --lh-ui:1.6;
+  --lh-body:1.75;
+  --lh-letter:2;       /* ペン字で読む本文（罫 1 行 = 2em） */
+  --ls-ui:.03em;
+  --ls-head:.06em;
+
+  /* ---- 余白（4 の倍数） ---- */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px;
+  --gutter:clamp(16px, 5.2vw, 24px);   /* 本文・シートの左右 */
+
+  /* ---- 角丸 ---- */
+  --r-xs:4px;    /* バッジ・凡例 */
+  --r-sm:8px;    /* レールの項目・小さな入力 */
+  --r-md:12px;   /* 入力欄・リスト行・ボタン（大） */
+  --r-lg:16px;   /* カード・窓 */
+  --r-xl:22px;   /* シートの上の角 */
+  --r-full:999px;
+
+  /* ---- 影（紙なので控えめ。基本は罫 1 本） ---- */
+  --shadow-1:0 1px 2px rgb(var(--shadow-color) / .05);
+  --shadow-2:0 6px 24px rgb(var(--shadow-color) / .12);
+  --shadow-3:0 16px 48px rgb(var(--shadow-color) / .22);
+
+  /* ---- 動き ---- */
+  --dur-1:120ms;   /* 押下・hover */
+  --dur-2:200ms;   /* 色・チップ・トグル・窓（600px 以上のシート・確認）とトーストの出入り */
+  --dur-3:320ms;   /* スマホの下からのシート・画面内の出入り */
+  --ease-out:cubic-bezier(.22,.61,.36,1);   /* 現れる */
+  --ease-in:cubic-bezier(.4,0,1,1);         /* 去る */
+
+  /* ---- 寸法 ---- */
+  --tap:44px;          /* 当たり判定の下限 */
+  --h-sm:32px;         /* 小さなボタン・チップの見た目（当たりは --tap） */
+  --h-md:44px;         /* ボタン・入力 1 行 */
+  --h-lg:52px;         /* 画面の主ボタン */
+  --icon:24px;
+  --icon-stroke:1.5;
+  --header-h:54px;
+  --tabbar-h:60px;     /* 下タブ（セーフエリアは別に足す） */
+  --rail-w:76px;       /* 600〜899px のアイコンレール */
+  --rail-w-wide:200px; /* 900px〜 のレール */
+  --content-max:640px;
+  --safe-t:env(safe-area-inset-top, 0px);
+  --safe-b:env(safe-area-inset-bottom, 0px);
+  --safe-l:env(safe-area-inset-left, 0px);
+  --safe-r:env(safe-area-inset-right, 0px);
+}
+
+/* ---- 色（暗：夜の便箋）。端末の設定に追従し、html[data-theme] があればそれを優先する ---- */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#1F1E1C; --surface:#262422; --card:#2C2A27; --sunken:#191817;
+    --ink:#ECE7DD; --ink-soft:#C2BBAF; --ink-mute:#A39C91; --decor:#6E685F;
+    --line:#35322E; --line-strong:#4A4640; --control:#857E73; --rule:#33302C;
+    --accent:#E39CA1; --on-accent:#2A1618; --knob:#ECE7DD;
+    --toast-bg:#ECE7DD; --toast-ink:#262422; --toast-action:#8C3F45;
+    --scrim:color-mix(in srgb, #0B0A09 60%, transparent);
+    --viewer-bg:#0B0A09; --window-line:var(--line-strong);
+    --shadow-color:0 0 0;
+    --heat-1:color-mix(in srgb, var(--accent) 16%, var(--paper));
+    --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
+    --heat-3:color-mix(in srgb, var(--accent) 46%, var(--paper));
+    --heat-4:color-mix(in srgb, var(--accent) 85%, var(--paper));
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#1F1E1C; --surface:#262422; --card:#2C2A27; --sunken:#191817;
+  --ink:#ECE7DD; --ink-soft:#C2BBAF; --ink-mute:#A39C91; --decor:#6E685F;
+  --line:#35322E; --line-strong:#4A4640; --control:#857E73; --rule:#33302C;
+  --accent:#E39CA1; --on-accent:#2A1618; --knob:#ECE7DD;
+  --toast-bg:#ECE7DD; --toast-ink:#262422; --toast-action:#8C3F45;
+  --scrim:color-mix(in srgb, #0B0A09 60%, transparent);
+  --viewer-bg:#0B0A09; --window-line:var(--line-strong);
+  --shadow-color:0 0 0;
+  --heat-1:color-mix(in srgb, var(--accent) 16%, var(--paper));
+  --heat-2:color-mix(in srgb, var(--accent) 32%, var(--paper));
+  --heat-3:color-mix(in srgb, var(--accent) 46%, var(--paper));
+  --heat-4:color-mix(in srgb, var(--accent) 85%, var(--paper));
+}
+
+@media (min-width:900px){
+  :root{ --content-max:760px; --header-h:56px; }
+}
+}

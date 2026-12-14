@@ -1,0 +1,256 @@
+/* シェル：画面の枠（ヘッダー・ナビ 3 段階・本文の器・インストール案内）。
+   幅の段階（ここだけで決める。JS は幅を見ない。例外は履歴の 2 分割＝1100px を js/ui/history.js が見ている）
+     〜599px   ：下タブ（紙の縁に固定された帯）。ヘッダー 1 行。
+     600〜899px：左にアイコンレール（アイコン＋小ラベル）。本文は中央寄せ（最大 640px）。横向きのスマホもここ。
+     900px〜   ：左レール（ロゴ／5 タブ／設定／キー操作の手引き）。本文は中央寄せ（最大 760px）。
+   .app は 3 行のグリッド（header / main / nav）。ナビを本文に重ねない（下端のボタンが下タブに隠れない）。
+   画面は <section class="screen" id="screen-…">、表示中だけ .active。中身の余白は .pad。
+   ソフトキーボードが出ている間だけ .app.kb-open（下タブを畳む）。js/ui/shell.js が付ける。 */
+
+@layer shell{
+html,body{height:100%}
+body{overflow:hidden}
+/* トーストの置き場所。画面の下端に固定の帯があるときは、その高さのぶん上へ（帯を持つ画面の JS が入れる。
+   振り返りの保存バー＝--bar-h、呟きの入力欄（スマホで下に固定のとき）＝--dock-h） */
+:root{ --toast-bottom:calc(var(--tabbar-h) + var(--sp-3) + var(--bar-h, 0px) + var(--dock-h, 0px)); --toast-shift:0px; }
+
+.app{
+  height:100vh;
+  height:100dvh;
+  height:var(--app-h, 100dvh);   /* shell.js が実測の可視高さを入れる（インストール版・iOS のキーボード） */
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"header" "main" "nav";
+  background:var(--paper);
+  overflow:hidden;
+  overflow:clip;                 /* フォーカス移動などで枠ごとスクロールしない */
+  padding-left:var(--safe-l);padding-right:var(--safe-r);
+}
+
+/* ---------- ヘッダー（1 行） ---------- */
+.topbar{
+  grid-area:header;position:relative;z-index:2;
+  display:flex;align-items:center;gap:var(--sp-1);
+  min-height:calc(var(--header-h) + var(--safe-t));   /* 文字を大きくしている端末では、中身に合わせて伸びる */
+  padding:var(--safe-t) var(--sp-1) 0 var(--sp-4);
+  background:var(--paper);
+  border-bottom:1px solid transparent;
+  transition:border-color var(--dur-2) var(--ease-out);
+}
+/* スマホ（〜599px）：左右の領域を同じ幅に取り、見出し・日付ナビを画面の中央に置く（右端のアイコンの数がタブで変わっても動かない）。
+   左右の最小幅は中身（ロゴ／アイコン）。左右の余白と列の間は 0（アイコンは 44px の押せる範囲の中に余白を持つ）にして、390px でアイコン 2 個のタブも中央に入れる。
+   それより狭くて入り切らないときは中央の幅を優先する（そのときだけ中央からずれる）。 */
+@media (max-width:599px){
+  .topbar{
+    display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);
+    padding-left:0;padding-right:0;column-gap:0;
+  }
+  .topbar .logo-mark{grid-column:1;justify-self:start;margin-left:var(--sp-4)}
+  .topbar-main{grid-column:2}
+  .topbar-actions{grid-column:3;justify-self:end}
+}
+/* 罫は、本文をスクロールしたときだけ現れる */
+.topbar.is-scrolled{border-bottom-color:var(--line)}
+/* ロゴ「文」：ペン字一字＋紅の傍線、線の結びに封蝋の点 */
+.logo-mark{
+  font-family:var(--hand);font-weight:600;font-size:var(--fs-18);color:var(--ink);letter-spacing:.1em;
+  position:relative;display:inline-block;padding-bottom:4px;line-height:1.2;flex-shrink:0;
+}
+.logo-mark::after{content:"";position:absolute;left:0;bottom:0;width:13px;height:2px;border-radius:2px;background:var(--accent)}
+.logo-mark::before{content:"";position:absolute;right:1px;bottom:-1px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.topbar-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+.topbar-title{
+  font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:.1em;line-height:var(--lh-tight);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.topbar-actions{display:flex;align-items:center;flex-shrink:0}
+
+/* 日付ナビ（呟き・振り返り）：‹ 12月12日 (土)・きょう ›。日付を押すと日付ピッカー */
+.daynav{display:flex;align-items:center;min-width:0;position:relative}
+.daynav-label{
+  position:relative;min-width:0;min-height:var(--tap);padding:0 var(--sp-2);border-radius:var(--r-md);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:background-color var(--dur-1) var(--ease-out);
+}
+.daynav-label:active{background:var(--press)}
+.daynav-date{font-family:var(--hand);font-size:var(--fs-16);letter-spacing:.04em;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+.daynav-rel{font-size:var(--fs-12);line-height:1.25;color:var(--ink-mute);white-space:nowrap;display:flex;align-items:center;gap:6px}
+/* 過去の日を見ているしるし：紅の点をひとつ */
+.daynav.is-past .daynav-rel::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.daynav-picker{position:absolute;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+/* 「きょうへ」：スマホはヘッダーの 2 行目（過去の日を見ている間だけヘッダーが 1 行ぶん伸びる。本文には重ねない）、
+   600px 以上は日付ナビの並びの中 */
+.daynav-today{
+  position:absolute;top:100%;left:50%;translate:-50% 0;z-index:3;
+  background:var(--card);white-space:nowrap;
+}
+@media (max-width:599px){
+  .app.is-past .topbar{padding-bottom:calc(var(--h-sm) + var(--sp-2))}
+}
+@media (hover:hover){ .daynav-label:hover{background:var(--hover)} }
+/* 文字を大きくしている端末（ヘッダーの幅が 19.5 文字ぶんに満たないとき）：ロゴを畳み、日付は曜日の前で折り返してよい。
+   アイコンは大きくならないので、日付が ‹ › に重ならないように場所を空ける。 */
+.topbar{container-type:inline-size;container-name:topbar}
+@container topbar (max-width:19.5em){
+  .logo-mark{display:none}
+  .daynav-label{padding:var(--sp-1) 0}
+  .daynav-date{white-space:normal;text-align:center}
+}
+
+/* 同期の雲：異常時・同期中だけ出る（shell.js が hidden を外す） */
+.sync-badge .sb-check,.sync-badge .sb-slash{display:none}
+.sync-badge.off{color:var(--ink-mute)}
+.sync-badge.off .sb-slash{display:inline}
+.sync-badge.syncing{color:var(--accent)}
+.sync-badge.syncing svg{animation:sync-pulse calc(var(--dur-3) * 4) var(--ease-out) infinite alternate}
+@keyframes sync-pulse{from{opacity:.35}to{opacity:1}}
+
+/* ---------- 本文の器 ---------- */
+.main{grid-area:main;position:relative;min-height:0;min-width:0}
+.screen{display:none;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+.screen.active{display:block}
+.pad{max-width:var(--content-max);margin:0 auto;padding:var(--sp-4) var(--gutter) var(--sp-12)}
+/* 画面の切り替え：短いクロスフェード（View Transition。非対応なら素直に切り替わる）。
+   取り込まれた要素は動いている間 押せなくなるので、ページ全体（root）は取り込まず、名前ごとに決めた器だけを取り込む。
+   → ヘッダーとナビは切り替えの最中も押せる（‹ や タブを続けて押しても取りこぼさない）。 */
+:root{view-transition-name:none}
+::view-transition{pointer-events:none}
+html[data-vt="tab"] .main{view-transition-name:main}
+::view-transition-old(main),::view-transition-new(main){animation-duration:var(--dur-2)}
+/* 日めくり：日付の下の内容だけが、めくった向きへ短く動いてフェード */
+html[data-vt^="day"] .screen.active .day-body{view-transition-name:day-body}
+html[data-vt="day-next"]::view-transition-old(day-body){animation:var(--dur-1) var(--ease-in) both day-out-left}
+html[data-vt="day-next"]::view-transition-new(day-body){animation:var(--dur-2) var(--ease-out) both day-in-right}
+html[data-vt="day-prev"]::view-transition-old(day-body){animation:var(--dur-1) var(--ease-in) both day-out-right}
+html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) var(--ease-out) both day-in-left}
+@keyframes day-out-left{to{opacity:0;translate:-20px 0}}
+@keyframes day-out-right{to{opacity:0;translate:20px 0}}
+@keyframes day-in-right{from{opacity:0;translate:20px 0}}
+@keyframes day-in-left{from{opacity:0;translate:-20px 0}}
+/* View Transition の無い環境：日付の下の内容だけを向きつきでフェードイン */
+.day-body.fade-next{animation:day-in-right var(--dur-2) var(--ease-out)}
+.day-body.fade-prev{animation:day-in-left var(--dur-2) var(--ease-out)}
+.day-body.fade{animation:fade-in var(--dur-2) var(--ease-out)}
+
+/* ---------- ナビ（下タブ） ---------- */
+.nav{
+  grid-area:nav;position:relative;z-index:2;
+  display:flex;align-items:stretch;
+  height:calc(var(--tabbar-h) + var(--safe-b));padding-bottom:var(--safe-b);
+  background:var(--surface);border-top:1px solid var(--line);
+}
+.nav-item{
+  flex:1;min-width:0;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--ink-mute);
+  transition:color var(--dur-2) var(--ease-out),background-color var(--dur-1) var(--ease-out);
+}
+.nav-item .ico{width:24px;height:24px}
+.nav-label{font-size:var(--fs-12);letter-spacing:.04em;line-height:1.3;white-space:nowrap}
+.nav-item:active{background:var(--press)}
+/* 選択中：色＋形（ロゴと同じ紅の短い傍線） */
+.nav-item[aria-current="page"]{color:var(--accent)}
+.nav-item[aria-current="page"] .nav-label{font-weight:700}
+.nav-item[aria-current="page"]::before{
+  content:"";position:absolute;top:-1px;left:50%;translate:-50% 0;width:28px;height:2px;border-radius:0 0 2px 2px;background:var(--accent);
+}
+.nav-item:focus-visible{outline-offset:-3px;border-radius:var(--r-md)}
+.nav-logo,.nav-spacer,.nav-settings,.nav-foot{display:none}
+/* ソフトキーボードが出ている間は下タブを畳む（物理キーボードでは畳まない） */
+.app.kb-open .nav{display:none}
+
+/* ---------- 600px 以上：左にアイコンレール ---------- */
+@media (min-width:600px){
+  /* トーストは窓の中央ではなく、本文の列の中央へ（レールの幅の半分だけ右へ） */
+  :root{ --toast-bottom:calc(var(--sp-6) + var(--bar-h, 0px)); --toast-shift:calc((var(--rail-w) + var(--safe-l)) / 2); }
+  .app{
+    grid-template-columns:calc(var(--rail-w) + var(--safe-l)) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+    grid-template-areas:"nav header" "nav main";
+    padding-left:0;
+  }
+  .app.kb-open .nav{display:flex}
+  .topbar{padding-left:var(--gutter);padding-right:var(--sp-3)}
+  .topbar .logo-mark,.topbar #openSettings{display:none}
+  .topbar-main{justify-content:flex-start}
+  .daynav{margin-left:calc(var(--sp-3) * -1)}
+  .daynav-label{flex-direction:row;gap:var(--sp-2);padding:0 var(--sp-3)}
+  .daynav-rel{font-size:var(--fs-13)}
+  .daynav-today{position:relative;top:auto;left:auto;translate:none;margin-left:var(--sp-2)}
+  .nav{
+    flex-direction:column;align-items:stretch;gap:var(--sp-1);
+    height:auto;padding:calc(var(--sp-3) + var(--safe-t)) var(--sp-2) calc(var(--sp-3) + var(--safe-b)) calc(var(--sp-2) + var(--safe-l));
+    background:var(--paper);border-top:none;border-right:1px solid var(--line);
+    overflow-y:auto;
+  }
+  .nav-logo{display:inline-block;align-self:center;font-size:var(--fs-22);margin:var(--sp-1) 0 var(--sp-4)}
+  /* 22px の字に合わせた傍線と封蝋の点（600px 以上のレールのロゴは、どの幅でも同じ大きさ） */
+  .nav-logo::after{width:17px;height:2.5px}
+  .nav-logo::before{width:5px;height:5px}
+  .nav-item{flex:0 0 auto;min-height:56px;border-radius:var(--r-md);padding:var(--sp-2) 0}
+  .nav-item[aria-current="page"]{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+  .nav-item[aria-current="page"]::before{top:50%;left:0;translate:0 -50%;width:2px;height:20px;border-radius:0 2px 2px 0}
+  .nav-spacer{display:block;flex:1 1 auto;min-height:var(--sp-2)}
+  .nav-settings{display:flex}
+  .install-hint{left:calc(var(--rail-w) + var(--sp-4));right:auto;bottom:var(--sp-4);max-width:420px}
+}
+/* 背の低い画面（横向きのスマホ）：レールを詰める */
+@media (min-width:600px) and (max-height:500px){
+  :root{ --header-h:48px; }
+  .nav{padding-top:calc(var(--sp-1) + var(--safe-t));padding-bottom:calc(var(--sp-1) + var(--safe-b));gap:0}
+  .nav-logo{display:none}
+  .nav-item{min-height:var(--tap);padding:2px 0;gap:0}
+  .nav-item .ico{width:20px;height:20px}
+  .pad{padding-top:var(--sp-3)}
+}
+
+/* ---------- 900px 以上：左レール ---------- */
+@media (min-width:900px){
+  :root{ --toast-shift:calc(var(--rail-w-wide) / 2); }
+  .app{grid-template-columns:var(--rail-w-wide) minmax(0,1fr)}
+  .nav{padding:var(--sp-5) var(--sp-3) var(--sp-4);gap:2px}
+  .nav-logo{align-self:flex-start;font-size:var(--fs-22);margin:0 0 var(--sp-5) var(--sp-3);padding-bottom:6px}
+  .nav-item{flex-direction:row;justify-content:flex-start;gap:var(--sp-3);min-height:var(--tap);padding:0 var(--sp-3);border-radius:var(--r-sm);color:var(--ink-soft)}
+  .nav-item .ico{width:20px;height:20px}
+  .nav-label{font-size:var(--fs-15);letter-spacing:.06em}
+  .nav-item[aria-current="page"] .nav-label{font-weight:500}
+  .nav-foot{display:none;flex-wrap:wrap;gap:0 var(--sp-3);padding:var(--sp-3) var(--sp-3) 0;font-size:var(--fs-12);color:var(--ink-mute);line-height:2}
+  .nav-key{white-space:nowrap}
+  .nav-key--wide{display:none}   /* 履歴の ← →：2 分割の幅（1100px 以上）でだけ効く */
+  .nav-foot kbd{
+    font-family:var(--sans);font-size:var(--fs-12);color:var(--ink-soft);
+    border:1px solid var(--line-strong);border-radius:var(--r-xs);padding:0 5px;background:var(--surface);margin-right:2px;
+  }
+  .install-hint{display:none !important}
+}
+/* キー操作の手引きは、キーボードとマウスのある環境でだけ */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  .nav-foot{display:flex}
+}
+@media (min-width:1100px){
+  .nav-key--wide{display:inline}
+}
+/* 一文字のキー操作を切っているとき（設定）は N・/ を、右の欄が絵日記のあいだ（履歴）は ← → を、手引きから外す */
+.app.no-single-keys .nav-key--single,.app.arrows-off .nav-key--arrows{display:none !important}
+/* hover の面は、選んでいない項目だけ（選んでいる項目の「紙」の面を灰色で上書きしない） */
+@media (hover:hover){
+  .nav-item:not([aria-current="page"]):hover{background:var(--hover);color:var(--ink)}
+}
+@media (forced-colors:active){
+  .nav-item[aria-current="page"]{outline:2px solid Highlight;outline-offset:-4px}
+  .nav-item[aria-current="page"]::before{background:Highlight}
+}
+
+/* ---------- インストール案内（初回のみ・控えめ） ---------- */
+.install-hint{
+  position:fixed;z-index:40;left:var(--sp-3);right:var(--sp-3);
+  bottom:calc(var(--tabbar-h) + var(--sp-3) + var(--safe-b));
+  display:flex;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4);
+  background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-2);
+  animation:fade-in var(--dur-3) var(--ease-out);
+}
+.install-hint .ih-text{flex:1;font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui)}
+.install-hint .ih-actions{display:flex;align-items:center;flex-shrink:0}
+}

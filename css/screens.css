@@ -1,0 +1,801 @@
+/* 作り直した画面の CSS（画面ごとに見出しコメントで区切る）。
+   - 部品（ボタン・入力欄・カード・リスト行・シート・読む本文 .md など）は css/components.css。ここは「その画面での並べ方」だけ。
+   - 色・文字の大きさ・余白・角丸・影・動きは css/tokens.css の変数だけを使う。
+   - 12px 相当未満の文字、44px 未満の操作対象を作らない。 */
+@layer screens{
+
+/* ================================================================
+   うつろい：期間・角度・読み解き（js/ui/utsuroi.js）
+   ================================================================ */
+.u-controls{display:flex;flex-direction:column;gap:var(--sp-4);margin-bottom:var(--sp-6)}
+#uSeg>button{min-height:var(--h-md)}
+/* 開始 / 終了：入り切らなければ縦に積む */
+.u-range{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.u-range>div{flex:1 1 9.5em;min-width:0}
+.u-range .field{min-width:0;max-width:100%}
+/* 角度：ラベルと select を 1 行に。入り切らなければ select を次の段へ */
+.u-angle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.u-angle .field-label{margin:0;flex-shrink:0}
+.u-angle .field{flex:1 1 12em;width:auto;min-width:0;max-width:100%;text-overflow:ellipsis}
+
+/* 「AIに読み解いてもらう」 */
+.u-cta .btn{letter-spacing:var(--ls-head)}
+.u-cta .field-hint{text-align:center;margin-top:var(--sp-3);text-wrap:balance}
+
+/* 読み解きの便箋 */
+.u-letter{padding:var(--sp-5) var(--sp-5) var(--sp-3)}
+.u-letter-head{padding-bottom:var(--sp-3);margin-bottom:var(--sp-4);border-bottom:1px solid var(--line)}
+.u-letter-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight)}
+.u-letter-meta{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.u-letter-title+.u-letter-meta{margin-top:var(--sp-1);color:var(--ink-soft)}
+.u-letter-foot{
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);   /* 折り返したとき、上下の当たり判定（44px）が重ならない段の間 */
+  min-height:var(--tap);margin-top:var(--sp-4);padding-top:var(--sp-2);border-top:1px solid var(--line);
+}
+.u-letter-foot>.btn--quiet{margin-left:calc(var(--sp-3) * -1)}
+.u-letter-gap{flex:1 1 auto}
+/* 仕舞ってある印（ボタンの代わり） */
+.u-kept{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--h-sm);font-size:var(--fs-13);color:var(--ink-soft)}
+.u-kept .ico{width:18px;height:18px;color:var(--accent)}
+
+/* 小見出しと、これまでの読み解き */
+.u-section{margin:var(--sp-8) 0 var(--sp-3)}
+.u-past{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2)}
+.u-past .list-row{min-height:60px}
+.u-past .list-row-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3)}
+.u-past-kind{font-size:var(--fs-12);color:var(--ink-mute)}
+.u-past .list-row-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.u-past .ico{width:20px;height:20px;color:var(--ink-mute)}
+.u-more{display:flex;margin:var(--sp-3) auto 0}
+#uReviewArea>.empty{padding-block:var(--sp-10)}
+
+/* ================================================================
+   文箱：一覧・検索・便りのシート（js/ui/fubako.js）
+   ================================================================ */
+/* 検索と「仕舞う」は、一覧を流しても上に残る */
+.fb-tools{
+  position:sticky;top:0;z-index:1;
+  display:flex;align-items:center;gap:var(--sp-2);
+  margin:calc(var(--sp-3) * -1) calc(var(--sp-1) * -1) 0;padding:var(--sp-3) var(--sp-1);
+  background:var(--paper);
+}
+.fb-tools .search-field{flex:1 1 auto}
+.fb-add{padding:0 var(--sp-4) 0 var(--sp-3)}
+.fb-count{min-height:1lh;margin:0 var(--sp-1) var(--sp-2);font-size:var(--fs-12);color:var(--ink-mute)}
+.fb-count:empty{display:none}
+.fb-list{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
+.fb-list>li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 132px}
+.fb-card{
+  display:flex;flex-direction:column;align-items:stretch;gap:var(--sp-1);width:100%;height:100%;
+  text-align:left;
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out);
+}
+.fb-card:active{background:var(--sunken)}
+.fb-top{display:flex;align-items:baseline;gap:var(--sp-3)}
+.fb-title{
+  flex:1;min-width:0;font-family:var(--hand);font-size:var(--fs-16);font-weight:600;letter-spacing:var(--ls-head);line-height:var(--lh-ui);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+}
+.fb-date{flex-shrink:0;font-size:var(--fs-12);color:var(--ink-mute);white-space:nowrap}
+.fb-from{display:block;min-width:0}
+.fb-from .badge{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.fb-body:empty{display:none}
+.fb-body{
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);white-space:pre-line;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;
+}
+@media (hover:hover){ .fb-card:hover{border-color:var(--control)} }
+/* 便りのシート */
+#fubakoSheet .sheet-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.fb-note{
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);
+  background:var(--sunken);border-left:2px solid var(--accent);border-radius:var(--r-xs);
+  padding:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-4);
+}
+.fb-form{display:flex;flex-direction:column;gap:var(--sp-4)}
+.fb-form #fbTitleIn{font-family:var(--hand)}
+.fb-text{min-height:11em}
+.fb-paste{align-self:flex-start;margin-left:calc(var(--sp-3) * -1)}
+@media (min-width:600px){ #fubakoSheet,#insightSheet{width:min(680px, calc(100vw - var(--sp-12)))} }
+
+/* ================================================================
+   AI 共有シート（js/ui/share.js）：1 お願いを渡す → 2 返事を貼る → 3 反映
+   ================================================================ */
+.share-prompt{min-height:5.5em;max-height:200px;font-size:var(--fs-16);line-height:var(--lh-ui);overflow-y:auto}
+.share-paste{min-height:7em;max-height:280px;font-family:var(--hand);line-height:var(--lh-body);overflow-y:auto}
+.share-context{margin-top:var(--sp-2);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.share-context>summary{
+  display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);padding:0 var(--sp-3);
+  font-size:var(--fs-13);color:var(--ink-soft);list-style:none;border-radius:var(--r-md);
+}
+.share-context>summary::-webkit-details-marker{display:none}
+.share-context>summary::before{
+  content:"";width:7px;height:7px;flex-shrink:0;margin:0 var(--sp-1);
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;rotate:-45deg;
+  transition:rotate var(--dur-2) var(--ease-out);
+}
+.share-context[open]>summary::before{rotate:45deg}
+.share-context-body{
+  max-height:180px;overflow:auto;white-space:pre-wrap;
+  padding:var(--sp-3);border-top:1px solid var(--line);
+  font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);
+}
+.share-context-body:focus-visible{outline-offset:-2px}
+.share-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.share-actions .btn{flex:1 1 9em;border-radius:var(--r-md);padding-inline:var(--sp-3)}
+#bStep2 .btn--quiet{margin:var(--sp-1) 0 0 calc(var(--sp-3) * -1)}
+.step-title label{cursor:inherit}
+/* 手順 3：いつも見える下端 */
+.step-foot{display:flex;align-items:center;gap:var(--sp-3)}
+.step-foot .btn{flex:1}
+/* 窓のとき：手順 1・2 が一目に入るよう、ほかのシートより背を高く取る */
+@media (min-width:600px){ #importSheet{width:min(640px, calc(100vw - var(--sp-12)));max-height:min(calc(100dvh - var(--sp-8)), 860px)} }
+/* 背の低い画面（横向きのスマホ・拡大中）：窓を画面いっぱい近くまで使い、頭と下端を薄くして、書く所・読む所を広く。
+   AI 共有シートは、お願いの欄を 2 行ぶんに抑えて、貼り付け欄をすぐ下に */
+@media (max-height:500px){
+  #importSheet,#fubakoSheet,#insightSheet{max-height:calc(100dvh - var(--sp-4))}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-head{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-foot{padding-block:var(--sp-1)}
+  :is(#importSheet,#fubakoSheet,#insightSheet) .sheet-body{padding-top:var(--sp-3);padding-bottom:var(--sp-4)}
+  .share-prompt{min-height:0;max-height:calc(2lh + var(--sp-5))}
+  .steps{gap:var(--sp-4)}
+  .step-title{margin-bottom:var(--sp-2)}
+  .share-paste{min-height:5em}
+  .fb-form{gap:var(--sp-3)}
+}
+/* 背が低く、幅はある（横向きのスマホ・拡大中の窓）：手順 1 と 2 を左右に並べて、開いてすぐ貼り付け欄まで見えるように */
+@media (max-height:500px) and (min-width:600px){
+  #importSheet{width:min(820px, calc(100vw - var(--sp-12)))}
+  #importSheet .steps{flex-direction:row;align-items:flex-start;gap:var(--sp-6)}
+  #importSheet .step{flex:1 1 0}
+}
+/* ================================================================
+   履歴：カレンダー（ヒートマップ）・凡例・日の詳細（js/ui/history.js）
+   ================================================================ */
+/* カレンダーの塊は幅に上限（マスが大きくなりすぎない：1 マス最大 60px） */
+.hist-cal{max-width:420px;margin-inline:auto}
+.cal-head{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-bottom:var(--sp-2)}
+.cal-title{flex:1;min-width:0;font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight);padding-left:var(--sp-1)}
+.cal-title{white-space:nowrap}
+.cal-back{flex:none}
+.cal-nav{display:flex;margin-right:calc(var(--sp-2) * -1)}
+/* 320px 幅：年月・「今月へ」・‹ › が 1 行に収まるよう、すきまと字間を詰める */
+@media (max-width:359px){
+  .cal-head{gap:var(--sp-1)}
+  .cal-title{letter-spacing:0;padding-left:0}
+  .cal-back{padding-inline:var(--sp-2)}
+}
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:var(--sp-1)}
+.cal-week>span{text-align:center;font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+/* 日：当たり判定はマスいっぱい（すき間なし・44px 以上）。見た目の箱は内側に 2px 引いて描く */
+.cal-day{display:flex;min-width:0;min-height:var(--tap);aspect-ratio:1;padding:2px;border-radius:var(--r-md)}
+.cal-day-box{
+  flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;
+  border:1px solid transparent;border-radius:calc(var(--r-md) - 2px);color:var(--ink-soft);
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out),transform var(--dur-1) var(--ease-out);
+}
+.cal-num{font-size:var(--fs-13);line-height:1}
+/* 濃さ 4 段階と数字の色（コントラストの計算値。明／暗）
+     記録なし：紙 × ink-soft 6.3 / 8.7      未来：紙 × ink-mute 5.1 / 6.1
+     lv1：heat-1 × ink 9.7 / 10.0    lv2：heat-2 × ink 7.4 / 7.0    lv3：heat-3 × ink 4.9 / 5.1    lv4：heat-4 × on-accent 5.5 / 6.0
+   色だけに頼らないよう、記録のある日は紅の細い輪郭を持つ（いちばん薄い段階でも紙と見分けられる） */
+.cal-day.lv1 .cal-day-box{background:var(--heat-1);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv2 .cal-day-box{background:var(--heat-2);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv3 .cal-day-box{background:var(--heat-3);border-color:var(--accent-line);color:var(--ink)}
+.cal-day.lv4 .cal-day-box{background:var(--heat-4);border-color:var(--heat-4);color:var(--on-accent)}
+.cal-day:disabled .cal-day-box{color:var(--ink-mute)}
+/* 振り返りのある日：数字の下の点（数字と同じ色） */
+.cal-dot{position:absolute;left:50%;bottom:14%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+/* きょう＝墨の輪、えらんだ日＝紅の輪。どの段階の上でも見えるよう、内側に紙色の細い線を挟む */
+.cal-day.is-today .cal-day-box{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 3px var(--paper)}
+.cal-day.is-today .cal-num{font-weight:700}
+.cal-day.is-sel .cal-day-box{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3.5px var(--paper)}
+.cal-day.is-sel.is-today .cal-day-box{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--ink),inset 0 0 0 6px var(--paper)}
+.cal-day:active:not(:disabled) .cal-day-box{transform:scale(.94)}
+.cal-day:focus-visible{outline-offset:0}
+@media (hover:hover){
+  .cal-day:hover:not(:disabled) .cal-day-box{border-color:var(--control)}
+  .cal-day.lv0:hover:not(:disabled) .cal-day-box{background:var(--hover)}
+}
+.cal-blank{min-width:0}
+/* 「つづけて◯日」は小さく。右に凡例 */
+.cal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);margin-top:var(--sp-3);padding-inline:var(--sp-1);font-size:var(--fs-12);color:var(--ink-mute)}
+.cal-streak b{font-weight:500;color:var(--ink-soft)}
+.cal-legend{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto}
+.cal-legend-cells{display:flex;gap:3px}
+.cal-legend-cells i{display:block;width:14px;height:14px;border-radius:var(--r-xs);border:1px solid var(--accent-line)}
+.cal-legend-cells .lv0{border-color:var(--line-strong)}
+.cal-legend-cells .lv1{background:var(--heat-1)}
+.cal-legend-cells .lv2{background:var(--heat-2)}
+.cal-legend-cells .lv3{background:var(--heat-3)}
+.cal-legend-cells .lv4{background:var(--heat-4);border-color:var(--heat-4)}
+.cal-legend-dot{display:inline-flex;align-items:center;gap:var(--sp-1);margin-left:var(--sp-2)}
+.cal-legend-dot i{display:block;width:4px;height:4px;border-radius:50%;background:var(--ink-soft)}
+/* 月の絵日記の入口 */
+.enikki-entry{margin-top:var(--sp-5)}
+.enikki-entry>.ico:first-child{color:var(--accent)}
+.enikki-entry-go{width:20px;height:20px;color:var(--ink-mute)}
+.enikki-entry .list-row-title,.enikki-entry .list-row-sub{display:block}
+/* 狭い画面：マスの当たり判定を 44px に保つため、カレンダーだけ左右の余白を詰める */
+@media (max-width:359px){ .cal-box{margin-inline:calc(6px - var(--gutter))} }
+/* 背の低い画面（横向きのスマホ）：マスを低くして、ひと月を一目に */
+@media (max-height:500px){
+  .cal-day{aspect-ratio:auto;height:var(--tap)}
+  .cal-head{margin-bottom:0}
+}
+/* 強制カラー：濃さが消えるので、枠の線で段階を示す（凡例も同じ表現）。記録の無い日は点線、ある日は実線の太さで 4 段階 */
+@media (forced-colors:active){
+  .cal-day-box,.cal-legend-cells .lv0{border:1px dotted CanvasText}
+  .cal-day:is(.lv1,.lv2,.lv3,.lv4) .cal-day-box,.cal-legend-cells i{border:1px solid CanvasText}
+  .cal-legend-cells .lv0{border-style:dotted}
+  .cal-day.lv2 .cal-day-box,.cal-legend-cells .lv2{border-width:2px}
+  .cal-day.lv3 .cal-day-box,.cal-legend-cells .lv3{border-width:3px}
+  .cal-day.lv4 .cal-day-box,.cal-legend-cells .lv4{border-width:5px}
+  .cal-day.is-today .cal-num{text-decoration:underline}
+  .cal-day.is-sel{outline:2px solid Highlight;outline-offset:-2px}
+  .cal-dot,.cal-legend-dot i{background:CanvasText}
+}
+
+/* 日の詳細（シートと右の欄で同じ中身） */
+.hist-pane{display:none}   /* 右の欄は広い画面だけ。それ以外はシート */
+.hd-sec+.hd-sec{margin-top:var(--sp-6)}
+.hd-sec>.section-label,.hd-sec-head{margin-bottom:var(--sp-2)}
+.hd-sec-head{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--h-sm)}
+.hd-sec-head .section-label{flex:1;min-width:0}
+.hd-sec-head .btn{margin-right:calc(var(--sp-3) * -1)}
+.hd-sec .section-label .badge{letter-spacing:0}
+/* ペン字で読む（振り返り・文・返事・追伸） */
+.hd-pen{font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+.hd-reflect{font-size:var(--fs-16);line-height:var(--lh-letter)}
+.hd-meta{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.hd-letter+.hd-letter{margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--line)}
+.hd-reply,.hd-echo{margin-top:var(--sp-2);padding-left:var(--sp-3);border-left:2px solid var(--accent-line)}
+.hd-reply .hd-pen,.hd-echo .hd-pen{color:var(--ink-soft)}
+.hd-unread{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui)}
+.hd-murmurs{list-style:none}
+.hd-murmur{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-2) 0}
+.hd-time{flex:0 0 2.9em;font-size:var(--fs-12);color:var(--ink-mute);line-height:calc(var(--fs-15) * 1.6)}
+.hd-mark{flex-shrink:0;display:flex;align-items:center;height:calc(var(--fs-15) * 1.6);color:var(--accent)}
+.hd-mark .ico{width:16px;height:16px}
+.hd-main{flex:1;min-width:0}
+.hd-text{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.hd-text .badge{margin-left:var(--sp-2);white-space:nowrap}
+.hd-orig{
+  display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--tap);padding-right:var(--sp-2);
+  font-size:var(--fs-13);color:var(--ink-soft);border-radius:var(--r-sm);
+}
+.hd-orig .ico{width:18px;height:18px}
+.hd-orig span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.hd-empty{padding-block:var(--sp-10)}
+.hd-actions{flex-wrap:nowrap}
+.hd-actions .icon-btn:first-child{margin-left:calc(var(--sp-2) * -1)}
+@media (min-width:600px){ #detailSheet,#enikkiSheet{width:min(640px, calc(100vw - var(--sp-12)))} }
+@media (min-width:600px){ #detailSheet{height:min(86dvh, 780px)} }   /* 日を送っても窓の大きさが変わらないように */
+/* 背の低い画面（横向きのスマホ）：窓を画面いっぱい近くまで使い、下端の操作列を薄くして、読む所を広く */
+@media (max-height:500px){
+  #detailSheet,#enikkiSheet,#searchSheet{max-height:calc(100dvh - var(--sp-4))}
+  #detailSheet{height:calc(100dvh - var(--sp-4))}
+  #detailSheet .sheet-foot{padding-block:var(--sp-1)}
+  #detailSheet .sheet-body{padding-top:var(--sp-3);padding-bottom:var(--sp-4)}
+}
+
+/* 広い画面（1100px 以上）：カレンダー｜日の詳細 の 2 分割。左右は別々にスクロールする（js/ui/history.js の WIDE と対） */
+@media (min-width:1100px){
+  #screen-history{overflow:hidden}
+  .hist{max-width:1120px;height:100%;display:flex;align-items:stretch;padding-bottom:0}
+  .hist-cal{flex:0 0 clamp(340px, 36%, 400px);max-width:none;margin:0;min-width:0;overflow-y:auto;padding:0 var(--sp-8) var(--sp-8) 0}
+  .hist-pane{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;border-left:1px solid var(--line);padding-left:var(--sp-8)}
+  .hist-pane-head{flex-shrink:0;display:flex;align-items:flex-start;gap:var(--sp-3);min-height:var(--tap);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line)}
+  .hist-pane-titles{flex:1;min-width:0}
+  .hist-pane-title{font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight)}
+  .hist-pane-sub{font-size:var(--fs-12);color:var(--ink-mute);margin-top:var(--sp-1)}
+  .hist-pane-sub:empty{display:none}
+  .hist-pane-actions{flex-shrink:0;display:flex;align-items:center;gap:var(--sp-1)}
+  .hist-pane-actions:empty,.hist-pane-actions .sheet-actions-gap{display:none}
+  .hist-pane-actions .btn{margin-left:var(--sp-2)}
+  .hist-pane-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--sp-5) var(--sp-3) var(--sp-10) 0}
+}
+
+/* ================================================================
+   月の絵日記・下絵（js/ui/enikki.js）：シート（#enikkiSheet）と、広い画面の履歴の右の欄
+   ================================================================ */
+.ek{container-type:inline-size}
+.ek-tabs{margin-bottom:var(--sp-4)}
+.ek-img{display:block;width:fit-content;max-width:100%;margin-inline:auto;padding:0;border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;background:var(--sunken);cursor:zoom-in}
+/* 画像は縦横比のまま、幅いっぱいまで。縦長でも、下の「差し替える・消す」が画面から出ていかない高さまで（全体は押して大きく見る） */
+.ek-img img{display:block;width:auto;height:auto;min-width:240px;max-width:100%;max-height:min(58dvh,720px);object-fit:contain}
+.ek-img:active{opacity:.9}
+.ek-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-1);min-height:var(--tap);margin-top:var(--sp-1)}
+.ek-meta{font-size:var(--fs-12);color:var(--ink-mute)}
+.ek-gap{flex:1 1 auto}
+.ek-foot .btn:last-child{margin-right:calc(var(--sp-3) * -1)}
+.ek-wish{margin-top:var(--sp-3);font-family:var(--hand);font-size:var(--fs-15);line-height:var(--lh-body);color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
+.ek-wish-label{display:block;font-family:var(--sans);font-size:var(--fs-12);color:var(--ink-mute)}
+/* まだ白紙の頁 */
+.ek-empty{padding:var(--sp-6) var(--sp-5) var(--sp-5);text-align:center}
+.ek-empty .empty-title{font-weight:400;text-wrap:balance}
+.ek-note{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);text-wrap:pretty}
+.ek-flow{list-style:none;counter-reset:ek;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-3) 0 var(--sp-5);font-size:var(--fs-12);color:var(--ink-soft)}
+.ek-flow li{counter-increment:ek;display:flex;align-items:center;gap:var(--sp-1)}
+.ek-flow li::before{content:counter(ek);display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--control);border-radius:50%;line-height:1;font-variant-numeric:tabular-nums}
+.ek-flow li:not(:last-child)::after{content:"";width:var(--sp-3);height:1px;margin-left:var(--sp-1);background:var(--line-strong)}
+.ek-actions{display:flex;flex-direction:column;gap:var(--sp-2)}
+.ek-empty .field-hint{text-align:left;margin-top:var(--sp-4)}
+.ek-empty .field-label{text-align:left;margin-top:var(--sp-5)}
+.ek-wish-input{display:block;min-height:4.5em;margin-bottom:var(--sp-4);line-height:var(--lh-ui)}
+.ek-mat{margin-top:var(--sp-4);padding:var(--sp-3);text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere}
+.ek-mat-label{font-size:var(--fs-12);color:var(--ink-mute);margin-bottom:var(--sp-1)}
+.ek-mat ul{list-style:none}
+.ek-mat li+li{margin-top:var(--sp-1)}
+.ek-mat-to{color:var(--ink-mute);margin-right:var(--sp-2)}
+/* ならべて見る：幅があれば横に 2 枚 */
+.ek-duo{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-5)}
+.ek-duo figcaption{margin-bottom:var(--sp-2)}
+@container (min-width:520px){ .ek-duo{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4)} }
+
+/* ================================================================
+   ことばで探す（js/ui/search.js）：#searchSheet（スマホは全画面、600px〜 は中央の窓）
+   ================================================================ */
+#searchSheet .sheet-head{border-bottom:none;padding-bottom:0}
+.search-tools{flex-shrink:0;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-2) var(--gutter) var(--sp-3);border-bottom:1px solid var(--line)}
+/* 種類のチップ：入り切らなければ段を分ける（横へ流すと、画面の外に続きがあると分からない） */
+.search-kinds{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-2);padding-block:6px}
+.search-kinds .chip{flex-shrink:0}
+.search-count{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.search-count:empty{display:none}
+#searchBody{padding-top:var(--sp-3)}
+.s-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2)}
+.s-list>li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 88px}
+.s-item{align-items:flex-start;background:var(--card);border-color:var(--line-strong)}
+.s-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin-bottom:var(--sp-1)}
+.s-date{font-size:var(--fs-12);color:var(--ink-mute)}
+.s-text{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;
+  font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);overflow-wrap:anywhere;
+}
+.s-text--pen{font-family:var(--hand);line-height:var(--lh-body)}
+.s-title{font-weight:600;letter-spacing:var(--ls-head)}
+.s-sub{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+  margin-top:var(--sp-1);padding-left:var(--sp-3);border-left:2px solid var(--line-strong);
+  font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);overflow-wrap:anywhere;
+}
+/* 「追伸：」などの見出しは途中で折らない（直後に長い英数字が来ても、見出しの中で行が割れない） */
+.s-label{white-space:nowrap}
+.s-none{overflow-wrap:anywhere}
+.s-unread{font-family:var(--sans);font-size:var(--fs-13);color:var(--ink-soft)}
+@media (min-width:600px){ #searchSheet{width:min(640px, calc(100vw - var(--sp-12)));height:min(86dvh, 780px)} }
+/* 背の低い画面（横向きのスマホ）：種類と件数を 1 行にまとめて、結果を広く */
+@media (max-height:500px){
+  #searchSheet{height:calc(100dvh - var(--sp-4))}
+  .search-tools{flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 var(--sp-3);padding-bottom:var(--sp-1)}
+  .search-tools .search-field{flex:1 1 100%}
+  .search-kinds{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .search-count{flex:none;padding-block:var(--sp-2)}
+  #searchBody{padding-top:var(--sp-2)}
+}
+/* ================================================================
+   振り返り：集めた呟き・本文（便箋）・未来のわたしへの伝言・結ばれている文・保存バー（js/ui/reflect.js）
+   ================================================================ */
+/* 画面（スクロールする器）を縦に積み、保存バーを下端に貼り付ける。
+   スマホ＝下タブの直上（ナビとは重ならない段組み）、600px 以上＝本文の列の下端。キーボードが出て器が縮んでも、器の下端に付いてくる。 */
+#screen-reflect.active{display:flex;flex-direction:column;scroll-padding-bottom:calc(var(--bar-h, 64px) + var(--sp-4))}
+#screen-reflect>.pad{flex:1 0 auto;width:100%;padding-bottom:var(--sp-8)}
+.rf-bar{
+  position:sticky;bottom:0;z-index:1;flex-shrink:0;
+  width:100%;max-width:var(--content-max);margin:0 auto;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--sp-1) var(--sp-3);
+  padding:var(--sp-2) var(--gutter);
+  background:var(--paper);border-top:1px solid var(--line);
+}
+.rf-status{
+  flex:1 1 6em;min-width:0;
+  font-size:var(--fs-13);line-height:var(--lh-tight);color:var(--ink-mute);font-variant-numeric:tabular-nums;
+}
+.rf-bar-meta{display:inline-block;white-space:nowrap}   /* 括弧の印（あとから・手書き）は、語の途中で折らない */
+.rf-status.is-draft{color:var(--ink);display:flex;align-items:center;gap:var(--sp-2)}
+.rf-status.is-draft::before{content:"";flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.rf-save{min-width:11em;letter-spacing:var(--ls-head)}
+@media (max-width:359px){   /* 幅の狭い画面：状態を 1 行に保ち、ボタンはその下で幅いっぱい */
+  .rf-status:not(:empty){flex-basis:100%}
+  .rf-status:not(:empty)+.rf-save{flex:1 1 100%}
+}
+@media (min-width:600px){
+  .rf-bar{padding-top:var(--sp-3);padding-bottom:calc(var(--sp-3) + var(--safe-b))}
+}
+@media (max-height:500px){
+  .rf-bar{padding-top:var(--sp-1);padding-bottom:calc(var(--sp-1) + var(--safe-b))}
+}
+
+/* 畳める区画の見出し（集めた呟き・伝言）：行ぜんたいが押せる */
+.rf-fold-head{font-size:inherit;font-weight:400}
+.rf-fold-btn{
+  display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--sp-2);width:100%;min-height:var(--tap);
+  text-align:left;color:var(--ink-soft);border-radius:var(--r-sm);
+  transition:background-color var(--dur-1) var(--ease-out);
+}
+.rf-fold-btn:active{background:var(--press)}
+.rf-chev{flex-shrink:0;width:18px;height:18px;color:var(--ink-mute);transition:rotate var(--dur-2) var(--ease-out)}
+.rf-fold-btn[aria-expanded="true"] .rf-chev{rotate:90deg}
+.rf-fold-title{flex:1 0 auto;max-width:calc(100% - 18px - var(--sp-2));font-size:var(--fs-13);letter-spacing:.06em}
+.rf-fold-meta{flex-shrink:0;margin-left:auto;font-size:var(--fs-12);color:var(--ink-mute)}
+@media (hover:hover){ .rf-fold-btn:hover{color:var(--ink)} }
+
+/* 集めた呟き（素材：線なしの沈んだ面） */
+.rf-gathered{padding:var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-3);margin-bottom:var(--sp-5)}
+.rf-g-body{padding:var(--sp-1) 0 var(--sp-3) calc(18px + var(--sp-2))}
+.rf-g-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-3)}
+.rf-g-item{display:flex;gap:var(--sp-3);min-width:0;border-radius:var(--r-xs)}
+.rf-g-ico{flex-shrink:0;width:16px;height:16px;margin-top:4px;color:var(--accent)}
+.rf-g-main{flex:1;min-width:0}
+.rf-g-text{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.rf-g-echo{
+  margin-top:var(--sp-1);padding-left:var(--sp-3);border-left:2px solid var(--line-strong);
+  font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);overflow-wrap:anywhere;white-space:pre-wrap;
+}
+.rf-g-echo-meta{display:block;font-size:var(--fs-12);color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.rf-g-ask{margin-top:var(--sp-1);font-size:var(--fs-12);color:var(--ink-mute)}
+.rf-g-empty{font-size:var(--fs-13);color:var(--ink-mute);line-height:var(--lh-ui)}
+.rf-g-more{margin:var(--sp-2) 0 0 calc(var(--sp-3) * -1)}
+
+/* 本文：罫線つきの便箋。中身に合わせて伸び、スクロールは画面の 1 本だけ */
+.rf-paper{
+  flex-direction:column;align-items:stretch;gap:0;
+  border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-5) var(--sp-1);
+}
+.rf-paper textarea{
+  --rf-line:2em;
+  display:block;width:100%;flex:none;resize:none;field-sizing:content;
+  min-height:calc(var(--rf-line) * 6);
+  font-family:var(--hand);font-size:var(--fs-16);line-height:var(--rf-line);letter-spacing:.02em;color:var(--ink);
+  text-wrap:pretty;line-break:strict;overflow-wrap:anywhere;
+  /* 便箋の罫：1 行（2em）ごとに 1 本。文章と一緒に流れる */
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--rf-line) - 1px),var(--rule) calc(var(--rf-line) - 1px),var(--rule) var(--rf-line));
+  background-attachment:local;
+}
+.rf-paper textarea::placeholder{color:var(--ink-mute);font-family:var(--hand)}
+.rf-paper-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 var(--sp-3);min-height:var(--tap);margin-top:var(--sp-2)}
+.rf-paper-note{flex:1 1 12em;min-width:0;font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+/* 前の書きかけ（控えより新しい出した文が届いたとき）。本文の下に、選ぶための小さな札 */
+.rf-stale{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-3);padding:var(--sp-3) var(--sp-4);
+  background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-md)}
+.rf-stale[hidden]{display:none}
+.rf-stale-text{flex:1 1 14em;min-width:0;font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
+.rf-stale-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-left:auto}
+.rf-ai{margin-right:calc(var(--sp-3) * -1);color:var(--ink)}
+.rf-ai .ico{width:18px;height:18px;color:var(--accent)}
+.rf-ai:disabled .ico{color:inherit}
+@media (min-width:900px){ .rf-paper textarea{min-height:calc(var(--rf-line) * 9)} }
+@media (max-height:500px){ .rf-paper textarea{min-height:calc(var(--rf-line) * 3)} }
+
+/* 未来のわたしへの伝言（きょうだけ） */
+.rf-dengon{margin-top:var(--sp-5);padding:0 var(--sp-1)}
+.rf-dengon .rf-fold-title{font-family:var(--hand);font-size:var(--fs-15);color:var(--ink)}
+.rf-dengon .rf-chev{color:var(--accent)}
+.rf-d-body{padding:var(--sp-1) 0 var(--sp-2)}
+.rf-dest{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);margin-bottom:var(--sp-3)}
+.rf-dest-cap{font-size:var(--fs-12);color:var(--ink-mute);margin-right:var(--sp-1)}
+.rf-pick{position:relative;display:inline-flex}
+/* 日付の欄は見せない（ボタンから showPicker で開く）。ピッカーがボタンの下に出るように、同じ場所に重ねておく */
+.rf-pick-input{position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.rf-kk-mark{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--control);flex-shrink:0;transition:background-color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out)}
+.rf-kk[aria-pressed="true"] .rf-kk-mark{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--card)}
+.rf-dest-note{font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);margin:calc(var(--sp-1) * -1) 0 var(--sp-2)}
+.rf-d-input{font-family:var(--hand);line-height:var(--lh-letter);letter-spacing:.02em;resize:none;field-sizing:content;padding:var(--sp-2) var(--sp-4);text-wrap:pretty;line-break:strict;overflow-wrap:anywhere}
+.rf-d-input::placeholder{color:var(--ink-mute)}
+.rf-eg{color:var(--ink-soft)}
+
+/* 結ばれている文（これから届く文） */
+.rf-pending{margin-top:var(--sp-6)}
+.rf-p-list{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-3)}
+.rf-p-item{padding:0 var(--sp-1) 0 var(--sp-4);gap:var(--sp-2)}
+.rf-p-knot{flex-shrink:0;width:22px;height:22px;color:var(--accent)}
+@media (max-width:359px){ .rf-p-knot{display:none} .rf-p-item{padding-left:var(--sp-2)} }
+.rf-p-main{display:flex;flex-direction:column;gap:2px;min-height:60px;justify-content:center;padding:var(--sp-2) var(--sp-1);text-align:left;border-radius:var(--r-sm)}
+.rf-p-to{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui)}
+.rf-p-line{display:flex;align-items:center;gap:var(--sp-2);min-width:0}
+.rf-p-line .badge{flex-shrink:0}
+.rf-p-text{flex:1 1 auto;min-width:0;font-family:var(--hand);font-size:var(--fs-15);color:var(--ink);line-height:var(--lh-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rf-p-undo{flex-shrink:0;min-width:var(--tap);min-height:var(--tap)}
+.rf-p-main:not(.rf-p-main--plain):active{background:var(--press)}   /* --plain＝あて先が読めない文（押せない行） */
+@media (hover:hover){ .rf-p-main:not(.rf-p-main--plain):hover .rf-p-text{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px} }
+
+@media (forced-colors:active){
+  .rf-bar{border-top:1px solid CanvasText}
+  .rf-kk[aria-pressed="true"] .rf-kk-mark{background:Highlight;border-color:Highlight}
+  .rf-status.is-draft::before{background:Highlight}
+}
+
+/* ================================================================
+   呟き：入力欄（下端／上端に貼り付く）・一覧・行の操作・行内の入力欄（js/ui/murmur.js）
+   ================================================================ */
+/* 入力欄の置き場所：スマホ（〜599px）＝画面の下端（下タブの直上）、600px 以上＝一覧の上（スクロールしても上端に残る）。
+   マークアップでは一覧より前にある（Tab の順は 入力欄 → 一覧）。スマホでは order で下へ送る。
+   --mm-docked は murmur.js が読む印（下端に貼り付いているときだけ、高さを --dock-h に入れてお知らせを上へ送る）。 */
+#screen-murmur.active{display:flex;flex-direction:column;scroll-padding-bottom:calc(var(--dock-h, 0px) + var(--sp-4))}
+#screen-murmur>.pad{flex:1 0 auto;width:100%;padding-bottom:var(--sp-8)}
+.mm-dock{
+  --mm-docked:1;
+  order:1;position:sticky;bottom:0;z-index:2;flex-shrink:0;
+  width:100%;max-width:var(--content-max);margin:0 auto;
+  padding:var(--sp-2) var(--gutter);
+  background:var(--paper);border-top:1px solid var(--line);
+}
+.mm-compose{display:flex;align-items:flex-end;gap:var(--sp-2)}
+.mm-field{flex:1;min-width:0;padding:0 var(--sp-4);border-radius:var(--r-xl)}
+/* 1 行の細い欄（欄そのものが 44px）。入力で伸び、スマホではフォーカスでも 2 行ぶんに伸びる */
+.mm-field textarea{
+  display:block;width:100%;resize:none;field-sizing:content;
+  min-height:var(--tap);max-height:160px;padding:8px 0;
+  line-height:var(--lh-ui);color:var(--ink);
+  transition:min-height var(--dur-2) var(--ease-out);
+}
+.mm-field textarea::placeholder{color:var(--ink-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-field:focus-within textarea{min-height:calc(1.6em * 2 + 16px)}
+.mm-post{letter-spacing:var(--ls-head)}
+/* 狭い幅（〜359px）：案内の一行が欄に収まるように、余白を詰める */
+@media (max-width:359px){
+  .mm-dock{padding-inline:var(--sp-3)}
+  .mm-field{padding:0 var(--sp-3)}
+  .mm-field textarea::placeholder{letter-spacing:0}
+  .mm-post{padding-inline:var(--sp-3)}
+}
+@media (min-width:600px){
+  .mm-dock{--mm-docked:0;order:0;top:0;bottom:auto;border-top:none;padding:var(--sp-4) var(--gutter) var(--sp-2)}
+  /* 一覧が下をくぐるとき、紙の色へ溶かす */
+  .mm-dock::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--sp-3);background:linear-gradient(var(--paper), color-mix(in srgb, var(--paper) 0%, transparent));pointer-events:none}
+  .mm-field{border-radius:var(--r-lg)}
+  .mm-field textarea{min-height:calc(1.6em * 2 + 16px)}
+  #screen-murmur>.pad{padding-top:var(--sp-3);padding-bottom:var(--sp-12)}
+}
+/* 背の低い画面（横向きのスマホ）：欄は 1 行から */
+@media (min-width:600px) and (max-height:500px){
+  .mm-dock{padding-top:var(--sp-2)}
+  .mm-field{border-radius:var(--r-xl)}
+  .mm-field textarea,.mm-field:focus-within textarea{min-height:var(--tap);max-height:96px}
+}
+
+/* 一覧 */
+.mm-label{margin:var(--sp-1) 0 var(--sp-2)}
+.mm-feed{list-style:none;margin:0 calc(var(--sp-2) * -1)}
+.murmur{
+  display:grid;grid-template-columns:2.75rem 20px minmax(0,1fr);column-gap:var(--sp-2);
+  padding:var(--sp-1) var(--sp-2);border-radius:var(--r-md);cursor:pointer;
+  transition:background-color var(--dur-2) var(--ease-out);
+  /* 100 件を超える日でも軽く：画面の外の行は描かない（高さは 1 度描いた値を覚える） */
+  content-visibility:auto;contain-intrinsic-size:auto 72px;
+}
+.murmur.is-selected,.murmur.is-editing{background:var(--accent-tint)}
+.murmur.is-editing{cursor:auto}
+/* のこした直後：一番上へ静かに現れる */
+.murmur.is-new{animation:mm-in var(--dur-3) var(--ease-out)}
+@keyframes mm-in{from{opacity:0;translate:0 -8px}}
+/* ことばで探すから来た呟き：一瞬光らせる */
+.murmur.found{animation:mm-found calc(var(--dur-3) * 6) var(--ease-out)}
+@keyframes mm-found{0%,60%{background-color:var(--accent-tint-2)}}
+
+/* 時刻：押すと変えられる（透明の time 入力を重ねてある。点線で控えめに示す） */
+.mm-time{position:relative;height:var(--tap);display:flex;align-items:center}
+.mm-time-text{font-size:var(--fs-12);line-height:1.5;color:var(--ink-mute);border-bottom:1px dotted var(--control)}
+.mm-time-input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:var(--fs-16)}
+.mm-time:focus-within{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-sm)}
+/* 印（呟き＝フキダシ、こころみ＝電球）と、下へ伸びる線 */
+.mm-track{display:flex;flex-direction:column;align-items:center;padding-top:12px}
+.mm-mark{flex-shrink:0;width:20px;height:20px;display:grid;place-items:center;color:var(--accent)}
+.mm-mark .ico{width:16px;height:16px}
+/* 糸は、下につづき（追伸・結果・「どうだった?」・入力欄）のある行にだけ引く（1 行だけの呟きに点のような切れ端を出さない） */
+.murmur:has(.mm-echoes, .mm-ask, .mm-editor) .mm-track::after{content:"";flex:1 1 auto;width:2px;margin:var(--sp-1) 0 var(--sp-2);border-radius:2px;background:var(--line)}
+.mm-main{min-width:0}
+.mm-text{
+  min-height:var(--tap);padding:9px 0;border-radius:var(--r-sm);
+  font-size:var(--fs-15);line-height:var(--lh-body);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.mm-badge{margin-left:var(--sp-2)}
+
+/* 追伸・結果：呟きの下に、紅の細い線を添えてペン字で連なる */
+.mm-echoes{display:flex;flex-direction:column;gap:var(--sp-1);margin-bottom:var(--sp-2)}
+.mm-echo{padding-left:var(--sp-3);border-left:2px solid var(--accent-line);border-radius:0 var(--r-sm) var(--r-sm) 0;transition:background-color var(--dur-2) var(--ease-out)}
+.mm-echo.is-selected{background:var(--accent-tint)}
+.mm-echo-main{display:block;min-height:var(--tap);padding:var(--sp-1) var(--sp-1) var(--sp-1) 0;border-radius:var(--r-sm)}
+.mm-echo-meta{display:block;font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.mm-echo.is-selected .mm-echo-meta{color:var(--ink-soft)}   /* 選んだ地（＋ポインタが乗った行の地）の上でも 4.5:1 を保つ */
+.mm-echo-text{display:block;font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+/* どうだった?（こころみで結果がまだのとき） */
+.mm-ask{margin:0 0 var(--sp-3);color:var(--accent);border:1px dashed var(--accent);background:transparent}
+
+/* 行の操作列（選んだ行の下。文字ラベルつき。「消す」は右端に離す） */
+.mm-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);padding:var(--sp-1) 0 var(--sp-2)}
+.murmur>.mm-acts{grid-column:1 / -1;padding-bottom:var(--sp-2)}
+.mm-act{padding:0 var(--sp-3)}
+.mm-act--del{margin-left:auto}
+/* こころみの印が付いているとき：紅の輪郭と文字で示す（幅は変えない。操作列が折り返さないように）。
+   地は便箋の面のまま（選んだ行の紅の地に、もう一枚紅を重ねると文字が 4.5:1 を切る） */
+.mm-act--kk[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--card);box-shadow:inset 0 0 0 1px var(--accent)}
+@media (max-width:359px){   /* 幅の狭い画面：5 つが 1 段に収まるように詰める */
+  .mm-acts{column-gap:var(--sp-1)}
+  .murmur>.mm-acts .mm-act{padding:0 var(--sp-2)}
+}
+
+/* 行内の入力欄（なおす・追伸・結果） */
+.mm-editor{padding:var(--sp-2) 0}
+.mm-editor--box{margin-bottom:var(--sp-2);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);border-left:2px solid var(--accent-line)}
+.mm-editor-cap{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-ui);margin-bottom:var(--sp-2)}
+.mm-input{min-height:var(--h-md);resize:none;field-sizing:content;overflow-wrap:anywhere}
+.mm-input--pen{font-family:var(--hand);line-height:1.9;min-height:calc(var(--h-md) * 1.5)}
+.mm-editor-actions{display:flex;justify-content:flex-end;gap:var(--sp-2);margin-top:var(--sp-3)}
+.mm-none{list-style:none}
+
+@media (min-width:900px){
+  .mm-text{font-size:var(--fs-16)}
+}
+@media (hover:hover){
+  .murmur:not(.is-selected,.is-editing):hover{background:var(--hover)}
+  .mm-time:hover .mm-time-text{color:var(--ink-soft);border-bottom-color:var(--ink-mute)}
+}
+@media (forced-colors:active){
+  .mm-dock{border-top:1px solid CanvasText}
+  .murmur.is-selected,.murmur.is-editing,.mm-echo.is-selected{outline:1px solid Highlight;outline-offset:-1px}
+  .mm-act--kk[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+/* ================================================================
+   届いた文：水引のカード → 便箋（返事・つづきを結ぶ）→ 畳んだ一行（js/ui/letter.js）
+   ================================================================ */
+.lt{position:relative;margin-bottom:var(--sp-5)}
+/* 水引のカード（押すと、結びがほどけて便箋がひらく） */
+.lt-closed{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);width:100%;
+  padding:var(--sp-5) var(--sp-4);text-align:center;background:var(--surface);
+  transition:transform var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out);
+}
+button.lt-closed:active{transform:scale(.985)}
+.lt-mizuhiki{display:block;width:min(78%, 320px);height:30px;margin-bottom:var(--sp-2);overflow:visible}
+.lt-knot{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1 1}
+.lt-cap{font-family:var(--hand);font-size:var(--fs-15);line-height:var(--lh-ui);letter-spacing:.04em;color:var(--ink);text-wrap:balance}
+.lt-kk{color:var(--accent);font-weight:600}
+/* 折り返すなら句の切れ目で（「こころみ」の途中で折らない） */
+.lt-cap>span{display:inline-block}
+.lt-meta-who>span{display:inline-block;white-space:nowrap}
+.lt-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+
+/* 便箋 */
+.lt-note{padding:var(--sp-4) var(--sp-5) var(--sp-1)}
+.lt-meta{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-12);line-height:var(--lh-ui);letter-spacing:.04em;color:var(--ink-mute);margin-bottom:var(--sp-2)}
+.lt-meta::after{content:"";flex:1;min-width:var(--sp-4);height:1px;background:var(--line)}
+.lt-text{font-family:var(--hand);font-size:var(--fs-16);line-height:var(--lh-letter);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+/* 返事（こころみなら結果） */
+.lt-reply{margin-top:var(--sp-3);padding-left:var(--sp-3);border-left:2px solid var(--accent-line)}
+.lt-reply-meta{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.lt-reply-meta::before{content:"↩ ";font-family:var(--sans)}
+.lt-reply-text{font-family:var(--hand);font-size:var(--fs-15);line-height:1.9;color:var(--ink-soft);white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict}
+.lt-replybox{margin-top:var(--sp-4)}
+.lt-reply-cap{display:block;font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);margin-bottom:var(--sp-2)}
+.lt-input{font-family:var(--hand);line-height:1.9;min-height:calc(var(--h-md) * 1.5);resize:none;field-sizing:content;overflow-wrap:anywhere}
+.lt-actions{display:flex;justify-content:flex-end;gap:var(--sp-2);margin-top:var(--sp-3)}
+/* つづきを結ぶ（こころみの文に結果を書いたあと） */
+.lt-relay{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-2);margin-top:var(--sp-4)}
+.lt-relay-cap{font-size:var(--fs-13);color:var(--ink-soft);margin-right:var(--sp-1)}
+@media (max-width:599px){ .lt-relay-cap{flex-basis:100%} }
+.lt-relay-done{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3);font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.lt-relay-done .ico{flex-shrink:0;width:18px;height:18px;color:var(--accent)}
+.lt-foot{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);margin-top:var(--sp-3);border-top:1px solid var(--line)}
+.lt-foot-gap{flex:1 1 auto}
+.lt-foot>.btn--quiet:first-child{margin-left:calc(var(--sp-3) * -1)}
+.lt-foot>.btn--quiet:last-child{margin-right:calc(var(--sp-3) * -1)}
+
+/* 畳んだ一行（きょう読んだ文） */
+.lt-mini{gap:var(--sp-2)}
+.lt-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--accent-line)}
+.lt-mini-label{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft);overflow-wrap:anywhere}
+.lt-mini-go{flex-shrink:0;font-size:var(--fs-12);color:var(--ink-mute)}
+
+/* 開封：結びがほどける。ほどいた直後だけ、結ばれたカードの写しを便箋の上に重ねて
+   「結び目から左右へ線が引かれていく → カードが消える → 便箋が現れる」を CSS だけで見せる（JS は時間を数えない）。
+   動きを減らす設定では写しを出さず、便箋がすぐに出る。 */
+.lt-untie{display:none;position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .lt[data-fresh] .lt-untie{display:flex;animation:lt-card-out calc(var(--dur-3) * 2) var(--ease-in) both}
+  .lt[data-fresh] .lt-untie .lt-knot{animation:lt-untie calc(var(--dur-3) * 1.5) var(--ease-out) both}
+  .lt[data-fresh] .lt-untie .lt-knot--l{--lt-pull:-16px}
+  .lt[data-fresh] .lt-untie .lt-knot--r{--lt-pull:16px}
+  .lt[data-fresh] .lt-untie :is(.lt-cap,.lt-sub){animation:fade-out var(--dur-3) var(--ease-in) both}
+  .lt[data-fresh] .lt-note{animation:lt-note-in var(--dur-3) var(--ease-out) calc(var(--dur-3) * 1.4) both}
+}
+@keyframes lt-untie{to{stroke-dashoffset:-1;translate:var(--lt-pull, 0px) 0}}
+@keyframes lt-card-out{0%,65%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes lt-note-in{from{opacity:0;translate:0 6px}}
+@media (hover:hover){
+  button.lt-closed:hover{border-color:var(--control)}
+  .lt-mini:hover .lt-mini-go{color:var(--ink)}
+}
+@media (forced-colors:active){
+  .lt-knot{stroke:LinkText}
+  .lt-dot{background:Highlight}
+}
+
+/* ================================================================
+   設定（js/ui/settings.js。枠は index.html の #settingsSheet）
+   まとまり .st-group（見出し .st-head）の中に、紙 1 枚ずつの .card.st-card。
+   紙の中は .st-row（左に題と添え書き・右に操作）、.st-block（ボタン・注記の段）、.st-fold（押すとひらく 1 行）。
+   ================================================================ */
+.st-body{display:flex;flex-direction:column;gap:var(--sp-8)}
+.st-group{min-width:0;display:flex;flex-direction:column;gap:var(--sp-3)}
+/* 先頭の近道：各まとまりへ送るチップの列（並びは下のまとまりと同じ。入り切らなければ折り返す） */
+.st-jump{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-2);margin-bottom:calc(var(--sp-2) * -1)}
+.st-head{font-family:var(--hand);font-size:var(--fs-16);letter-spacing:var(--ls-head);line-height:var(--lh-tight);color:var(--ink)}
+.st-subhead{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:var(--sp-4);font-size:var(--fs-13);font-weight:500;letter-spacing:var(--ls-ui);color:var(--ink-soft)}
+.st-count{font-size:var(--fs-12);font-weight:400;color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.st-lead{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
+.st-card{padding:0;overflow:hidden}
+/* 行：左に題と添え書き、右に操作 */
+.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4);min-height:var(--h-lg);padding:var(--sp-3) var(--sp-4)}
+.st-row+.st-row,.st-fold+.st-fold{border-top:1px solid var(--line)}
+.st-row-main{flex:1 1 8em;min-width:0}   /* 題が 8em を切るほど狭いときは、操作を次の行へ落とす（題を 1 字ずつ縦に折らない） */
+.st-row-title{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink)}
+.st-row-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute);margin-top:2px}
+.st-badge{margin-left:var(--sp-2)}
+.st-time{flex-shrink:0;width:auto;min-width:7.5em;text-align:center}
+/* ボタン・注記の段 */
+.st-block{display:flex;flex-direction:column;gap:var(--sp-3);padding:0 var(--sp-4) var(--sp-4)}
+.st-block .field-hint{margin-top:0}
+.st-last{font-size:var(--fs-13);line-height:var(--lh-ui);color:var(--ink-soft)}
+.st-dates{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.st-dates>div{flex:1 1 9.5em;min-width:0}
+.st-dates .field{min-width:0;max-width:100%}
+/* 押すとひらく 1 行（お願いの文・角度） */
+.st-fold>summary{
+  list-style:none;display:flex;align-items:center;gap:var(--sp-3);
+  min-height:var(--h-lg);padding:var(--sp-2) var(--sp-4);
+  user-select:none;-webkit-user-select:none;
+  transition:background-color var(--dur-1) var(--ease-out);
+}
+.st-fold>summary::-webkit-details-marker{display:none}
+.st-fold>summary::after{
+  content:"";flex-shrink:0;width:8px;height:8px;margin:0 var(--sp-1) 4px;
+  border-right:1.5px solid var(--control);border-bottom:1.5px solid var(--control);
+  rotate:45deg;transition:rotate var(--dur-2) var(--ease-out),margin var(--dur-2) var(--ease-out);
+}
+.st-fold[open]>summary::after{rotate:-135deg;margin-bottom:-4px}
+.st-fold>summary:active{background:var(--press)}
+.st-fold>summary:focus-visible{outline-offset:-2px;border-radius:var(--r-md)}
+.st-fold-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.st-fold-title{font-size:var(--fs-15);line-height:var(--lh-ui);color:var(--ink)}
+.st-fold-sub{font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute)}
+.st-fold-body{padding:0 var(--sp-4) var(--sp-3)}
+.st-fold-body .field-label:not(:first-child){margin-top:var(--sp-3)}
+.st-prompt{font-size:var(--fs-16);line-height:var(--lh-ui);min-height:calc(var(--h-md) * 2.5);max-height:min(60dvh, 28em);overflow-y:auto}
+/* 保存の合図（お知らせの代わりに、欄の下へ短く） */
+.st-state{display:block;min-height:1.6em;margin-top:var(--sp-1);font-size:var(--fs-12);line-height:var(--lh-ui);color:var(--ink-mute);opacity:0;transition:opacity var(--dur-2) var(--ease-out)}
+.st-state.is-on{opacity:1}
+.st-fold-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-top:var(--sp-1)}
+.st-fold-foot .st-state{margin-top:0;flex:1;min-width:0}
+.st-fold-foot .btn{margin-right:calc(var(--sp-3) * -1)}
+.st-tail{display:flex;justify-content:flex-end}
+.st-tail .btn{margin-right:calc(var(--sp-3) * -1)}
+/* 添え書きの奥（ログインできないとき） */
+.st-more>summary{display:inline-flex;align-items:center;min-height:var(--tap);font-size:var(--fs-12);color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.st-more>summary::-webkit-details-marker{display:none}
+.st-more>summary{list-style:none}
+.st-about{font-size:var(--fs-12);line-height:1.8;color:var(--ink-mute)}
+@media (hover:hover){
+  .st-fold>summary:hover{background:var(--hover)}
+  .st-more>summary:hover{color:var(--ink)}
+}
+/* 600px 以上の窓：中身が増えても窓が伸び縮みしないよう、背を決めておく */
+@media (min-width:600px){
+  #settingsSheet{height:min(86dvh, 780px)}
+}
+/* 背の低い画面（横向きのスマホ）：頭を詰める */
+@media (max-height:500px){
+  #settingsSheet .sheet-head{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+  #settingsSheet .sheet-body{padding-top:var(--sp-4)}
+  .st-body{gap:var(--sp-6)}
+}
+@media (min-width:600px) and (max-height:500px){
+  #settingsSheet{height:calc(100dvh - var(--sp-4));max-height:calc(100dvh - var(--sp-4))}
+}
+@media (forced-colors:active){
+  .st-fold>summary::after{border-color:CanvasText}
+}
+}

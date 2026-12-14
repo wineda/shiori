@@ -1,0 +1,1399 @@
+{
+ "app": "fumi nav scenario",
+ "now": "2026-12-12T21:10:00+09:00",
+ "timezone": "Asia/Tokyo",
+ "sessions": {
+  "スマホ：検索と日めくり": [
+   {
+    "step": "起動",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "ことばで探すをひらく",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": true,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": "search"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "探す：ノート",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": true,
+     "results": 1,
+     "detail": null,
+     "installHint": false,
+     "typing": "search"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "探す：スマホ（追伸にも当たる）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": true,
+     "results": 1,
+     "detail": null,
+     "installHint": false,
+     "typing": "search"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "探す：見つからないことば",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": true,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": "search"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "探す：ノート → 1 件目へ飛ぶ",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-09",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "‹ 前の日",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-08",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "› 次の日 ×2",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-10",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "きょうへ戻る",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "› はきょうで止まる",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "右へ払う＝前の日",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-11",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "左へ払う＝次の日",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "斜めに払う（めくらない）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "きょうから左へ払う（未来へは行かない）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "遠い過去日（記録なし）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-01-05",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "振り返り（過去日・記録なし）",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-01-05",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "振り返りで › 次の日",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-01-06",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "振り返りで右へ払う",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-01-05",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "振り返りからきょうへ",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "呟きへ戻る（選択日は共有）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   }
+  ],
+  "スマホ：履歴と絵日記": [
+   {
+    "step": "履歴",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "日の詳細（3 日前）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月9日 (水)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "詳細を右へ払う（前の記録日）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月8日 (火)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "詳細を左へ払う（もとの日へ）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月9日 (水)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "詳細を左へ払う（次の記録日）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月10日 (木)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "詳細をとじる",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "この月の絵日記",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "絵日記を取り込む（下絵と 2 枚に）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "取り込んでいます…",
+     "絵日記を貼りました"
+    ],
+    "changes": [
+     "+ .journal:enikki:2026-12 = {\"img\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABK…（全1068文字 sha1:93445f2cbf6c）"
+    ]
+   },
+   {
+    "step": "2 枚表示",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "絵日記の画像ビューアをひらく",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": true,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [],
+    "result": true
+   },
+   {
+    "step": "画像ビューアをとじる",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "下絵のタブ",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "シートをとじる",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "前の月",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "前の月の絵日記",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十一月の絵日記",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "とじて来月へ",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   }
+  ],
+  "スマホ：断る分岐": [
+   {
+    "step": "3 日後のわたしへ文を出しておく",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "あしたへ文を出しました"
+    ],
+    "changes": [
+     "~ .journal:day:2026-12-12.reflection: null -> {\"savedAt\":1797077460000,\"text\":\"nav：振り返り\"}",
+     "+ .journal:letters.6 = {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"nav：3 日後への文\",\"to\":\"2026-12-15\",\"ts\":1797077460000}"
+    ]
+   },
+   {
+    "step": "届いた文をひらいて、たたむ",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [
+     "+ .journal:letters.0.readAt = 1797077520000"
+    ]
+   },
+   {
+    "step": "次に届いたこころみの文をひらく",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [
+     "+ .journal:letters.5.readAt = 1797077580000"
+    ]
+   },
+   {
+    "step": "こころみの結果をのこす",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "こころみの結果をのこしました"
+    ],
+    "changes": [
+     "+ .journal:letters.5.reply = {\"day\":\"2026-12-12\",\"text\":\"nav：やってみた\",\"ts\":1797077640000}"
+    ]
+   },
+   {
+    "step": "つづきを 3 日後へ結ぶ（すでに文があるので断られる）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "12月15日には、すでに文が結ばれています"
+    ],
+    "changes": []
+   },
+   {
+    "step": "つづきを 7 日後へ結ぶ",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "12月19日のわたしへ、つづきを結びました"
+    ],
+    "changes": [
+     "+ .journal:letters.5.relayTo = \"2026-12-19\"",
+     "+ .journal:letters.7 = {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\",\"to\":\"2026-12-19\",\"ts\":1797077760000}"
+    ]
+   },
+   {
+    "step": "文箱：空のまま仕舞う（断られる）",
+    "ui": {
+     "screen": "fubako",
+     "day": "2026-12-12",
+     "sheet": "fubako",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "本文が空です"
+    ],
+    "changes": []
+   },
+   {
+    "step": "文箱のシートをとじる",
+    "ui": {
+     "screen": "fubako",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "設定：角度 d1 のプロンプトを空にする",
+    "ui": {
+     "screen": "fubako",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "角度を保存しました"
+    ],
+    "changes": [
+     "~ .journal:settings.anglePrompts.0.text: \"気持ちが動いた瞬間を拾って。\" -> \"\""
+    ]
+   },
+   {
+    "step": "うつろい：空の角度で読み解きを頼む（断られる）",
+    "ui": {
+     "screen": "utsuroi",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "この角度のプロンプトが空です。設定で書いてください"
+    ],
+    "changes": []
+   },
+   {
+    "step": "うつろい：記録の無い期間",
+    "ui": {
+     "screen": "utsuroi",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "履歴：記録の無い月の絵日記をAIへ（断られる）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "一月の絵日記",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "この月に記録がありません"
+    ],
+    "changes": []
+   },
+   {
+    "step": "履歴：来月の下絵を、願いが空のままAIへ（断られる）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "detail",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "一月の下絵",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "願いをひとこと書いてください"
+    ],
+    "changes": []
+   },
+   {
+    "step": "シートをとじて今月へ",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "設定：記録の無い期間を書き出す（断られる）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "settings",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "この期間に記録がありません"
+    ],
+    "changes": []
+   },
+   {
+    "step": "設定：保存できない環境でバックアップ（コピーに切り替わる）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "settings",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "（コピー 6965 文字）",
+     "保存できない環境のためコピーしました"
+    ],
+    "changes": []
+   },
+   {
+    "step": "設定：保存できない環境で書き出し（コピーに切り替わる）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "settings",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "（コピー 1469 文字）",
+     "保存できない環境のためコピーしました"
+    ],
+    "changes": []
+   },
+   {
+    "step": "復元：ファイルを選んで、やめる（何も変わらない）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": "settings",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "復元：旧アプリ形式で上書き",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [
+     "上書きで復元しました"
+    ],
+    "changes": [
+     "- .journal:day:2026-11-08 (was {\"murmurs\":[{\"id\":\"m17940960000000\",\"text\":\"先月の記録。月送りの確認用。\",\"time\":\"09:00\",\"ts\":1794096000000}],\"reflection\":{\"savedAt\":1794139200000,\"text\":\"先月の振り返り。\"}})",
+     "- .journal:day:2026-11-22 (was {\"murmurs\":[{\"id\":\"m17953164000000\",\"text\":\"ひと月前のわたしは、なにを考えていたっけ。\",\"time\":\"12:00\",\"ts\":1795316400000}],\"reflection\":{\"savedAt\":1795348800000,\"text\":\"月のはじめ。今月はゆっくり歩くことにする。\"}})",
+     "- .journal:day:2026-11-30 (was {\"murmurs\":[{\"id\":\"m17959896000000\",\"text\":\"早起き成功。\",\"time\":\"07:00\",\"ts\":1795989600000}],\"reflection\":null})",
+     "- .journal:day:2026-12-03 (was {\"murmurs\":[{\"id\":\"m17962740000000\",\"text\":\"企画が通った。\",\"time\":\"14:00\",\"ts\":1796274000000},{\"id\":\"m17962743000001\",\"text\":\"うれしいより先に、ほっとした。\",\"time\":\"14:05\",\"ts\":1796274300000},{\"id\":\"m17962956000002\",\"text\":\"祝杯。\",\"time\":\"20:00\",\"ts\":1796295600000},{\"id\":\"m17963070000003\",\"text\":\"飲みすぎた。\",\"time\":\"23:10\",\"…（全467文字 sha1:8b892dcf5e27）)",
+     "- .journal:day:2026-12-06 (was {\"murmurs\":[{\"id\":\"m17965143000000\",\"text\":\"朝ごはんをちゃんと食べた。\",\"time\":\"08:45\",\"ts\":1796514300000}],\"reflection\":{\"savedAt\":1796558400000,\"text\":\"淡々とした日。それでいい。\"}})",
+     "- .journal:day:2026-12-07 (was {\"murmurs\":[{\"id\":\"m17966094600000\",\"text\":\"同僚に「助かった」と言われた。\",\"time\":\"11:11\",\"ts\":1796609460000},{\"id\":\"m17966376000001\",\"text\":\"走った。3キロ。\",\"time\":\"19:00\",\"ts\":1796637600000},{\"id\":\"m17966502000002\",\"text\":\"眠い。\",\"time\":\"22:30\",\"ts\":1796650200000}],\"reflection\":null})",
+     "- .journal:day:2026-12-09 (was {\"murmurs\":[{\"id\":\"m17967762000000\",\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"source\":\"hand\",\"text\":\"ノートに書いたものを写した。\",\"time\":\"09:30\",\"ts\":1796776200000},{\"id\":\"m17968075200001\",\"text\":\"夕焼けがきれいで、立ち止まった。\",\"time\":\"18:1…（全527文字 sha1:76c640adc47d）)",
+     "~ .journal:day:2026-12-10.murmurs.0.id: \"m17968644000000\" -> \"101\"",
+     "~ .journal:day:2026-12-10.murmurs.0.text: \"雨。傘を忘れて、コンビニで買った。\" -> \"旧アプリの呟き\"",
+     "~ .journal:day:2026-12-10.murmurs.0.time: \"10:00\" -> \"08:07\"",
+     "~ .journal:day:2026-12-10.murmurs.0.ts: 1796864400000 -> 1796857620000",
+     "+ .journal:day:2026-12-10.murmurs.0.source = \"import\"",
+     "- .journal:day:2026-12-10.murmurs.1 (was {\"id\":\"m1796871600000L\",\"late\":true,\"text\":\"そういえば昼に食べた蕎麦がおいしかった。\",\"time\":\"✎\",\"ts\":1796871600000})",
+     "~ .journal:day:2026-12-10.reflection: {\"savedAt\":1796905800000,\"text\":\"雨の一日。予定はずれたけれど、蕎麦屋に入れたのはよかった。\"} -> null",
+     "- .journal:day:2026-12-11 (was {\"murmurs\":[{\"id\":\"m17969437800000\",\"text\":\"電車で本を読めた。ひさしぶり。\",\"time\":\"08:03\",\"ts\":1796943780000},{\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e2\",\"result\":true,\"text\":\"30分早く眠れた。朝がらくだった。\",\"ts\":1797029400000}],\"id\":\"m17969628000001\",\"kokoromi\":true,\"text\":\"寝る前のスマホをやめてみる。\",\"time\":\"13:20\",\"ts\":1796962800000},{\"i…（全517文字 sha1:76b398c9fc97）)",
+     "- .journal:day:2026-12-12 (was {\"murmurs\":[{\"id\":\"m17970289200000\",\"text\":\"起きたら窓が白かった。霜。\",\"time\":\"07:42\",\"ts\":1797028920000},{\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e1\",\"text\":\"半分言えたなら上出来だったと思う。\",\"ts\":1797046200000}],\"id\":\"m17970345000001\",\"text\":\"朝の会議、言いたいことの半分しか言えなかった。\",\"time\":\"09:15\",\"ts\":1797034500000},{\"id\":\"m17970447000002\",\"k…（全525文字 sha1:cac0ba0c6d13）)",
+     "- .journal:enikki:2026-11 (was {\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"ts\":1796814000000})",
+     "- .journal:fubako (was [{\"from\":\"うつろい・今週\",\"id\":\"f1\",\"text\":\"# 今週の読み解き\\n\\n今週は **小さな回復** がいくつも見えました。\\n\\n- 電車で本を読めたこと\\n- 外を歩いてみる、というこころみ\\n\\n> 半分言えたなら上出来だったと思う。\\n\\nこの追伸に、いまのあなたの優しさが出ています。\",\"title\":\"今週の読み解き\",\"ts\":1796995800000},{\"from\":\"うつろい・今月・問いだけ返す\",\"id\":\"f2\",\"text\":\"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、ほかの日と何が違いま…（全439文字 sha1:395404a74d3b）)",
+     "- .journal:insight:custom:2026-12-03:2026-12-09 (was {\"at\":1796860800000,\"text\":\"この期間は、企画が通った日を境に言葉がやわらいでいます。\"})",
+     "- .journal:insight:month:2026-12-12:a:d8 (was {\"at\":1797030300000,\"text\":\"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、何が違いましたか。\"})",
+     "- .journal:insight:week:2026-12-12 (was {\"at\":1797030000000,\"text\":\"## 今週の流れ\\n\\n週の前半は雨と会議で **すこし重たく**、後半は本や散歩で息を整えていました。\\n\\n- 前の週より、呟きの数が増えています\\n- 「ほっとした」「落ち着いた」という言葉が目立ちます\"})",
+     "- .journal:letters (was [{\"from\":\"2026-12-11\",\"readAt\":1797077520000,\"text\":\"会議の前に、言いたいことを一行だけ書いておいて。\\nそれだけで、たぶん違う。\",\"to\":\"2026-12-12\",\"ts\":1796994600000},{\"from\":\"2026-12-10\",\"readAt\":1796941800000,\"reply\":{\"day\":\"2026-12-11\",\"text\":\"持って出た。降らなかったけど、安心して歩けた。\",\"ts\":1796986800000},\"text\":\"傘を持って出ること。\",\"to\":\"2026-12-11\",\"ts\":1…（全1196文字 sha1:3769adace09d）)",
+     "- .journal:settings (was {\"anglePrompts\":[{\"id\":\"d1\",\"name\":\"感情の波\",\"text\":\"\"},{\"id\":\"d8\",\"name\":\"問いだけ返す\",\"text\":\"問いを3つだけ返して。\"},{\"id\":\"u1\",\"name\":\"自作の角度\",\"text\":\"自作のお願い。\"},{\"id\":\"d9\",\"name\":\"カーネギーの視点\",\"text\":\"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切り…（全1010文字 sha1:aef28cce6f0c）)",
+     "- .journal:shitae:2026-12 (was {\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"ts\":1795345200000,\"wish\":\"ゆっくり歩く。よく眠る。\"})",
+     "+ .journal:day:2026-11-02 = {\"murmurs\":[{\"id\":\"102\",\"source\":\"import\",\"text\":\"同じ日\",\"time\":\"07:00\",\"ts\":1793570400000},{\"id\":\"leg1793631540000-1\",\"source\":\"import\",\"text\":\"id なし\",\"time\":\"23:59\",\"ts\":1793631540000}],\"reflection\":{\"savedAt\":123,\"source\":\"import\",\"text\":\"よかったこと\\nできた\\n\\n気づき\\n気づいた\"}}"
+    ],
+    "result": {
+     "accepted": true,
+     "desc": "別アプリのバックアップを変換して、2 日分（呟き 3 件・振り返り 1 件）（11月15日 (水) 書き出し）を取り込みます。 睡眠・歩数の記録 2 件は対応する項目がないため取り込みません。"
+    }
+   },
+   {
+    "step": "上書きのあとの呟き（2 日前）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-10",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [],
+    "result": {
+     "feed": [
+      "101"
+     ]
+    }
+   },
+   {
+    "step": "上書きのあとの振り返り（40 日前）",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-11-02",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [],
+    "result": {
+     "reflection": "よかったこと\nできた\n\n気づき\n気づいた"
+    }
+   }
+  ],
+  "PC：キー操作": [
+   {
+    "step": "起動（PC）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "← 前の日",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-11",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "← → →（きょうで止まる）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "N で呟きの入力欄へ",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": "murmur"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "入力中の ← はめくらない",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": "murmur"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "入力を消してフォーカスを外す",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "履歴（2 分割・右にきょう）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月12日 (土)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "履歴で ←（前の記録日）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月11日 (金)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "履歴で ← ← →",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月10日 (木)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "カレンダーの日を押す（9 日前）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "12月3日 (木)",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "絵日記（右の欄）",
+    "ui": {
+     "screen": "history",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": "十二月",
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "履歴から N（呟きへ移って入力欄）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": "murmur"
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "振り返りで ←",
+    "ui": {
+     "screen": "reflect",
+     "day": "2026-12-11",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "/ でことばで探す（新しい版だけ。改修前は何も起きない）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-11",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "Esc で探すのをやめる",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-11",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "文箱：便りをひらいて Esc",
+    "ui": {
+     "screen": "fubako",
+     "day": "2026-12-11",
+     "sheet": "fubako",
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   }
+  ],
+  "インストール案内": [
+   {
+    "step": "起動直後（案内は出ていない）",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "ブラウザが追加できると知らせる → 少しして案内が出る",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": true,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": []
+   },
+   {
+    "step": "「追加」を押す",
+    "ui": {
+     "screen": "murmur",
+     "day": "2026-12-12",
+     "sheet": null,
+     "viewer": false,
+     "confirm": false,
+     "search": false,
+     "results": 0,
+     "detail": null,
+     "installHint": false,
+     "typing": null
+    },
+    "toasts": [],
+    "changes": [],
+    "result": {
+     "prompted": 1,
+     "seen": "1"
+    }
+   }
+  ]
+ }
+}

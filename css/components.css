@@ -1,0 +1,419 @@
+/* 共通部品（1 役割 = 1 実装）。画面固有の CSS から同じ役割の部品を作り直さないこと。
+   動き（開閉・Esc・フォーカス・Undo など）は js/ui/kit.js が持つ。ここは見た目だけ。
+
+   ■ ボタン  <button class="btn btn--primary">のこす</button>
+     種類：.btn--primary（主＝栞紅の塗り。1 画面・1 シートに 1 つ）／.btn--secondary（副＝輪郭）／.btn--quiet（静＝文字だけ）
+     大きさ：既定（高さ 44px）／.btn--sm（見た目 32px・当たり 44px）。.btn--block で横いっぱい。
+     無効（disabled / aria-disabled="true"）は「輪郭だけ＋読める文字色」。「消す」は .btn--quiet（栞紅にしない）。
+   ■ アイコンボタン  <button class="icon-btn" aria-label="設定"><svg class="ico">…</svg></button>
+     見た目は 24px のアイコン、当たりは 44×44。aria-label 必須。アイコンは <svg class="ico"><use href="#i-…"/></svg>（index.html 冒頭の symbol）。
+   ■ 入力欄  <input class="field"> / <textarea class="field"> / <select class="field">
+     枠を持つ器の中に素の入力を置くときは、器に .field-box（:focus-within で同じフォーカス表現）。文字は 16px 以上。
+     フォーカスの表現は 1 通り：枠が紅＋にじみ（--ring）に加えて、キーボードで入ったとき（:focus-visible）はボタンと同じ輪（2px の --focus）。
+     .field-box は中の入力が :focus-visible のとき器に輪を付ける。強制カラーでは輪を Highlight で描く。
+   ■ カード  .card（便箋そのもの：届いた文・書く欄・便り）／.card--quiet（線なしの沈んだ面：素材の一覧）／.card--dashed（空の器）
+   ■ リスト行  .list-row（左に印、中に .list-row-main（.list-row-title / .list-row-sub）、右に操作）。押せる行は <button class="list-row">。
+   ■ 小見出し  <h2 class="section-label">きょうの呟き</h2>（罫を引くなら data-rule）
+   ■ バッジ  .badge（墨）／.badge--accent（紅の輪郭：こころみ）
+   ■ チップ  <button class="chip" aria-pressed="false">（選べる小さな札。選択中は aria-pressed="true"）
+   ■ セグメント  <div class="segmented" role="group" aria-label="…"><button aria-pressed="true">今週</button>…</div>
+                 項目の長さがまちまちなら .segmented--fit（幅を文字数に合わせる。入り切らないときだけ段を分ける）
+   ■ スイッチ  <button class="switch" role="switch" aria-checked="false" aria-label="…"></button>
+   ■ シート  <dialog class="sheet" id="…" aria-labelledby="…">
+               <div class="sheet-grip" aria-hidden="true"></div>
+               <header class="sheet-head"><div class="sheet-titles"><h2 class="sheet-title" id="…" tabindex="-1">…</h2><p class="sheet-sub">…</p></div>
+                 <button class="icon-btn" data-sheet-close aria-label="とじる">…</button></header>
+               <div class="sheet-body">…</div>
+               <footer class="sheet-foot">…</footer>（任意。主ボタンを常に届く位置に置くとき）
+             </dialog>
+     スマホ＝下からのシート、600px 以上＝中央の窓（暗い配色では縁に罫 1 本＝--window-line。確認ダイアログも同じ）。.sheet--full でスマホは全画面（設定）。開閉は kit.openSheet(el) / kit.closeSheet()。
+   ■ 確認ダイアログ  kit.confirmDialog({title, body, actions}) が <dialog class="dialog"> を組み立てる（不可逆で稀な操作だけ）。
+   ■ 画像ビューア  <dialog class="viewer">。kit.openViewer(src, alt)。背面は不透明（--viewer-bg）。
+   ■ トースト  kit.toast(msg) / kit.toast(msg, {action:{label, run}})。要素は kit が作る（.toast）。
+               置き場所は枠が決める：--toast-bottom（下からの高さ。下端に固定の帯がある画面は、帯の高さを --bar-h に入れるとそのぶん上がる）と
+               --toast-shift（本文の列の中央へ寄せる横ずれ。css/shell.css）。シート・確認の上では窓の中央。
+   ■ 空状態  <div class="empty"><p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから…</p></div>
+               下に操作を置くときは <div class="empty-actions"> に .btn を入れる。
+   ■ 検索欄  <div class="field-box search-field"><svg class="ico">…</svg><input type="search" …>
+               <button class="icon-btn" aria-label="探すことばを消す" hidden>…</button></div>
+             消すボタンは中身があるときだけ出す（ブラウザ既定の × は消してある）。
+   ■ 読む本文（Markdown）  <div class="md">${raw(mdToHtml(text))}</div>
+             AI の文章をペン字で読む（文箱・うつろい）。見出し・箇条書き・引用・コード・表・罫に対応。表とコードは横にスクロールする。
+   ■ 手順  <ol class="steps"><li class="step"><h3 class="step-title"><span class="step-num" aria-hidden="true">1</span>…</h3>…</li>…</ol>
+             番号つきの流れ（AI 共有シート）。済んだ手順は li に .is-done（番号の丸が塗られ、数字が ✓ に替わる）。
+             読み上げ用に、見出しの末尾へ <span class="visually-hidden step-done">（済み）</span> を置いておく（.is-done のときだけ読まれる）。
+   ■ シートの操作列  <footer class="sheet-foot"><div class="sheet-actions">[消す（.btn--quiet）] <span class="sheet-actions-gap"></span> [副] [主]</div></footer>
+             右端が主ボタン。左に離して置くもの（消す）との間に .sheet-actions-gap。 */
+
+@layer components{
+
+/* ---------- ボタン ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);
+  min-height:var(--h-md);padding:0 var(--sp-5);
+  border:1px solid transparent;border-radius:var(--r-full);
+  font-size:var(--fs-15);font-weight:500;letter-spacing:var(--ls-ui);line-height:var(--lh-tight);text-align:center;
+  color:var(--ink);background:transparent;
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out),opacity var(--dur-1) var(--ease-out),transform var(--dur-1) var(--ease-out);
+  position:relative;flex-shrink:0;
+}
+.btn:active:not(:disabled,[aria-disabled="true"]){transform:scale(.97);opacity:.86}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn--secondary{background:var(--card);border-color:var(--control);color:var(--ink)}
+.btn--quiet{color:var(--ink-soft);padding:0 var(--sp-3)}
+.btn--sm{min-height:var(--h-sm);padding:0 var(--sp-4);font-size:var(--fs-13)}
+.btn--sm.btn--quiet{padding:0 var(--sp-3)}
+/* 見た目が小さいボタンも、当たり判定は 44px */
+.btn--sm::after{content:"";position:absolute;left:0;right:0;top:50%;height:var(--tap);transform:translateY(-50%)}
+.btn--block{display:flex;width:100%;border-radius:var(--r-md);min-height:var(--h-lg)}
+.btn--sm.btn--block{min-height:var(--h-md)}
+.btn .ico{width:20px;height:20px}
+.btn:disabled,.btn[aria-disabled="true"]{
+  background:transparent;border-color:var(--line-strong);color:var(--ink-mute);cursor:default;
+}
+.btn--quiet:disabled,.btn--quiet[aria-disabled="true"]{border-color:transparent;color:var(--decor)}
+@media (hover:hover){
+  .btn--primary:hover:not(:disabled,[aria-disabled="true"]){background:color-mix(in srgb, var(--accent) 90%, var(--ink))}
+  .btn--secondary:hover:not(:disabled,[aria-disabled="true"]){background:var(--surface);border-color:var(--ink-mute)}
+  .btn--quiet:hover:not(:disabled,[aria-disabled="true"]){background:var(--hover);color:var(--ink)}
+}
+
+/* ---------- アイコンボタン（当たり 44×44） ---------- */
+.icon-btn{
+  width:var(--tap);height:var(--tap);flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;color:var(--ink-soft);
+  transition:background-color var(--dur-1) var(--ease-out),color var(--dur-1) var(--ease-out),transform var(--dur-1) var(--ease-out);
+}
+.icon-btn:active:not(:disabled){background:var(--press);transform:scale(.94)}
+.icon-btn:disabled{color:var(--decor)}
+.icon-btn[aria-pressed="true"]{color:var(--accent)}
+@media (hover:hover){ .icon-btn:hover:not(:disabled){background:var(--hover);color:var(--ink)} }
+
+/* ---------- 入力欄 ---------- */
+.field{
+  display:block;width:100%;min-height:var(--h-md);
+  padding:10px var(--sp-3);
+  font-size:var(--fs-16);line-height:var(--lh-ui);color:var(--ink);
+  background:var(--card);border:1px solid var(--control);border-radius:var(--r-md);
+  transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out);
+}
+textarea.field{min-height:calc(var(--h-md) * 2);line-height:var(--lh-body)}
+select.field{appearance:none;-webkit-appearance:none;padding-right:var(--sp-8);
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-mute) 50%),linear-gradient(135deg,var(--ink-mute) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.field:focus,.field-box:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
+.field:focus-visible,.field-box:has(:is(input,textarea):focus-visible){outline:2px solid var(--focus);outline-offset:1px}
+/* 枠を持つ器（中の入力は素のまま） */
+.field-box{
+  display:flex;align-items:center;gap:var(--sp-2);
+  background:var(--card);border:1px solid var(--control);border-radius:var(--r-md);
+  transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out);
+}
+.field-box :where(input,textarea){flex:1;min-width:0;border:none;background:none;font-size:var(--fs-16)}
+.field-box :where(input,textarea):focus-visible{outline:none}
+.field-label{display:block;font-size:var(--fs-13);color:var(--ink-soft);margin-bottom:var(--sp-2)}
+.field-hint{font-size:var(--fs-12);color:var(--ink-mute);line-height:var(--lh-ui);margin-top:var(--sp-2)}
+
+/* ---------- カード ---------- */
+.card{background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:var(--sp-4)}
+.card--quiet{background:var(--sunken);border-color:transparent}
+.card--dashed{background:var(--surface);border-style:dashed;border-color:var(--control)}
+
+/* ---------- リスト行 ---------- */
+.list-row{
+  display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:var(--tap);
+  padding:var(--sp-3) var(--sp-4);text-align:left;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);
+  transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out);
+}
+.list-row-main{flex:1;min-width:0}
+.list-row-title{font-size:var(--fs-15);color:var(--ink)}
+.list-row-sub{font-size:var(--fs-12);color:var(--ink-mute)}
+button.list-row:active,a.list-row:active{background:var(--press)}
+@media (hover:hover){ button.list-row:hover,a.list-row:hover{border-color:var(--line-strong);background:var(--card)} }
+
+/* ---------- 小見出し ---------- */
+.section-label{
+  display:flex;align-items:center;gap:var(--sp-3);
+  font-size:var(--fs-12);font-weight:400;letter-spacing:.08em;color:var(--ink-mute);
+}
+.section-label[data-rule]::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ---------- バッジ ---------- */
+.badge{
+  display:inline-flex;align-items:center;gap:var(--sp-1);
+  font-size:var(--fs-12);line-height:1.5;letter-spacing:.02em;color:var(--ink-soft);
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-xs);padding:0 6px;
+  vertical-align:middle;white-space:nowrap;
+}
+.badge--accent{color:var(--accent);border-color:var(--accent-line);background:transparent}
+
+/* ---------- チップ ---------- */
+.chip{
+  display:inline-flex;align-items:center;gap:var(--sp-2);position:relative;
+  min-height:var(--h-sm);padding:0 var(--sp-4);
+  font-size:var(--fs-13);letter-spacing:var(--ls-ui);color:var(--ink-soft);
+  background:var(--surface);border:1px solid var(--control);border-radius:var(--r-full);
+  transition:background-color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out);
+}
+.chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:var(--tap);transform:translateY(-50%)}
+.chip:active{background:var(--press)}
+.chip[aria-pressed="true"],.chip.is-selected{color:var(--accent);border-color:var(--accent);background:var(--card);font-weight:500}
+@media (hover:hover){ .chip:hover{border-color:var(--ink-mute)} }
+
+/* ---------- セグメント ---------- */
+.segmented{
+  display:flex;gap:var(--sp-1);padding:var(--sp-1);
+  background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-md);
+}
+.segmented>button{
+  flex:1;min-height:36px;padding:0 var(--sp-2);position:relative;
+  font-size:var(--fs-13);color:var(--ink-soft);border-radius:var(--r-sm);border:1px solid transparent;
+  transition:background-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out);
+}
+.segmented>button::after{content:"";position:absolute;left:0;right:0;top:50%;height:var(--tap);transform:translateY(-50%)}
+.segmented>button:is([aria-pressed="true"],[aria-checked="true"],.sel){
+  background:var(--card);color:var(--accent);font-weight:500;border-color:var(--line-strong);box-shadow:var(--shadow-1);
+}
+/* 項目の長さがまちまちのとき：幅を文字数に合わせる（項目の中では折り返さない。入り切らないときだけ段を分ける） */
+.segmented--fit{flex-wrap:wrap}
+.segmented--fit>button{flex:1 1 auto;white-space:nowrap}
+
+/* ---------- スイッチ ---------- */
+.switch{
+  width:48px;height:28px;flex-shrink:0;position:relative;
+  border-radius:var(--r-full);background:var(--control);
+  transition:background-color var(--dur-2) var(--ease-out);
+}
+.switch::before{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:var(--tap);transform:translateY(-50%)}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:var(--knob);box-shadow:var(--shadow-1);
+  transition:transform var(--dur-2) var(--ease-out);
+}
+.switch[aria-checked="true"]{background:var(--accent)}
+.switch[aria-checked="true"]::after{transform:translateX(20px);background:var(--on-accent)}
+
+/* ---------- 空状態 ---------- */
+.empty{text-align:center;color:var(--ink-mute);font-size:var(--fs-13);line-height:1.9;padding:calc(var(--sp-10) + var(--sp-1)) var(--sp-5)}
+.empty-title{font-family:var(--hand);font-size:var(--fs-16);color:var(--ink-soft);margin-bottom:var(--sp-2)}
+
+/* ---------- シート／窓（<dialog>） ---------- */
+dialog.sheet{
+  position:fixed;inset:auto 0 0 0;margin:0;width:100%;
+  max-height:calc(100dvh - var(--safe-t) - var(--sp-10));
+  flex-direction:column;overflow:hidden;
+  background:var(--paper);color:var(--ink);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;
+  box-shadow:var(--shadow-3);
+  overscroll-behavior:contain;
+}
+/* 動きの時間：スマホの下からのシートは 開く --dur-3／閉じる --dur-2（動く距離が長い）。
+   窓（600px 以上のシート）と確認ダイアログは 開く --dur-2／閉じる --dur-1（背面の暗がりも同じ時間）。 */
+dialog.sheet[open]{display:flex;animation:sheet-up var(--dur-3) var(--ease-out)}
+dialog.sheet::backdrop,dialog.dialog::backdrop{background:var(--scrim)}
+dialog.sheet[open]::backdrop,dialog.dialog[open]::backdrop{animation:fade-in var(--dur-3) var(--ease-out)}
+dialog.sheet.is-closing{animation:sheet-down var(--dur-2) var(--ease-in) forwards}
+dialog.sheet.is-closing::backdrop,dialog.dialog.is-closing::backdrop{animation:fade-out var(--dur-2) var(--ease-in) forwards}
+dialog.sheet.is-dragging{animation:none;transition:none}
+dialog.sheet.is-settling{animation:none;transition:translate var(--dur-2) var(--ease-out)}
+.sheet-grip{
+  flex-shrink:0;width:40px;height:4px;border-radius:var(--r-full);background:var(--line-strong);
+  margin:var(--sp-2) auto 0;
+}
+.sheet-head{
+  flex-shrink:0;display:flex;align-items:flex-start;gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-2) var(--sp-3) var(--gutter);
+  border-bottom:1px solid var(--line);
+  touch-action:none;   /* ここから下へ引くと閉じる（本文のスクロールとは別の場所） */
+}
+.sheet-titles{flex:1;min-width:0;padding-top:var(--sp-2)}
+.sheet-title{font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:var(--ls-head);line-height:var(--lh-tight)}
+.sheet-sub{font-size:var(--fs-12);color:var(--ink-mute);margin-top:2px}
+.sheet-sub:empty{display:none}
+.sheet-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:var(--sp-5) var(--gutter) calc(var(--sp-8) + var(--safe-b));
+}
+.sheet-foot{
+  flex-shrink:0;padding:var(--sp-3) var(--gutter) calc(var(--sp-3) + var(--safe-b));
+  border-top:1px solid var(--line);background:var(--paper);
+}
+@media (max-width:599px){
+  dialog.sheet.sheet--full{height:100dvh;max-height:100dvh;border-radius:0}
+  dialog.sheet.sheet--full .sheet-head{padding-top:calc(var(--sp-2) + var(--safe-t))}
+  dialog.sheet.sheet--full .sheet-grip{display:none}
+}
+/* 600px 以上：中央の窓 */
+@media (min-width:600px){
+  dialog.sheet{
+    inset:0;margin:auto;width:min(600px, calc(100vw - var(--sp-12)));height:fit-content;
+    max-height:min(86dvh, 780px);border-radius:var(--r-lg);
+  }
+  dialog.sheet{border:1px solid var(--window-line)}   /* 暗い配色では、暗くした背面との境に罫を 1 本（明るい配色では透明） */
+  dialog.sheet[open]{animation-name:window-in;animation-duration:var(--dur-2)}
+  dialog.sheet.is-closing{animation-name:window-out;animation-duration:var(--dur-1)}
+  dialog.sheet[open]::backdrop{animation-duration:var(--dur-2)}
+  dialog.sheet.is-closing::backdrop{animation-duration:var(--dur-1)}
+  .sheet-grip{display:none}
+  .sheet-head{padding-top:var(--sp-3);touch-action:auto}
+  .sheet-body{padding-bottom:var(--sp-8)}
+}
+@keyframes sheet-up{from{translate:0 100%}to{translate:0 0}}
+@keyframes sheet-down{from{translate:0 0}to{translate:0 100%}}
+@keyframes window-in{from{opacity:0;scale:.98}to{opacity:1;scale:1}}
+@keyframes window-out{from{opacity:1}to{opacity:0}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+@keyframes fade-out{from{opacity:1}to{opacity:0}}
+
+/* ---------- 確認ダイアログ ---------- */
+dialog.dialog{
+  position:fixed;inset:0;margin:auto;width:min(360px, calc(100vw - var(--sp-10)));height:fit-content;
+  max-height:calc(100dvh - var(--sp-10));overflow-y:auto;
+  background:var(--paper);color:var(--ink);border-radius:var(--r-lg);box-shadow:var(--shadow-3);
+  padding:var(--sp-6) var(--sp-5) var(--sp-4);
+  border:1px solid var(--window-line);
+}
+dialog.dialog[open]{animation:window-in var(--dur-2) var(--ease-out)}
+dialog.dialog.is-closing{animation:window-out var(--dur-1) var(--ease-in) forwards}
+dialog.dialog[open]::backdrop{animation-duration:var(--dur-2)}
+dialog.dialog.is-closing::backdrop{animation-duration:var(--dur-1)}
+.dialog-copy{margin-top:var(--sp-3);font-size:var(--fs-13);line-height:var(--lh-ui);resize:none;max-height:40dvh}
+.dialog-title{font-family:var(--hand);font-size:var(--fs-18);letter-spacing:var(--ls-head);line-height:var(--lh-tight);margin-bottom:var(--sp-3);text-wrap:balance;word-break:auto-phrase}
+.dialog-body{font-size:var(--fs-13);color:var(--ink-soft);line-height:var(--lh-body);margin-bottom:var(--sp-5);white-space:pre-line}
+.dialog-note{
+  font-size:var(--fs-12);color:var(--ink-soft);line-height:var(--lh-ui);
+  background:var(--sunken);border-left:2px solid var(--accent);border-radius:var(--r-xs);
+  padding:var(--sp-2) var(--sp-3);margin:calc(var(--sp-2) * -1) 0 var(--sp-5);
+}
+.dialog-actions{display:flex;flex-direction:column;gap:var(--sp-2)}
+.dialog-actions .btn{width:100%;border-radius:var(--r-md);padding-inline:var(--sp-3);text-wrap:balance;word-break:auto-phrase}
+/* 背の低い画面（横向きのスマホ）：幅を広げ、ボタンを横に並べて収める */
+@media (max-height:500px){
+  dialog.dialog{width:min(520px, calc(100vw - var(--sp-10)));padding-top:var(--sp-4)}
+}
+@media (max-height:500px) and (min-width:480px){   /* 横に並べるのは、幅があるときだけ（狭くて低い表示＝拡大時は縦のまま） */
+  .dialog-actions{flex-direction:row;flex-wrap:wrap}
+  .dialog-actions .btn{flex:1 1 40%;width:auto}
+}
+
+/* ---------- 画像ビューア ---------- */
+dialog.viewer{
+  position:fixed;inset:0;width:100vw;height:100dvh;margin:0;
+  background:var(--viewer-bg);padding:var(--sp-6);
+  align-items:center;justify-content:center;overflow:auto;
+}
+dialog.viewer[open]{display:flex;animation:fade-in var(--dur-2) var(--ease-out)}
+dialog.viewer.is-closing{animation:fade-out var(--dur-1) var(--ease-in) forwards}
+dialog.viewer::backdrop{background:transparent}
+dialog.viewer img{max-width:100%;max-height:100%;border-radius:var(--r-sm);cursor:zoom-out}
+dialog.viewer .icon-btn{position:fixed;top:calc(var(--sp-2) + var(--safe-t));right:var(--sp-2);color:var(--viewer-ink);background:var(--viewer-btn)}
+
+/* ---------- トースト ---------- */
+.toast{
+  position:fixed;left:calc(50% + var(--toast-shift, 0px));z-index:60;
+  bottom:calc(var(--toast-bottom, var(--sp-6)) + var(--safe-b));
+  translate:-50% 0;
+  display:flex;align-items:center;gap:var(--sp-2);
+  width:max-content;max-width:min(92vw, 420px);min-height:var(--tap);
+  padding:var(--sp-2) var(--sp-5);
+  font-size:var(--fs-13);line-height:var(--lh-tight);letter-spacing:var(--ls-ui);
+  color:var(--toast-ink);background:var(--toast-bg);border-radius:var(--r-full);box-shadow:var(--shadow-2);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity var(--dur-2) var(--ease-out),translate var(--dur-2) var(--ease-out),visibility 0s linear var(--dur-2);
+}
+dialog .toast{--toast-shift:0px}   /* シート・確認ダイアログの上では、窓の中央 */
+.toast.is-on{opacity:1;visibility:visible;pointer-events:auto;translate:-50% 0;transition-delay:0s}
+.toast:not(.is-on){translate:-50% 8px}
+.toast.has-action{padding-right:var(--sp-2)}
+.toast-msg{flex:1;min-width:0}
+.toast-action{
+  flex-shrink:0;min-height:36px;padding:0 var(--sp-3);border-radius:var(--r-full);
+  font-size:var(--fs-13);font-weight:700;color:var(--toast-action);white-space:nowrap;position:relative;
+}
+.toast-action::after{content:"";position:absolute;left:0;right:0;top:50%;height:var(--tap);transform:translateY(-50%)}
+.toast-action:active{background:color-mix(in srgb, var(--toast-ink) 14%, transparent)}
+.toast-action:focus-visible{outline-color:var(--toast-action)}
+
+/* ---------- 空状態の下の操作 ---------- */
+.empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2);margin-top:var(--sp-5)}
+
+/* ---------- 検索欄 ---------- */
+.search-field{min-height:var(--h-md);padding-left:var(--sp-3);color:var(--ink-mute);border-radius:var(--r-full);min-width:0}
+.search-field>.ico{width:20px;height:20px}
+.search-field input{min-height:var(--h-md);margin-block:-1px;padding:0;color:var(--ink);appearance:none;-webkit-appearance:none}
+.search-field input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.search-field>.icon-btn{margin:-1px -1px -1px calc(var(--sp-2) * -1)}
+.search-field>.icon-btn .ico{width:20px;height:20px}
+.search-field:not(:has(>.icon-btn:not([hidden]))){padding-right:var(--sp-4)}
+
+/* ---------- 読む本文（Markdown） ---------- */
+.md{
+  font-family:var(--hand);font-size:var(--fs-16);line-height:var(--lh-letter);letter-spacing:.02em;color:var(--ink);
+  overflow-wrap:anywhere;text-wrap:pretty;line-break:strict;
+}
+.md>:first-child{margin-top:0}
+.md>:last-child{margin-bottom:0}
+.md-p{margin:0 0 var(--sp-3)}
+.md-h{font-weight:600;letter-spacing:var(--ls-head);line-height:var(--lh-ui);margin:var(--sp-6) 0 var(--sp-2);text-wrap:balance}
+.md-h1{font-size:var(--fs-18);padding-bottom:var(--sp-2);border-bottom:1px solid var(--line-strong)}
+.md-h2{font-size:var(--fs-16)}
+.md-h3,.md-h4{font-size:var(--fs-15);color:var(--ink-soft)}
+.md :is(ul,ol){margin:0 0 var(--sp-3);padding-left:1.4em}
+.md ul{list-style-type:disc;list-style-type:"・"}
+.md li{margin:var(--sp-1) 0}
+.md li::marker{color:var(--ink-mute)}
+.md-q{border-left:2px solid var(--accent-line);margin:0 0 var(--sp-3);padding:0 0 0 var(--sp-3);color:var(--ink-soft)}
+.md :is(b,strong){font-weight:600}
+.md a{color:var(--accent);text-underline-offset:3px}
+.md code{
+  font-family:var(--mono);font-size:var(--fs-13);letter-spacing:0;
+  background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-xs);padding:1px 5px;
+}
+.md-pre{
+  font-family:var(--mono);font-size:var(--fs-13);line-height:var(--lh-ui);letter-spacing:0;white-space:pre;
+  background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:var(--sp-3) var(--sp-4);margin:0 0 var(--sp-3);overflow-x:auto;
+}
+.md-pre code{background:none;border:none;padding:0}
+.md-hr{border:none;border-top:1px solid var(--line-strong);margin:var(--sp-5) 0}
+.md-tw{overflow-x:auto;margin:0 0 var(--sp-3)}
+.md-table{border-collapse:collapse;font-family:var(--sans);font-size:var(--fs-13);line-height:var(--lh-ui);letter-spacing:var(--ls-ui);min-width:60%}
+.md-table :is(th,td){border:1px solid var(--line-strong);padding:var(--sp-2) var(--sp-3);text-align:left;vertical-align:top}
+.md-table th{background:var(--sunken);font-weight:500;white-space:nowrap}
+
+/* ---------- 手順（番号つきの流れ） ---------- */
+.steps{list-style:none;display:flex;flex-direction:column;gap:var(--sp-6)}
+.step{min-width:0}
+.step-title{display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-15);font-weight:500;letter-spacing:var(--ls-ui);margin-bottom:var(--sp-3)}
+.step-num{
+  flex-shrink:0;width:24px;height:24px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:var(--fs-13);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;
+  color:var(--ink-soft);border:1px solid var(--control);background:var(--card);
+  transition:background-color var(--dur-2) var(--ease-out),color var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out);
+}
+.step.is-done .step-num,.step-num.is-done{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+/* 済みは色だけにしない：数字を ✓ に替える（線で描く。字形に頼らない）。読み上げには .step-done（済んでいない間は出さない） */
+.step.is-done .step-num{font-size:0}
+.step.is-done .step-num::after{content:"";width:5px;height:10px;margin-top:-2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;rotate:45deg}
+.step:not(.is-done) .step-done{display:none}
+
+/* ---------- シートの操作列 ---------- */
+.sheet-actions{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.sheet-actions-gap{flex:1 1 auto}
+.sheet-foot:empty{display:none}
+
+/* ---------- 強制カラー（ハイコントラスト）：色以外でも状態が分かるように ---------- */
+@media (forced-colors:active){
+  .btn,.chip,.segmented>button,.field,.field-box,.card,.list-row,.switch,dialog.sheet,dialog.dialog,.toast{border:1px solid CanvasText}
+  .chip[aria-pressed="true"],.segmented>button:is([aria-pressed="true"],[aria-checked="true"],.sel){outline:2px solid Highlight;outline-offset:-2px}
+  .switch::after{background:CanvasText}
+  .switch[aria-checked="true"]{background:Highlight}
+  .btn:disabled{border-style:dashed}
+  .step-num{border:1px solid CanvasText}
+  .step.is-done .step-num,.step-num.is-done{background:Highlight;color:HighlightText}
+  .field:focus-visible,.field-box:has(:is(input,textarea):focus-visible){outline:2px solid Highlight;outline-offset:1px}
+}
+}

@@ -1,0 +1,511 @@
+{
+ "journal:day:2026-11-08": {
+  "murmurs": [
+   {
+    "id": "m17940960000000",
+    "text": "先月の記録。月送りの確認用。",
+    "time": "09:00",
+    "ts": 1794096000000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1794139200000,
+   "text": "先月の振り返り。"
+  }
+ },
+ "journal:day:2026-11-22": {
+  "murmurs": [
+   {
+    "id": "m17953164000000",
+    "text": "ひと月前のわたしは、なにを考えていたっけ。",
+    "time": "12:00",
+    "ts": 1795316400000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1795348800000,
+   "text": "月のはじめ。今月はゆっくり歩くことにする。"
+  }
+ },
+ "journal:day:2026-11-30": {
+  "murmurs": [],
+  "reflection": null
+ },
+ "journal:day:2026-12-03": {
+  "murmurs": [
+   {
+    "id": "m17962740000000",
+    "text": "企画が通った。",
+    "time": "14:00",
+    "ts": 1796274000000
+   },
+   {
+    "id": "m17962743000001",
+    "text": "うれしいより先に、ほっとした。",
+    "time": "14:05",
+    "ts": 1796274300000
+   },
+   {
+    "id": "m17962956000002",
+    "text": "祝杯。",
+    "time": "20:00",
+    "ts": 1796295600000
+   },
+   {
+    "id": "m17963070000003",
+    "text": "飲みすぎた。",
+    "time": "23:10",
+    "ts": 1796307000000
+   },
+   {
+    "id": "m17963094000004",
+    "text": "でも、いい日。",
+    "time": "23:50",
+    "ts": 1796309400000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1796309700000,
+   "text": "企画が通った日。ほっとした、がいちばん近い。"
+  }
+ },
+ "journal:day:2026-12-06": {
+  "murmurs": [
+   {
+    "id": "m17965143000000",
+    "text": "朝ごはんをちゃんと食べた。",
+    "time": "08:45",
+    "ts": 1796514300000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1796558400000,
+   "text": "淡々とした日。それでいい。"
+  }
+ },
+ "journal:day:2026-12-07": {
+  "murmurs": [
+   {
+    "id": "m17966094600000",
+    "text": "同僚に「助かった」と言われた。",
+    "time": "11:11",
+    "ts": 1796609460000
+   },
+   {
+    "id": "m17966376000001",
+    "text": "走った。3キロ。",
+    "time": "19:00",
+    "ts": 1796637600000
+   },
+   {
+    "id": "m17966502000002",
+    "text": "眠い。",
+    "time": "22:30",
+    "ts": 1796650200000
+   }
+  ],
+  "reflection": {
+   "late": true,
+   "savedAt": 1797079500000,
+   "text": "ops：あとから挟んだ振り返り"
+  }
+ },
+ "journal:day:2026-12-08": {
+  "murmurs": [
+   {
+    "id": "m1797078180000",
+    "late": true,
+    "text": "ops：過去日の呟き",
+    "time": "08:05",
+    "ts": 1796684700000
+   }
+  ],
+  "reflection": null
+ },
+ "journal:day:2026-12-09": {
+  "murmurs": [
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e1797078360000",
+      "text": "ops：三日後の追伸",
+      "ts": 1797078360000
+     }
+    ],
+    "id": "m17967762000000",
+    "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==",
+    "source": "hand",
+    "text": "ops：手書き由来をなおした",
+    "time": "09:30",
+    "ts": 1796776200000
+   },
+   {
+    "id": "m17968075200001",
+    "text": "夕焼けがきれいで、立ち止まった。",
+    "time": "18:12",
+    "ts": 1796807520000
+   }
+  ],
+  "reflection": {
+   "late": true,
+   "savedAt": 1797079440000,
+   "source": "hand",
+   "text": "ops：手書きの日を書き直した"
+  }
+ },
+ "journal:day:2026-12-10": {
+  "murmurs": [
+   {
+    "id": "m17968644000000",
+    "text": "雨。傘を忘れて、コンビニで買った。",
+    "time": "10:00",
+    "ts": 1796864400000
+   },
+   {
+    "id": "m1796871600000L",
+    "late": true,
+    "text": "そういえば昼に食べた蕎麦がおいしかった。",
+    "time": "✎",
+    "ts": 1796871600000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1796905800000,
+   "text": "雨の一日。予定はずれたけれど、蕎麦屋に入れたのはよかった。"
+  }
+ },
+ "journal:day:2026-12-11": {
+  "murmurs": [
+   {
+    "id": "m17969437800000",
+    "text": "電車で本を読めた。ひさしぶり。",
+    "time": "08:03",
+    "ts": 1796943780000
+   },
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e2",
+      "result": true,
+      "text": "30分早く眠れた。朝がらくだった。",
+      "ts": 1797029400000
+     }
+    ],
+    "id": "m17969628000001",
+    "kokoromi": true,
+    "text": "寝る前のスマホをやめてみる。",
+    "time": "13:20",
+    "ts": 1796962800000
+   },
+   {
+    "id": "m17969928000002",
+    "text": "母から電話。声が元気そうでよかった。",
+    "time": "21:40",
+    "ts": 1796992800000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1796994600000,
+   "text": "今日は電車で本を読めたのがうれしかった。\n小さなことだけど、自分の時間を取り戻した感じがする。\nあしたのわたしへ。会議の前に、言いたいことを一行だけ書いておいて。"
+  }
+ },
+ "journal:day:2026-12-12": {
+  "murmurs": [
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e1797077640000",
+      "text": "ops：追伸（なおした）",
+      "ts": 1797077640000
+     }
+    ],
+    "id": "m17970289200000",
+    "text": "起きたら窓が白かった。霜。",
+    "time": "07:42",
+    "ts": 1797028920000
+   },
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e1",
+      "text": "半分言えたなら上出来だったと思う。",
+      "ts": 1797046200000
+     }
+    ],
+    "id": "m17970345000001",
+    "text": "朝の会議、言いたいことの半分しか言えなかった。",
+    "time": "09:15",
+    "ts": 1797034500000
+   },
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e1797078060000",
+      "result": true,
+      "text": "ops：歩けた。",
+      "ts": 1797078060000
+     }
+    ],
+    "id": "m17970447000002",
+    "kokoromi": true,
+    "text": "昼休みに10分だけ外を歩いてみる。",
+    "time": "12:05",
+    "ts": 1797044700000
+   },
+   {
+    "echoes": [
+     {
+      "day": "2026-12-12",
+      "id": "e1797077940000",
+      "result": true,
+      "text": "ops：やってみた結果",
+      "ts": 1797077940000
+     }
+    ],
+    "id": "m1797077460000",
+    "text": "ops：今日の呟き（なおした）",
+    "time": "06:30",
+    "ts": 1797024600000
+   }
+  ],
+  "reflection": {
+   "savedAt": 1797079380000,
+   "text": "ops：AIが書いた下書き"
+  }
+ },
+ "journal:enikki:2026-12": {
+  "img": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAMAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCmAJKG/9k=",
+  "ts": 1797080340000
+ },
+ "journal:fubako": [
+  {
+   "from": "うつろい・今週",
+   "id": "f1",
+   "text": "# 今週の読み解き\n\n今週は **小さな回復** がいくつも見えました。\n\n- 電車で本を読めたこと\n- 外を歩いてみる、というこころみ\n\n> 半分言えたなら上出来だったと思う。\n\nこの追伸に、いまのあなたの優しさが出ています。",
+   "title": "ops の新しい題",
+   "ts": 1796995800000
+  },
+  {
+   "id": "f3",
+   "text": "ops：f3 をなおした\n二行目。",
+   "title": "ops：f3 をなおした",
+   "ts": 1795741200000
+  },
+  {
+   "from": "うつろい・今週",
+   "id": "fb1797079620000",
+   "text": "ops：今週の読み解き",
+   "title": "ops：今週の読み解き",
+   "ts": 1797079620000
+  },
+  {
+   "from": "うつろい・今週（自作の角度）",
+   "id": "fb1797079740000",
+   "text": "# ops 角度つきの読み解き\n\n- 一つめ\n- 二つめ",
+   "title": "ops 角度つきの読み解き",
+   "ts": 1797079740000
+  },
+  {
+   "from": "うつろい・2026/12/06 〜 2026/12/12",
+   "id": "fb1797080040000",
+   "text": "ops：逆順の期間",
+   "title": "ops：逆順の期間",
+   "ts": 1797080040000
+  },
+  {
+   "from": "",
+   "id": "fb1797080100000",
+   "text": "# ops の便り\n\n貼り付けた本文。",
+   "title": "ops の便り",
+   "ts": 1797080100000
+  }
+ ],
+ "journal:insight:custom:2026-12-03:2026-12-09": {
+  "at": 1796860800000,
+  "text": "この期間は、企画が通った日を境に言葉がやわらいでいます。"
+ },
+ "journal:insight:custom:2026-12-03:2026-12-09:a:d1": {
+  "at": 1797079920000,
+  "text": "ops：期間の読み解き（感情の波）"
+ },
+ "journal:insight:custom:2026-12-06:2026-12-12": {
+  "at": 1797079980000,
+  "text": "ops：逆順の期間"
+ },
+ "journal:insight:month:2026-12-12": {
+  "at": 1797079860000,
+  "text": "ops：今月の読み解き"
+ },
+ "journal:insight:month:2026-12-12:a:d8": {
+  "at": 1797079800000,
+  "text": "ops：今月の問い"
+ },
+ "journal:insight:week:2026-12-12": {
+  "at": 1797079560000,
+  "text": "ops：今週の読み解き"
+ },
+ "journal:insight:week:2026-12-12:a:u1": {
+  "at": 1797079680000,
+  "text": "# ops 角度つきの読み解き\n\n- 一つめ\n- 二つめ"
+ },
+ "journal:letters": [
+  {
+   "from": "2026-12-11",
+   "readAt": 1797078480000,
+   "reply": {
+    "day": "2026-12-12",
+    "text": "ops：返事（なおした）",
+    "ts": 1797078600000
+   },
+   "text": "会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。",
+   "to": "2026-12-12",
+   "ts": 1796994600000
+  },
+  {
+   "from": "2026-12-10",
+   "readAt": 1796941800000,
+   "reply": {
+    "day": "2026-12-11",
+    "text": "持って出た。降らなかったけど、安心して歩けた。",
+    "ts": 1796986800000
+   },
+   "text": "傘を持って出ること。",
+   "to": "2026-12-11",
+   "ts": 1796905800000
+  },
+  {
+   "from": "2026-12-03",
+   "kokoromi": true,
+   "readAt": 1796511600000,
+   "relayTo": "2026-12-13",
+   "reply": {
+    "day": "2026-12-06",
+    "text": "同僚に言えた。照れたけど、言ってよかった。",
+    "ts": 1796558400000
+   },
+   "text": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+   "to": "2026-12-06",
+   "ts": 1796309700000
+  },
+  {
+   "from": "2026-12-07",
+   "kokoromi": true,
+   "readAt": 1797078720000,
+   "relayTo": "2026-12-19",
+   "reply": {
+    "day": "2026-12-12",
+    "text": "ops：片づけたら落ち着いた",
+    "ts": 1797078780000
+   },
+   "text": "朝、5分だけ机の上を片づけてみる。気分は変わるかな?",
+   "to": "2026-12-10",
+   "ts": 1796650500000
+  },
+  {
+   "from": "2026-12-12",
+   "kokoromi": true,
+   "text": "朝、5分だけ机の上を片づけてみる。気分は変わるかな?",
+   "to": "2026-12-19",
+   "ts": 1797078840000
+  },
+  {
+   "from": "2026-12-12",
+   "kokoromi": true,
+   "text": "ops：あしたへの伝言",
+   "to": "2026-12-13",
+   "ts": 1797079080000
+  },
+  {
+   "from": "2026-12-12",
+   "kokoromi": true,
+   "text": "ops：10日後へ上書き",
+   "to": "2026-12-22",
+   "ts": 1797079140000
+  },
+  {
+   "from": "2026-12-12",
+   "kokoromi": true,
+   "text": "ops：伝言だけ",
+   "to": "2027-01-01",
+   "ts": 1797079380000
+  }
+ ],
+ "journal:settings": {
+  "anglePrompts": [
+   {
+    "id": "d1",
+    "name": "感情の波",
+    "text": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、誇張や決めつけもしません。以下の記録から、わたしの気持ちが動いた瞬間（うれしさ・焦り・安らぎ・苛立ちなど）を拾い、「何がきっかけで、どう動いたか」をやさしい日本語で短くまとめてください。記録に無いことは書かないでください。"
+   },
+   {
+    "id": "d3",
+    "name": "エネルギーの出入り",
+    "text": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、わたしに力をくれたらしいもの（人・場所・行動）と、力をすり減らしたらしいものを、それぞれ記録の言葉を引きながら短く整理してください。助言はせず、並べて見せるだけにしてください。記録に無いことは書かないでください。"
+   },
+   {
+    "id": "d4",
+    "name": "人との関わり",
+    "text": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に登場する人（名前や呼び名のある相手）ごとに、その人が現れる場面でわたしがどんな様子だったかを、やさしい日本語で短くまとめてください。関係への評価はしないでください。記録に無いことは書かないでください。"
+   },
+   {
+    "id": "d5",
+    "name": "捉え直しの癖（追伸）",
+    "text": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録には、その場で書いた呟きと、時間を置いてから書き足した「追伸」が含まれます。その時の見え方と、後からの見え方がどう変わったか（あるいは変わらなかったか）に注目し、わたしの「捉え直しの癖」をやさしく描写してください。記録に無いことは書かないでください。"
+   },
+   {
+    "id": "d6",
+    "name": "願いの粒",
+    "text": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、「〜したい」「〜すればよかった」「〜が楽しみ」といった、望みや願いのかけらをそのまま拾い集めて、一覧にしてください。実現の方法は提案しないでください。集めるだけで結構です。記録に無いことは書かないでください。"
+   },
+   {
+    "id": "d7",
+    "name": "親友からの手紙",
+    "text": "あなたは、わたしの日記をこっそり読ませてもらった、古くからの親友です。以下の記録だけを手がかりに、わたしに宛てた短い手紙を書いてください。励ましの押しつけはせず、「読んでいてこう見えたよ」ということを、正直であたたかい言葉で。記録に無い出来事は書かないでください。"
+   },
+   {
+    "id": "d8",
+    "name": "問いだけ返す",
+    "text": "あなたは、わたしの日記を読み解く、静かな聞き手です。以下の記録を読んで、要約も分析もせず、わたしが自分で考えたくなる問いを3つだけ、やさしい日本語で返してください。問いは記録の中の具体的な言葉を引いて作ってください。答えの誘導はしないでください。"
+   },
+   {
+    "id": "d9",
+    "name": "カーネギーの視点",
+    "text": "あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。"
+   },
+   {
+    "id": "u1797081360000",
+    "name": "ops の角度その2",
+    "text": ""
+   }
+  ],
+  "angleSeeded": [
+   "d1",
+   "d2",
+   "d3",
+   "d4",
+   "d5",
+   "d6",
+   "d7",
+   "d8",
+   "d9"
+  ],
+  "promptCustom": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の期間の記録をもとに、全体の流れ・その間の変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。",
+  "promptDraft": "あなたはわたし本人です。以下の「今日の呟き」だけを手がかりに、明日のわたしへ宛てた一人称の振り返りを、日本語で3〜5文、穏やかで正直なトーンで書いてください。呟きに無い出来事は創作しないでください。",
+  "promptEnikki": "この1ヶ月の日記の記録から、1枚の縦長の「絵日記」画像を作ってください。手描きの水彩タッチで、あたたかく素朴に。構成：最上部に「◯年◯月 絵日記」の題字。期間をいくつかの段に分け、段ごとに「小見出し＋2〜4文の短い文＋その場面の絵」。最後に「この月に見えてきたこと」を2〜4個の小さな枠で。文字はすべて日本語で、記録に無い出来事は描かないでください。",
+  "promptMonth": "ops：今月のお願い",
+  "promptShitae": "これはまだ来ていないひと月への願いです。以下の願いと、その月のわたしに宛てた文をもとに、その月の理想のひと月を1枚の縦長の絵にしてください。淡い色の下絵（鉛筆と薄い水彩のスケッチ）風で、やわらかく静かに。文字を入れる場合は日本語で少しだけ。願いに無いことは描き込みすぎないでください。",
+  "promptWeek": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今週の全体の流れ・前の週と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。",
+  "rem": false,
+  "remTime": "22:15"
+ },
+ "journal:shitae:2027-01": {
+  "img": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAMAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUARNP/9k=",
+  "ts": 1797080580000,
+  "wish": "ops：来月はゆっくり"
+ }
+}
