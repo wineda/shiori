@@ -37,7 +37,7 @@ UI と操作性を全面的に作り直した（v56 → この版）。データ
 不変：IndexedDB（DB shiori・v1・ストア kv）、キー journal:day:YYYY-MM-DD・journal:letters・journal:fubako・journal:settings・journal:insight:{week|month}:{日付}[:a:{角度id}]・journal:insight:custom:{開始}:{終了}[:a:{角度id}]・journal:enikki:YYYY-MM・journal:shitae:YYYY-MM と値の形、id と ts の付け方、マージ・掃除・旧形式の吸収の規則、起動の順番（Store.init → サンプル掃除 → 伝言の読込 → 旧形式の吸収 → 設定の読込と描画）、バックアップ JSON（{app:'shiori', schemaVersion:1, exportedAt, data}）と旧アプリ形式の変換、Firestore（users/{uid}/journal/{キー} = {v, at}）、既存の localStorage（shiori:installHintSeen・fumi:pendingPush・fumi:merged:{uid}）。書き込みは必ず Store.set／Store.del を通す（同期のフック）。旧版（v56）がそのまま読める形だけを書く。
 新しく足した端末の中だけのキー（localStorage。journal:* には何も足していない。同期・バックアップに流れない）：
 - fumi:theme：見た目（light／dark。無ければ端末に合わせる）。
-- fumi:lang：表示言語（en のときだけ英語。無ければ日本語）。下の 0.3。
+- fumi:lang：表示言語（en のときだけ英語。無ければ日本語）。下の 0.5。
 - fumi:draft:<対象>：書きかけの控え（{v, at}。murmur:<日>・reflect:<日>・dengon:<あて先>・dengonkk:<あて先>・henji:<あて先>・feed:…・fubako:<id|new>・bridge:draft:<日>・bridge:insight:<キー>・wish:<年月>・prompt:<名>・angle:<id>:name|text・reflectold:<日> など）。60 日で掃除。
 - fumi:lastBackupAt：この端末で最後にバックアップを保存した時刻（設定と「まっさらに」の確認に出す）。
 - fumi:syncQuiet：自分でログアウトした端末では同期の雲を出さない印。ログインし直すと消える。
@@ -58,7 +58,7 @@ tools/ にある（アプリからは読まない。Node と同梱の Chromium�
 - Chromium 以外（Safari・Firefox）：View Transition・field-sizing などが無いときの代わりの経路は、コードはあるが動かしていない。強制カラーは Chromium の模擬でだけ見た。スクリーンリーダーの実際の読み上げは聞いていない（属性の値だけ確かめた）。
 - 通知（リマインド）は今も出ない（時刻を控えるだけ）。
 - 390px 未満では、ヘッダーのボタンの横幅（高さ 44px は保つ）と日付の余白を詰めて中央に収める（2026-12 修正。360px で呟きの日付が 15px 左へずれていた）。340px 以上は全タブで中央（±4px）。320px の幅では、呟きの画面だけ約 13px ずれる。
-0.3 表示言語（2026-12 追加。日本語／英語の切り替え）
+0.5 表示言語（2026-12 追加。日本語／英語の切り替え）
 英語圏へ出すための土台。アプリは 1 本のまま、表示だけを切り替える（日本語版と英語版を別々に持たない）。
 - 決め方：設定「見た目と操作」の「日本語／English (beta)」。端末の中だけの好み（localStorage の fumi:lang）で、同期・バックアップには流れない。既定は日本語（ブラウザの言語では切り替えない。英語の対象が揃ったら見直す）。えらぶと再読み込みして切り替わる（書きかけは控えに残る）。
 - 仕組み：コードの文言は日本語のまま書き、js/core/i18n.js の t('…') で包む。日本語のときは渡した文をそのまま返す（日本語の表示は変わらない）。英語のときは日本語の文を鍵に js/i18n/en.js の辞書を引き、無ければ日本語のまま出す。index.html の文言は、英語のときだけ起動時に同じ辞書で差し替える（js/ui/shell.js の applyStaticLang）。日付の表記は js/core/dates.js が言語に合わせて返す。語順が大きく違う文だけ、画面の側で文ごと出し分ける。
