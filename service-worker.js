@@ -1,10 +1,10 @@
-/* 文（ふみ） — Service Worker
+/* YourFumi — Service Worker
    役割：アプリ本体（HTML/CSS/JS/フォント/アイコン/manifest）だけをキャッシュし、
    オフライン起動を可能にする。
    重要：ユーザーデータ（IndexedDB）は SW の管轄外。ここでは一切触れない。
         キャッシュの更新・削除をしても IndexedDB は消えない（別枠）。 */
 
-const CACHE = 'fumi-shell-v72';
+const CACHE = 'fumi-shell-v73';
 
 // プリキャッシュするアプリ本体。バージョンを上げたら CACHE 名も上げる。
 const SHELL = [
@@ -45,7 +45,10 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-192-maskable.png',
-  './icons/icon-512-maskable.png'
+  './icons/icon-512-maskable.png',
+  './icons/apple-touch-icon.png',
+  './icons/mark.svg',
+  './icons/favicon.svg'
 ];
 
 /* index.html が「この版のもの」か確かめる。

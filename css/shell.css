@@ -59,13 +59,11 @@ body{overflow:hidden}
 }
 /* 罫は、本文をスクロールしたときだけ現れる */
 .topbar.is-scrolled{border-bottom-color:var(--line)}
-/* ロゴ「文」：ペン字一字＋紅の傍線、線の結びに封蝋の点 */
+/* ロゴ：水引の結び目（icons/mark.svg を型にして栞紅で塗る。暗い配色でも --accent に従う） */
 .logo-mark{
-  font-family:var(--hand);font-weight:600;font-size:var(--fs-18);color:var(--ink);letter-spacing:.1em;
-  position:relative;display:inline-block;padding-bottom:4px;line-height:1.2;flex-shrink:0;
+  display:inline-block;flex-shrink:0;width:26px;height:26px;background:var(--accent);
+  -webkit-mask:url("../icons/mark.svg") center/contain no-repeat;mask:url("../icons/mark.svg") center/contain no-repeat;
 }
-.logo-mark::after{content:"";position:absolute;left:0;bottom:0;width:13px;height:2px;border-radius:2px;background:var(--accent)}
-.logo-mark::before{content:"";position:absolute;right:1px;bottom:-1px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
 .topbar-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
 .topbar-title{
   font-family:var(--hand);font-size:var(--fs-18);font-weight:400;letter-spacing:.1em;line-height:var(--lh-tight);
@@ -191,10 +189,8 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
     background:var(--paper);border-top:none;border-right:1px solid var(--line);
     overflow-y:auto;
   }
-  .nav-logo{display:inline-block;align-self:center;font-size:var(--fs-22);margin:var(--sp-1) 0 var(--sp-4)}
-  /* 22px の字に合わせた傍線と封蝋の点（600px 以上のレールのロゴは、どの幅でも同じ大きさ） */
-  .nav-logo::after{width:17px;height:2.5px}
-  .nav-logo::before{width:5px;height:5px}
+  /* 600px 以上のレールのロゴは、どの幅でも同じ大きさ */
+  .nav-logo{display:inline-block;align-self:center;width:34px;height:34px;margin:var(--sp-1) 0 var(--sp-4)}
   .nav-item{flex:0 0 auto;min-height:56px;border-radius:var(--r-md);padding:var(--sp-2) 0}
   .nav-item[aria-current="page"]{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
   .nav-item[aria-current="page"]::before{top:50%;left:0;translate:0 -50%;width:2px;height:20px;border-radius:0 2px 2px 0}
@@ -217,7 +213,7 @@ html[data-vt="day-prev"]::view-transition-new(day-body){animation:var(--dur-2) v
   :root{ --toast-shift:calc(var(--rail-w-wide) / 2); }
   .app{grid-template-columns:var(--rail-w-wide) minmax(0,1fr)}
   .nav{padding:var(--sp-5) var(--sp-3) var(--sp-4);gap:2px}
-  .nav-logo{align-self:flex-start;font-size:var(--fs-22);margin:0 0 var(--sp-5) var(--sp-3);padding-bottom:6px}
+  .nav-logo{align-self:flex-start;margin:0 0 var(--sp-5) var(--sp-3)}
   .nav-item{flex-direction:row;justify-content:flex-start;gap:var(--sp-3);min-height:var(--tap);padding:0 var(--sp-3);border-radius:var(--r-sm);color:var(--ink-soft)}
   .nav-item .ico{width:20px;height:20px}
   .nav-label{font-size:var(--fs-15);letter-spacing:.06em}
