@@ -34,6 +34,7 @@
 import * as kit from './kit.js';
 import * as shell from './shell.js';
 import {todayKey, dayLabel} from '../core/dates.js';
+import {t, isJa} from '../core/i18n.js';
 import {getDay, echoMeta, timeValue,
   addMurmur, deleteMurmur, editMurmurTime, saveMurmurText, toggleKokoromi, saveResult, saveTsuishin, saveEchoText, deleteEcho,
   snapshotMurmur, restoreMurmur, snapshotEcho, restoreEcho} from '../core/model.js';
@@ -62,7 +63,7 @@ const changed=()=>bus.emit('days:changed');
 
 /* ============ 入力欄 ============ */
 function updatePostBtn(){ $('postBtn').disabled=!$('murmurInput').value.trim().length; }
-const KEEP_NOTE='保存できませんでした。書いた文は欄に残っています';
+const KEEP_NOTE=t('保存できませんでした。書いた文は欄に残っています');
 async function post(){
   const inp=$('murmurInput');
   const txt=inp.value.trim();
@@ -100,16 +101,16 @@ async function postNow(inp, txt, fromBtn){
         scrollIntoContainer(sc, li, !far&&!reduceMotion());
       }
     }
-    toast(isToday?'呟きをのこしました':dayLabel(ds)+'に呟きをのこしました');
+    toast(isToday?t('呟きをのこしました'):t('{day}に呟きをのこしました',{day:dayLabel(ds)}));
 }
 
 /* ============ 一覧の組み立て ============ */
 const editorActions=label=>html`<div class="mm-editor-actions">
-  <button class="btn btn--quiet btn--sm" type="button" data-action="mm-cancel">やめる</button>
+  <button class="btn btn--quiet btn--sm" type="button" data-action="mm-cancel">${t('やめる')}</button>
   <button class="btn btn--primary btn--sm" type="button" data-action="mm-save" data-primary>${label}</button></div>`;
 function spokenTime(t){
   const m=/^(\d{2}):(\d{2})$/.exec(t||'');
-  return m?Number(m[1])+'時'+Number(m[2])+'分。':'';
+  return m?(isJa?Number(m[1])+'時'+Number(m[2])+'分。':m[1]+':'+m[2]+'. '):'';
 }
 function rowHTML(m, ds){
   const ed=editor&&editor.ds===ds&&editor.mid===m.id?editor:null;
@@ -117,40 +118,40 @@ function rowHTML(m, ds){
   const selRow=isSel&&!sel.eid;
   const hasResult=(m.echoes||[]).some(e=>e.result);
   const cls=['murmur', selRow?'is-selected':'', ed?'is-editing':'', fresh===m.id?'is-new':'', found===m.id?'found':''].filter(Boolean).join(' ');
-  const badges=html`${m.source==='hand'?html`<span class="badge mm-badge">✎ 手書き</span>`:''}${m.late?html`<span class="badge mm-badge">あとから</span>`:''}`;
+  const badges=html`${m.source==='hand'?html`<span class="badge mm-badge">${t('✎ 手書き')}</span>`:''}${m.late?html`<span class="badge mm-badge">${t('あとから')}</span>`:''}`;
   const text=ed&&ed.kind==='edit'
-    ? html`<div class="mm-editor" data-editor="edit"><textarea class="field mm-input" aria-label="呟きをなおす"></textarea>${editorActions('なおす')}</div>`
-    : html`<div class="mm-text" role="button" tabindex="0" data-action="mm-select" aria-expanded="${selRow?'true':'false'}"><span class="visually-hidden">${spokenTime(m.time)}${m.kokoromi?'こころみ。':''}</span>${m.text}${badges}</div>`;
+    ? html`<div class="mm-editor" data-editor="edit"><textarea class="field mm-input" aria-label="${t('呟きをなおす')}"></textarea>${editorActions(t('なおす'))}</div>`
+    : html`<div class="mm-text" role="button" tabindex="0" data-action="mm-select" aria-expanded="${selRow?'true':'false'}"><span class="visually-hidden">${spokenTime(m.time)}${m.kokoromi?t('こころみ。'):''}</span>${m.text}${badges}</div>`;
   const echoes=(m.echoes||[]).map(e=>{
     const eSel=isSel&&sel.eid===e.id;
-    const what=e.result?'結果':'追伸';
+    const what=e.result?t('結果'):t('追伸');
     if(ed&&ed.kind==='echo'&&ed.eid===e.id){
       return html`<div class="mm-echo is-editing" data-eid="${e.id}"><p class="mm-echo-meta">${echoMeta(e, ds)}</p>
-        <div class="mm-editor" data-editor="echo"><textarea class="field mm-input mm-input--pen" aria-label="${what}をなおす"></textarea>${editorActions('なおす')}</div></div>`;
+        <div class="mm-editor" data-editor="echo"><textarea class="field mm-input mm-input--pen" aria-label="${t('{what}をなおす',{what})}"></textarea>${editorActions(t('なおす'))}</div></div>`;
     }
     return html`<div class="mm-echo${eSel?' is-selected':''}" data-eid="${e.id}">
       <div class="mm-echo-main" role="button" tabindex="0" data-action="mm-echo-select" aria-expanded="${eSel?'true':'false'}"><span class="mm-echo-meta">${echoMeta(e, ds)}</span><span class="mm-echo-text">${e.text}</span></div>
-      ${eSel?html`<div class="mm-acts" role="group" aria-label="この${what}の操作">
-        <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-echo-edit">なおす</button>
-        <button class="btn btn--quiet btn--sm mm-act mm-act--del" type="button" data-action="mm-echo-del">消す</button></div>`:''}
+      ${eSel?html`<div class="mm-acts" role="group" aria-label="${t('この{what}の操作',{what})}">
+        <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-echo-edit">${t('なおす')}</button>
+        <button class="btn btn--quiet btn--sm mm-act mm-act--del" type="button" data-action="mm-echo-del">${t('消す')}</button></div>`:''}
     </div>`;
   });
   let box='';
-  if(ed&&ed.kind==='tsn') box=html`<div class="mm-editor mm-editor--box" data-editor="tsn"><p class="mm-editor-cap">時間を置いて、いま思うこと</p>
-    <textarea class="field mm-input mm-input--pen" aria-label="追伸を書く" placeholder="あの時のことを、いまどう思う?"></textarea>${editorActions('追伸をのこす')}</div>`;
-  if(ed&&ed.kind==='result') box=html`<div class="mm-editor mm-editor--box" data-editor="result"><p class="mm-editor-cap">やってみて、どうだった?</p>
-    <textarea class="field mm-input mm-input--pen" aria-label="結果を書く" placeholder="できたこと、できなかったこと。気づいたこと"></textarea>${editorActions('結果をのこす')}</div>`;
+  if(ed&&ed.kind==='tsn') box=html`<div class="mm-editor mm-editor--box" data-editor="tsn"><p class="mm-editor-cap">${t('時間を置いて、いま思うこと')}</p>
+    <textarea class="field mm-input mm-input--pen" aria-label="${t('追伸を書く')}" placeholder="${t('あの時のことを、いまどう思う?')}"></textarea>${editorActions(t('追伸をのこす'))}</div>`;
+  if(ed&&ed.kind==='result') box=html`<div class="mm-editor mm-editor--box" data-editor="result"><p class="mm-editor-cap">${t('やってみて、どうだった?')}</p>
+    <textarea class="field mm-input mm-input--pen" aria-label="${t('結果を書く')}" placeholder="${t('できたこと、できなかったこと。気づいたこと')}"></textarea>${editorActions(t('結果をのこす'))}</div>`;
   // こころみで結果がまだなら「どうだった?」の促し
-  const ask=(m.kokoromi&&!hasResult&&!ed)?html`<button class="btn btn--sm mm-ask" type="button" data-action="mm-result">どうだった?</button>`:'';
-  const acts=selRow?html`<div class="mm-acts" role="group" aria-label="この呟きの操作">
-      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-tsn" aria-label="追伸を書く">追伸</button>
-      <button class="btn btn--secondary btn--sm mm-act mm-act--kk" type="button" data-action="mm-kk" aria-pressed="${m.kokoromi?'true':'false'}" aria-label="こころみの印">こころみ</button>
-      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-edit">なおす</button>
-      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-time" aria-label="時刻を変える">時刻</button>
-      <button class="btn btn--quiet btn--sm mm-act mm-act--del" type="button" data-action="mm-del">消す</button></div>`:'';
+  const ask=(m.kokoromi&&!hasResult&&!ed)?html`<button class="btn btn--sm mm-ask" type="button" data-action="mm-result">${t('どうだった?')}</button>`:'';
+  const acts=selRow?html`<div class="mm-acts" role="group" aria-label="${t('この呟きの操作')}">
+      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-tsn" aria-label="${t('追伸を書く')}">${t('追伸')}</button>
+      <button class="btn btn--secondary btn--sm mm-act mm-act--kk" type="button" data-action="mm-kk" aria-pressed="${m.kokoromi?'true':'false'}" aria-label="${t('こころみの印')}">${t('こころみ')}</button>
+      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-edit">${t('なおす')}</button>
+      <button class="btn btn--secondary btn--sm mm-act" type="button" data-action="mm-time" aria-label="${t('時刻を変える')}">${t('時刻')}</button>
+      <button class="btn btn--quiet btn--sm mm-act mm-act--del" type="button" data-action="mm-del">${t('消す')}</button></div>`:'';
   // 時刻は押して変えられる：実体の time 入力を透明で重ね、どの環境でもネイティブの時刻ピッカーが開くようにする
   return html`<li class="${cls}" data-id="${m.id}">
-    <div class="mm-time"><span class="mm-time-text num" aria-hidden="true">${m.time}</span><input type="time" class="mm-time-input" value="${timeValue(m)}" tabindex="-1" aria-label="${spokenTime(m.time).replace(/。$/,'')||'この'}の呟きの時刻を変える"></div>
+    <div class="mm-time"><span class="mm-time-text num" aria-hidden="true">${m.time}</span><input type="time" class="mm-time-input" value="${timeValue(m)}" tabindex="-1" aria-label="${isJa?(spokenTime(m.time).replace(/。$/,'')||'この')+'の呟きの時刻を変える':'Change the time of this note'+(m.time?' ('+m.time+')':'')}"></div>
     <div class="mm-track" aria-hidden="true"><span class="mm-mark"><svg class="ico"><use href="${m.kokoromi?'#i-bulb':'#i-murmur'}"/></svg></span></div>
     <div class="mm-main">${text}${echoes.length?html`<div class="mm-echoes">${echoes}</div>`:''}${ask}${box}</div>${acts}
   </li>`;
@@ -244,8 +245,8 @@ async function renderFeed(opts){
   if(editor) sel=null;
   if(!d.murmurs.length){
     feed.innerHTML=html`<li class="mm-none"><div class="empty">${ds===todayKey
-      ? html`<p class="empty-title">まだ、しずかです</p><p>ひとことの呟きから、きょうをはじめましょう。</p>`
-      : html`<p class="empty-title">この日の呟きはありません</p><p>おもいだしたことを、あとからでも残せます。</p>`}</div></li>`;
+      ? html`<p class="empty-title">${t('まだ、しずかです')}</p><p>${t('ひとことの呟きから、きょうをはじめましょう。')}</p>`
+      : html`<p class="empty-title">${t('この日の呟きはありません')}</p><p>${t('おもいだしたことを、あとからでも残せます。')}</p>`}</div></li>`;
   } else {
     const sorted=[...d.murmurs].sort((a,b)=>b.ts-a.ts);
     feed.innerHTML=html`${sorted.map(m=>rowHTML(m, ds))}`;
@@ -263,9 +264,9 @@ function repaintRow(mid){
 // 選択日に合わせて、入力欄と一覧を描き直す
 async function renderDay(passive){
   const ds=day(), isToday=ds===todayKey;
-  $('feedLabel').textContent=(isToday?'きょう':dayLabel(ds))+'の呟き';
+  $('feedLabel').textContent=t('{day}の呟き',{day:isToday?t('きょう'):dayLabel(ds)});
   const inp=$('murmurInput');
-  inp.placeholder=isToday?'いま、なにを思ってる?':'この日、なにを思った?';
+  inp.placeholder=isToday?t('いま、なにを思ってる?'):t('この日、なにを思った?');
   // 書きかけの呟きは日ごとに控えてある（日をめくっても、別の日に紛れない）
   const dv=draft.get('murmur:'+ds)||'';
   if(inp.value!==dv&&!(passive&&document.activeElement===inp)){ inp.value=dv; growCompose(); }
@@ -291,7 +292,7 @@ function ensureSeen(el){
 function busy(mid){
   if(!editor) return false;
   if(editor.mid!==mid){
-    toast('書きかけの欄を、先に終えてください');
+    toast(t('書きかけの欄を、先に終えてください'));
     const li=liOf(editor.mid), ta=li&&li.querySelector('.mm-editor textarea');
     if(ta){ try{ ta.focus(); }catch(e){} }
   }
@@ -353,10 +354,10 @@ async function saveEditor(){
     // 保存先は、欄を開いたときの日（ed.ds）
     let ok=false;
     await kit.saving(async()=>{
-    if(ed.kind==='edit'){ if((ok=await saveMurmurText(ed.ds, ed.mid, val))){ changed(); toast('呟きをなおしました'); } }
-    else if(ed.kind==='tsn'){ if((ok=await saveTsuishin(ed.ds, ed.mid, val))){ changed(); toast('追伸をのこしました'); } }
-    else if(ed.kind==='result'){ if((ok=await saveResult(ed.ds, ed.mid, val))){ changed(); toast('こころみの結果をのこしました'); } }
-    else if(ed.kind==='echo'){ if((ok=await saveEchoText(ed.ds, ed.mid, ed.eid, val))){ changed(); toast('追伸をなおしました'); } }
+    if(ed.kind==='edit'){ if((ok=await saveMurmurText(ed.ds, ed.mid, val))){ changed(); toast(t('呟きをなおしました')); } }
+    else if(ed.kind==='tsn'){ if((ok=await saveTsuishin(ed.ds, ed.mid, val))){ changed(); toast(t('追伸をのこしました')); } }
+    else if(ed.kind==='result'){ if((ok=await saveResult(ed.ds, ed.mid, val))){ changed(); toast(t('こころみの結果をのこしました')); } }
+    else if(ed.kind==='echo'){ if((ok=await saveEchoText(ed.ds, ed.mid, ed.eid, val))){ changed(); toast(t('追伸をなおしました')); } }
     }, KEEP_NOTE);
     if(!ok){
       // 書き込まれなかった：文が同じだった（そのまま閉じる）か、元の呟き・追伸がもう無い（同期でほかの端末から消された）。
@@ -364,7 +365,7 @@ async function saveEditor(){
       const d=await getDay(ed.ds), m=d.murmurs.find(x=>x.id===ed.mid);
       const goneEcho=!!m&&ed.kind==='echo'&&!echoOf(m, ed.eid);
       if(!m||goneEcho){
-        toast((goneEcho?'この追伸':'この呟き')+'は、ほかの端末で消されています。書いた文は欄に残してあります', {duration:6000});
+        toast(goneEcho?t('この追伸は、ほかの端末で消されています。書いた文は欄に残してあります'):t('この呟きは、ほかの端末で消されています。書いた文は欄に残してあります'), {duration:6000});
         if(editor===ed&&ta.isConnected) try{ ta.focus({preventScroll:true}); }catch(e){}
         return;
       }
@@ -381,7 +382,7 @@ async function toggleKk(mid){
   if(on===null) return;
   if(ds===day()) await renderFeed();
   changed();
-  toast(on?'こころみの印をつけました':'こころみの印を外しました');
+  toast(on?t('こころみの印をつけました'):t('こころみの印を外しました'));
 }
 // 時刻ピッカーを開く（時刻そのもの・操作列の「時刻」）
 function openTimePicker(input){
@@ -396,7 +397,7 @@ async function changeTime(input){
   const ds=shown.ds, mid=li.dataset.id;
   if(!(await editMurmurTime(ds, mid, input.value))) return;
   changed();
-  toast('時刻を変えました');
+  toast(t('時刻を変えました'));
   if(ds!==day()) return;
   clearTimeout(resortTimer);
   if(document.activeElement===input){
@@ -418,7 +419,7 @@ async function removeMurmur(mid){
     await changed();
     if(ds===day()&&onScreen()&&kit.focusLost()) focusIn(mid)||focusEl($('feedLabel'));   // 「もとに戻す」は消える。戻した行へ
   };
-  await kit.undoable(()=>deleteMurmur(ds, mid), ()=>restoreMurmur(ds, snap), '呟きを消しました', {after});
+  await kit.undoable(()=>deleteMurmur(ds, mid), ()=>restoreMurmur(ds, snap), t('呟きを消しました'), {after});
 }
 async function removeEcho(mid, eid){
   if(busy(mid)||!shown) return;
@@ -430,7 +431,7 @@ async function removeEcho(mid, eid){
     await changed();
     if(ds===day()&&onScreen()&&kit.focusLost()) focusIn(mid, eid)||focusEl($('feedLabel'));
   };
-  await kit.undoable(()=>deleteEcho(ds, mid, eid), ()=>restoreEcho(ds, mid, snap), '追伸を消しました', {after});
+  await kit.undoable(()=>deleteEcho(ds, mid, eid), ()=>restoreEcho(ds, mid, snap), t('追伸を消しました'), {after});
 }
 
 /* ============ ことばで探すからの移動 ============ */

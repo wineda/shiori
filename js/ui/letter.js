@@ -26,11 +26,12 @@
 import * as kit from './kit.js';
 import * as shell from './shell.js';
 import {jpMD, todayKey, agoLabel} from '../core/dates.js';
+import {t, isJa} from '../core/i18n.js';
 import {LETTERS, arrivedLetter, markLetterRead, replyToLetter, relayLetter} from '../core/model.js';
 
 const {html, toast, bus, draft}=kit;
 const $=id=>document.getElementById(id);
-const RELAY=[[3,'3日後'],[7,'1週間後'],[30,'1か月後']];
+const RELAY=[[3,t('3日後')],[7,t('1週間後')],[30,t('1か月後')]];
 
 let cur=null;        // 出している文 {to, view:'closed'|'open'|'folded', day:出したときの選択日}
 let replyTo=null;    // 返事の欄を開いている文（宛先日）
@@ -43,10 +44,14 @@ const serial=fn=>{ const p=chain.then(fn, fn); chain=p.catch(()=>{}); return p; 
 const letterOf=to=>LETTERS.find(l=>l.to===to)||null;
 const current=()=>cur?letterOf(cur.to):null;
 const onToday=()=>shell.getDay()===todayKey;
-const whoOf=l=>{ const ago=agoLabel(l.from); return (ago==='きのう'?'きのう':jpMD(l.from))+'のわたし'; };
+const YESTERDAY=t('きのう');
+const whoOf=l=>{ const ago=agoLabel(l.from); return t('{day}のわたし',{day:ago===YESTERDAY?YESTERDAY:jpMD(l.from)}); };
+const whatOf=l=>l.kokoromi?t('結果'):t('返事');
 const hasReply=l=>!!(l&&l.reply&&l.reply.text);
 // 結びの上の一行（この区画の見出しにもなる）
-const capOf=l=>html`<span>${whoOf(l)}から、</span><span>${l.kokoromi?html`<b class="lt-kk">こころみ</b>の`:''}文が届いています</span>`;
+// （英語は語順が違うので、文ごと出し分ける）
+const capOf=l=>isJa?html`<span>${whoOf(l)}から、</span><span>${l.kokoromi?html`<b class="lt-kk">こころみ</b>の`:''}文が届いています</span>`
+  :html`<span>${l.kokoromi?html`An <b class="lt-kk">experiment</b>`:'A letter'} has arrived</span> <span>from ${whoOf(l)}</span>`;
 
 /* ============ 組み立て ============ */
 // 水引のカード。ghost＝ほどいた直後に便箋の上へ重ねて見せる写し（押せない・id を持たない）
@@ -58,7 +63,7 @@ function closedHTML(l, ghost){
       <path class="lt-knot lt-knot--r" pathLength="1" d="M146 15 C160 15 158 5 171 5 C186 5 186 25 171 25 C158 25 160 15 174 15 H300"/>
     </svg>
     <span class="lt-cap">${capOf(l)}</span>
-    <span class="lt-sub">結びをほどいて、ひらく</span>`;
+    <span class="lt-sub">${t('結びをほどいて、ひらく')}</span>`;
   return ghost?html`<div class="card lt-closed lt-untie" aria-hidden="true" inert>${inner}</div>`
     :html`<button class="card lt-closed" id="dgClosed" type="button" data-action="lt-open">${inner}</button>`;
 }
@@ -66,39 +71,39 @@ function noteHTML(l){
   const kk=!!l.kokoromi, ago=agoLabel(l.from), has=hasReply(l);
   const replying=replyTo===l.to;
   const relayedTo=(l.relayTo&&LETTERS.some(x=>x.to===l.relayTo))?l.relayTo:null;
-  const what=kk?'結果':'返事';
+  const what=whatOf(l);
   return html`<article class="card lt-note" id="dgNote" tabindex="-1" aria-labelledby="dgFrom">
-    <p class="lt-meta" id="dgFrom"><span class="lt-meta-who"><span>${whoOf(l)}から</span>${ago==='きのう'?'':html`<span>（${ago}）</span>`}</span>${kk?html`<span class="badge badge--accent">こころみ</span>`:''}</p>
+    <p class="lt-meta" id="dgFrom"><span class="lt-meta-who"><span>${t('{who}から',{who:whoOf(l)})}</span>${ago===YESTERDAY?'':html`${isJa?'':' '}<span>${t('（{ago}）',{ago})}</span>`}</span>${kk?html`<span class="badge badge--accent">${t('こころみ')}</span>`:''}</p>
     <p class="lt-text" id="dgText">${l.text}</p>
     ${has&&!replying?html`<div class="lt-reply" id="henjiView">
-      <p class="lt-reply-meta" id="henjiMeta">${l.reply.day===todayKey?'きょう':jpMD(l.reply.day)}のわたしより、${what}</p>
+      <p class="lt-reply-meta" id="henjiMeta">${t('{day}のわたしより、{what}',{day:l.reply.day===todayKey?t('きょう'):jpMD(l.reply.day), what})}</p>
       <p class="lt-reply-text" id="henjiText">${l.reply.text}</p></div>`:''}
     ${replying?html`<div class="lt-replybox" id="henjiBox">
-      <label class="lt-reply-cap" id="henjiCap" for="henjiInput">${kk?'やってみて、どうだった?':whoOf(l)+'へ、返事'}</label>
-      <textarea class="field lt-input" id="henjiInput" placeholder="${kk?'できたこと、できなかったこと。気づいたこと':'この文をくれたわたしに、いま伝えたいこと'}"></textarea>
+      <label class="lt-reply-cap" id="henjiCap" for="henjiInput">${kk?t('やってみて、どうだった?'):t('{who}へ、返事',{who:whoOf(l)})}</label>
+      <textarea class="field lt-input" id="henjiInput" placeholder="${kk?t('できたこと、できなかったこと。気づいたこと'):t('この文をくれたわたしに、いま伝えたいこと')}"></textarea>
       <div class="lt-actions">
-        <button class="btn btn--quiet btn--sm" id="henjiCancel" type="button" data-action="lt-reply-cancel">やめる</button>
-        <button class="btn btn--primary btn--sm" id="henjiSave" type="button" data-action="lt-reply-save" data-primary>${what}をのこす</button>
+        <button class="btn btn--quiet btn--sm" id="henjiCancel" type="button" data-action="lt-reply-cancel">${t('やめる')}</button>
+        <button class="btn btn--primary btn--sm" id="henjiSave" type="button" data-action="lt-reply-save" data-primary>${t('{what}をのこす',{what})}</button>
       </div></div>`:''}
     ${has&&kk&&!relayedTo&&!replying?html`<div class="lt-relay" id="relayRow" role="group" aria-labelledby="relayCap">
-      <span class="lt-relay-cap" id="relayCap">つづきを結ぶ？</span>
+      <span class="lt-relay-cap" id="relayCap">${t('つづきを結ぶ？')}</span>
       ${RELAY.map(([d,label])=>html`<button class="chip relay-chip" type="button" data-action="lt-relay" data-d="${d}">${label}</button>`)}</div>`:''}
-    ${relayedTo?html`<p class="lt-relay-done" id="relayDone"><svg class="ico" aria-hidden="true"><use href="#i-knot"/></svg>つづき：${jpMD(relayedTo)}のわたしへ結ばれています</p>`:''}
+    ${relayedTo?html`<p class="lt-relay-done" id="relayDone"><svg class="ico" aria-hidden="true"><use href="#i-knot"/></svg>${t('つづき：{day}のわたしへ結ばれています',{day:jpMD(relayedTo)})}</p>`:''}
     <div class="lt-foot">
       ${replying?'':has
-        ? html`<button class="btn btn--quiet btn--sm" id="henjiEditBtn" type="button" data-action="lt-reply-open" aria-label="${what}をなおす">${what}をなおす</button>`
-        : html`<button class="btn btn--secondary btn--sm lt-reply-btn" id="henjiBtn" type="button" data-action="lt-reply-open">${what}を書く</button>`}
+        ? html`<button class="btn btn--quiet btn--sm" id="henjiEditBtn" type="button" data-action="lt-reply-open" aria-label="${t('{what}をなおす',{what})}">${t('{what}をなおす',{what})}</button>`
+        : html`<button class="btn btn--secondary btn--sm lt-reply-btn" id="henjiBtn" type="button" data-action="lt-reply-open">${t('{what}を書く',{what})}</button>`}
       <span class="lt-foot-gap"></span>
-      <button class="btn btn--quiet btn--sm" id="dgFold" type="button" data-action="lt-fold">たたむ</button>
+      <button class="btn btn--quiet btn--sm" id="dgFold" type="button" data-action="lt-fold">${t('たたむ')}</button>
     </div>
   </article>`;
 }
 function miniHTML(l){
-  const note=draft.get('henji:'+l.to)!==null?'（書きかけの'+(l.kokoromi?'結果':'返事')+'）':hasReply(l)?(l.kokoromi?'（結果あり）':'（返事あり）'):'';
+  const note=draft.get('henji:'+l.to)!==null?(l.kokoromi?t('（書きかけの結果）'):t('（書きかけの返事）')):hasReply(l)?(l.kokoromi?t('（結果あり）'):t('（返事あり）')):'';
   return html`<button class="list-row lt-mini" id="dgMini" type="button" data-action="lt-reopen">
     <span class="lt-dot" aria-hidden="true"></span>
-    <span class="list-row-main lt-mini-label" id="dgMiniLabel">${whoOf(l)}から${note}</span>
-    <span class="lt-mini-go">読み返す</span></button>`;
+    <span class="list-row-main lt-mini-label" id="dgMiniLabel">${t('{who}から',{who:whoOf(l)})}${note}</span>
+    <span class="lt-mini-go">${t('読み返す')}</span></button>`;
 }
 function paint(){
   const wrap=$('dengonLetter'); if(!wrap) return;
@@ -223,7 +228,7 @@ async function saveReply(){
     replyTo=null;
     paint();
     focusId('henjiEditBtn','dgFold');
-    toast(l.kokoromi?'こころみの結果をのこしました':whoOf(l)+'へ、返事をのこしました');
+    toast(l.kokoromi?t('こころみの結果をのこしました'):t('{who}へ、返事をのこしました',{who:whoOf(l)}));
   } finally { busyWrite=false; }
   await followToday();
 }
@@ -235,11 +240,11 @@ async function relay(days){
   try{
     const r=await serial(()=>relayLetter(l, days));
     if(!r) return;
-    if(!r.ok){ toast(jpMD(r.to)+'には、すでに文が結ばれています'); return; }
+    if(!r.ok){ toast(t('{day}には、すでに文が結ばれています',{day:jpMD(r.to)})); return; }
     paint();
     if(kit.focusLost()) focusId('henjiEditBtn','dgFold');
     bus.emit('letters:changed');   // 振り返りの「結ばれている文」へ
-    toast(jpMD(r.to)+'のわたしへ、つづきを結びました');
+    toast(t('{day}のわたしへ、つづきを結びました',{day:jpMD(r.to)}));
   } finally { busyWrite=false; }
 }
 
