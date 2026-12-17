@@ -1,5 +1,6 @@
 /* UI の道具箱（画面に依らない部品の動き）。見た目は css/components.css。
-   画面のモジュール（js/ui/*.js）はここから取り込む。kit は画面も core も取り込まない。
+   画面のモジュール（js/ui/*.js）はここから取り込む。kit は画面も core も取り込まない（例外は表示言語の core/i18n.js だけ）。
+   既定の文言（やめる・もとに戻す など）は t('…') を通す。呼び出し側が渡す文言は、呼び出し側で t を通してから渡す。
 
    ■ テンプレート
      html`<p>${text}</p>`      補間は既定でエスケープ（null / false は空）。配列は連結。
@@ -60,6 +61,8 @@
      canReadClipboard() / pasteInto(textarea)   クリップボードの文字を、欄のカーソル位置へ差し込む（「貼り付ける」ボタン用）。
                                      読めた → true。読めない・許可されない・空 → false（「欄を長押しして貼り付け」を促す）。
      isTextField(el) */
+
+import {t} from '../core/i18n.js';
 
 /* ============ テンプレート ============ */
 const RAW=Symbol('raw');
@@ -353,11 +356,11 @@ export function confirmDialog(opts){
     d.innerHTML=html`
       <h2 class="dialog-title" id="${uid}t">${opts.title||''}</h2>
       ${opts.body?html`<p class="dialog-body" id="${uid}b">${opts.body}</p>`:''}
-      ${opts.copyText?html`<textarea class="field dialog-copy" readonly rows="6" aria-label="${opts.copyLabel||'コピーする文'}">${opts.copyText}</textarea>`:''}
+      ${opts.copyText?html`<textarea class="field dialog-copy" readonly rows="6" aria-label="${opts.copyLabel||t('コピーする文')}">${opts.copyText}</textarea>`:''}
       <p class="dialog-note" aria-live="polite" ${opts.note?'':raw('hidden')}>${opts.note||''}</p>
       <div class="dialog-actions">
         ${(opts.actions||[]).map((a,i)=>html`<button type="button" class="btn btn--${a.kind||'secondary'}" data-i="${i}">${a.label}</button>`)}
-        <button type="button" class="btn btn--quiet" data-cancel>${opts.cancelLabel||'やめる'}</button>
+        <button type="button" class="btn btn--quiet" data-cancel>${opts.cancelLabel||t('やめる')}</button>
       </div>`;
     let settled=false;
     const finish=async(value)=>{
@@ -397,7 +400,7 @@ export function confirmDialog(opts){
 
 /* 画像ビューア（pager を渡すと、前後へめくれる） */
 let viewer=null;
-function viewerLabel(alt, caption){ viewer.setAttribute('aria-label', alt||'画像'); viewer.querySelector('.viewer-cap').textContent=caption||''; }
+function viewerLabel(alt, caption){ viewer.setAttribute('aria-label', alt||t('画像')); viewer.querySelector('.viewer-cap').textContent=caption||''; }
 function viewerNavState(){
   const p=viewer._pager, many=!!p&&p.count>1;
   viewer.classList.toggle('has-pager', many);
@@ -421,7 +424,7 @@ async function viewerTurn(dir){
   const img=viewer.querySelector('img');
   img.hidden=!(v&&v.src);
   if(v&&v.src){ img.src=v.src; img.alt=v.alt||''; }
-  viewerLabel(v&&v.alt, v?v.caption:'この頁は見つかりませんでした');
+  viewerLabel(v&&v.alt, v?v.caption:t('この頁は見つかりませんでした'));
   img.classList.remove('is-turn-next','is-turn-prev'); void img.offsetWidth;
   img.classList.add(dir>0?'is-turn-next':'is-turn-prev');
 }
@@ -430,9 +433,9 @@ export function openViewer(src, alt, opts){
     viewer=document.createElement('dialog');
     viewer.className='viewer';
     viewer.innerHTML=html`<img alt="">
-      <button type="button" class="icon-btn viewer-close" aria-label="とじる"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
-      <button type="button" class="icon-btn viewer-nav viewer-nav--prev" data-viewer-nav="-1" aria-label="前へ"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
-      <button type="button" class="icon-btn viewer-nav viewer-nav--next" data-viewer-nav="1" aria-label="次へ"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" class="icon-btn viewer-close" aria-label="${t('とじる')}"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <button type="button" class="icon-btn viewer-nav viewer-nav--prev" data-viewer-nav="-1" aria-label="${t('前へ')}"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" class="icon-btn viewer-nav viewer-nav--next" data-viewer-nav="1" aria-label="${t('次へ')}"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
       <p class="viewer-cap num" aria-live="polite"></p>`;
     const close=async()=>{
       if(!viewer.open||viewer.classList.contains('is-closing')) return;
@@ -556,7 +559,7 @@ export async function saving(fn, note){
 }
 export function writeFailed(err){
   const quota=!!err&&(err.name==='QuotaExceededError'||/quota/i.test(String(err.message||'')));
-  toast((failNote||'保存できませんでした')+(quota?'（端末の空き容量が足りないかもしれません）':''), {duration:6000});
+  toast((failNote||t('保存できませんでした'))+(quota?t('（端末の空き容量が足りないかもしれません）'):''), {duration:6000});
 }
 
 /* すぐ消して、トーストから戻せるようにする。
@@ -564,13 +567,13 @@ export function writeFailed(err){
    opts.after：消したあと・戻したあとの描き直し。 */
 export async function undoable(run, undo, message, opts){
   opts=opts||{};
-  const r=await saving(run, opts.runFailed||'消せませんでした');
+  const r=await saving(run, opts.runFailed||t('消せませんでした'));
   if(r===false) return false;   // 消すものが無かった
   if(opts.after) await opts.after();
-  toast(message,{action:{label:opts.undoLabel||'もとに戻す', run:async()=>{
-    const ok=await saving(undo, 'もとに戻せませんでした');
+  toast(message,{action:{label:opts.undoLabel||t('もとに戻す'), run:async()=>{
+    const ok=await saving(undo, t('もとに戻せませんでした'));
     if(opts.after) await opts.after();
-    toast(ok===false?(opts.failedMessage||'もとに戻せませんでした'):(opts.undoneMessage||'もとに戻しました'));
+    toast(ok===false?(opts.failedMessage||t('もとに戻せませんでした')):(opts.undoneMessage||t('もとに戻しました')));
   }}});
   return true;
 }

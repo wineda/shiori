@@ -14,8 +14,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<!-- 見た目（明るい／暗い）の指定は、描く前に当てる（保存は localStorage の fumi:theme。無ければ端末の設定に合わせる） -->
-<script>try{var t=localStorage.getItem('fumi:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<!-- 見た目（明るい／暗い）の指定は、描く前に当てる（保存は localStorage の fumi:theme。無ければ端末の設定に合わせる）。
+     表示言語（fumi:lang が en のときだけ英語。文言の差し替えは js/ui/shell.js の applyStaticLang と js/core/i18n.js） -->
+<script>try{var t=localStorage.getItem('fumi:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(localStorage.getItem('fumi:lang')==='en')document.documentElement.lang='en';}catch(e){}</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/components.css">
@@ -436,6 +437,11 @@
         <button type="button" data-action="set-theme" data-theme-value="auto" aria-pressed="true">端末に合わせる</button>
         <button type="button" data-action="set-theme" data-theme-value="light" aria-pressed="false">明るい</button>
         <button type="button" data-action="set-theme" data-theme-value="dark" aria-pressed="false">暗い</button>
+      </div>
+      <!-- ことば（表示言語）。えらぶと再読み込みして切り替わる。記録は変わらない（端末の中だけの好み：fumi:lang） -->
+      <div class="segmented segmented--fit st-lang" id="langSeg" role="group" aria-label="ことば（Language）">
+        <button type="button" data-action="set-lang" data-lang-value="ja" aria-pressed="true" lang="ja">日本語</button>
+        <button type="button" data-action="set-lang" data-lang-value="en" aria-pressed="false" lang="en">English (beta)</button>
       </div>
       <div class="card st-card">
         <div class="st-row">

@@ -108,8 +108,11 @@ function collectErrors(page, label, errors){
 }
 
 /* アプリを起動させずに同一オリジンへ入り、IndexedDB に直接書く（アプリのコードを経由しない）。
-   localStorage も空にし、インストール案内を出さない印だけ立てる。 */
+   localStorage も空にし、インストール案内を出さない印だけ立てる。
+   環境変数 FUMI_LANG=en を付けると、表示言語を英語にして起動する（撮影用。例：FUMI_LANG=en node tools/harness.js shots . out --only=03,05）。
+   verify・ops などの golden は日本語の文言で比べるので、付けずに回す。 */
 async function seedPage(page, base, seed, ls){
+  if(process.env.FUMI_LANG==='en') ls=Object.assign({'fumi:lang':'en'}, ls||{});
   await page.goto(base+'/manifest.webmanifest');
   await page.evaluate(async({seed,ls})=>{
     await new Promise((res,rej)=>{ const r=indexedDB.deleteDatabase('shiori'); r.onsuccess=res; r.onerror=rej; r.onblocked=res; });

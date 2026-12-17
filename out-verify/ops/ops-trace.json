@@ -1,0 +1,873 @@
+{
+ "app": "fumi ops scenario",
+ "now": "2026-12-12T21:10:00+09:00",
+ "timezone": "Asia/Tokyo",
+ "steps": [
+  {
+   "name": "呟き：今日にのこす（前後の空白は削られる）",
+   "at": 1797077460000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.4 = {\"id\":\"m1797077460000\",\"text\":\"ops：今日の呟き\",\"time\":\"21:11\",\"ts\":1797077460000}"
+   ]
+  },
+  {
+   "name": "呟き：なおす",
+   "at": 1797077520000,
+   "changes": [
+    "~ .journal:day:2026-12-12.murmurs.4.text: \"ops：今日の呟き\" -> \"ops：今日の呟き（なおした）\""
+   ]
+  },
+  {
+   "name": "呟き：時刻を 06:30 に変える",
+   "at": 1797077580000,
+   "changes": [
+    "~ .journal:day:2026-12-12.murmurs.4.time: \"21:11\" -> \"06:30\"",
+    "~ .journal:day:2026-12-12.murmurs.4.ts: 1797077460000 -> 1797024600000"
+   ]
+  },
+  {
+   "name": "追伸：のこす",
+   "at": 1797077640000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.0.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1797077640000\",\"text\":\"ops：追伸\",\"ts\":1797077640000}]"
+   ]
+  },
+  {
+   "name": "追伸：なおす",
+   "at": 1797077700000,
+   "changes": [
+    "~ .journal:day:2026-12-12.murmurs.0.echoes.0.text: \"ops：追伸\" -> \"ops：追伸（なおした）\""
+   ]
+  },
+  {
+   "name": "追伸：もう一つのこす",
+   "at": 1797077760000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.0.echoes.1 = {\"day\":\"2026-12-12\",\"id\":\"e1797077760000\",\"text\":\"ops：あとで消す追伸\",\"ts\":1797077760000}"
+   ]
+  },
+  {
+   "name": "追伸：消す",
+   "at": 1797077820000,
+   "changes": [
+    "- .journal:day:2026-12-12.murmurs.0.echoes.1 (was {\"day\":\"2026-12-12\",\"id\":\"e1797077760000\",\"text\":\"ops：あとで消す追伸\",\"ts\":1797077760000})"
+   ]
+  },
+  {
+   "name": "こころみ：印をつける",
+   "at": 1797077880000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.4.kokoromi = true"
+   ]
+  },
+  {
+   "name": "こころみ：結果をのこす（どうだった?）",
+   "at": 1797077940000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.4.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1797077940000\",\"result\":true,\"text\":\"ops：やってみた結果\",\"ts\":1797077940000}]"
+   ]
+  },
+  {
+   "name": "こころみ：印を外す（kokoromi はフィールドごと消える）",
+   "at": 1797078000000,
+   "changes": [
+    "- .journal:day:2026-12-12.murmurs.4.kokoromi (was true)"
+   ]
+  },
+  {
+   "name": "こころみ：種データのこころみに結果",
+   "at": 1797078060000,
+   "changes": [
+    "+ .journal:day:2026-12-12.murmurs.2.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1797078060000\",\"result\":true,\"text\":\"ops：歩けた。\",\"ts\":1797078060000}]"
+   ]
+  },
+  {
+   "name": "呟き：消す",
+   "at": 1797078120000,
+   "changes": [
+    "~ .journal:day:2026-12-12.murmurs.3.id: \"m17970580800003\" -> \"m1797077460000\"",
+    "~ .journal:day:2026-12-12.murmurs.3.text: \"コーヒーを淹れなおしたら、すこし落ち着いた。\" -> \"ops：今日の呟き（なおした）\"",
+    "~ .journal:day:2026-12-12.murmurs.3.time: \"15:48\" -> \"06:30\"",
+    "~ .journal:day:2026-12-12.murmurs.3.ts: 1797058080000 -> 1797024600000",
+    "+ .journal:day:2026-12-12.murmurs.3.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1797077940000\",\"result\":true,\"text\":\"ops：やってみた結果\",\"ts\":1797077940000}]",
+    "- .journal:day:2026-12-12.murmurs.4 (was {\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e1797077940000\",\"result\":true,\"text\":\"ops：やってみた結果\",\"ts\":1797077940000}],\"id\":\"m1797077460000\",\"text\":\"ops：今日の呟き（なおした）\",\"time\":\"06:30\",\"ts\":1797024600000})"
+   ]
+  },
+  {
+   "name": "呟き：過去日（記録の無い日）にのこす＝late・✎・正午",
+   "at": 1797078180000,
+   "changes": [
+    "+ .journal:day:2026-12-08 = {\"murmurs\":[{\"id\":\"m1797078180000\",\"late\":true,\"text\":\"ops：過去日の呟き\",\"time\":\"✎\",\"ts\":1796698800000}],\"reflection\":null}"
+   ]
+  },
+  {
+   "name": "呟き：あとからの呟きの時刻を 08:05 に（late は残る）",
+   "at": 1797078240000,
+   "changes": [
+    "~ .journal:day:2026-12-08.murmurs.0.time: \"✎\" -> \"08:05\"",
+    "~ .journal:day:2026-12-08.murmurs.0.ts: 1796698800000 -> 1796684700000"
+   ]
+  },
+  {
+   "name": "呟き：手書き由来（source・img つき）をなおす",
+   "at": 1797078300000,
+   "changes": [
+    "~ .journal:day:2026-12-09.murmurs.0.text: \"ノートに書いたものを写した。\" -> \"ops：手書き由来をなおした\""
+   ]
+  },
+  {
+   "name": "追伸：過去日の呟きへ（day は書いた日＝今日）",
+   "at": 1797078360000,
+   "changes": [
+    "+ .journal:day:2026-12-09.murmurs.0.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1797078360000\",\"text\":\"ops：三日後の追伸\",\"ts\":1797078360000}]"
+   ]
+  },
+  {
+   "name": "呟き：その日の最後の1件を消す（キーは残る）",
+   "at": 1797078420000,
+   "changes": [
+    "- .journal:day:2026-11-30.murmurs.0 (was {\"id\":\"m17959896000000\",\"text\":\"早起き成功。\",\"time\":\"07:00\",\"ts\":1795989600000})"
+   ]
+  },
+  {
+   "name": "届いた文：開封（readAt）",
+   "at": 1797078480000,
+   "changes": [
+    "+ .journal:letters.0.readAt = 1797078480000"
+   ]
+  },
+  {
+   "name": "届いた文：返事をのこす",
+   "at": 1797078540000,
+   "changes": [
+    "+ .journal:letters.0.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：返事\",\"ts\":1797078540000}"
+   ]
+  },
+  {
+   "name": "届いた文：返事をなおす",
+   "at": 1797078600000,
+   "changes": [
+    "~ .journal:letters.0.reply.text: \"ops：返事\" -> \"ops：返事（なおした）\"",
+    "~ .journal:letters.0.reply.ts: 1797078540000 -> 1797078600000"
+   ]
+  },
+  {
+   "name": "届いた文：たたむ（書き込みは起きない。次の未読が届く）",
+   "at": 1797078660000,
+   "changes": []
+  },
+  {
+   "name": "届いた文：次の未読（こころみ）を開封",
+   "at": 1797078720000,
+   "changes": [
+    "+ .journal:letters.5.readAt = 1797078720000"
+   ]
+  },
+  {
+   "name": "届いた文：こころみの結果をのこす",
+   "at": 1797078780000,
+   "changes": [
+    "+ .journal:letters.5.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000}"
+   ]
+  },
+  {
+   "name": "届いた文：つづきを結ぶ（7日後・relayTo）",
+   "at": 1797078840000,
+   "changes": [
+    "+ .journal:letters.5.relayTo = \"2026-12-19\"",
+    "+ .journal:letters.6 = {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\",\"to\":\"2026-12-19\",\"ts\":1797078840000}"
+   ]
+  },
+  {
+   "name": "届いた文：すでに文のある日へはつづきを結べない（7日後をもう一度）",
+   "at": 1797078900000,
+   "changes": [],
+   "result": {
+    "relayOffered": false
+   }
+  },
+  {
+   "name": "振り返り：本文だけ書いて出す（伝言欄には触らない）",
+   "at": 1797078960000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection: null -> {\"savedAt\":1797078960000,\"text\":\"ops：今日の振り返り\"}"
+   ]
+  },
+  {
+   "name": "振り返り：伝言を空にして出す（あした宛の文の取り消し）",
+   "at": 1797079020000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection.savedAt: 1797078960000 -> 1797079020000",
+    "~ .journal:letters.3.from: \"2026-12-06\" -> \"2026-12-09\"",
+    "- .journal:letters.3.kokoromi (was true)",
+    "~ .journal:letters.3.text: \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\" -> \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\"",
+    "~ .journal:letters.3.to: \"2026-12-13\" -> \"2026-12-22\"",
+    "~ .journal:letters.3.ts: 1796558460000 -> 1796821200000",
+    "~ .journal:letters.4.from: \"2026-12-09\" -> \"2026-12-07\"",
+    "~ .journal:letters.4.text: \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\" -> \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\"",
+    "~ .journal:letters.4.to: \"2026-12-22\" -> \"2026-12-10\"",
+    "~ .journal:letters.4.ts: 1796821200000 -> 1796650500000",
+    "+ .journal:letters.4.kokoromi = true",
+    "+ .journal:letters.4.readAt = 1797078720000",
+    "+ .journal:letters.4.relayTo = \"2026-12-19\"",
+    "+ .journal:letters.4.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000}",
+    "~ .journal:letters.5.from: \"2026-12-07\" -> \"2026-12-12\"",
+    "- .journal:letters.5.readAt (was 1797078720000)",
+    "- .journal:letters.5.relayTo (was \"2026-12-19\")",
+    "- .journal:letters.5.reply (was {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000})",
+    "~ .journal:letters.5.to: \"2026-12-10\" -> \"2026-12-19\"",
+    "~ .journal:letters.5.ts: 1796650500000 -> 1797078840000",
+    "- .journal:letters.6 (was {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\",\"to\":\"2026-12-19\",\"ts\":1797078840000})"
+   ]
+  },
+  {
+   "name": "振り返り：あした宛の伝言つきで出す",
+   "at": 1797079080000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection.savedAt: 1797079020000 -> 1797079080000",
+    "+ .journal:letters.6 = {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"ops：あしたへの伝言\",\"to\":\"2026-12-13\",\"ts\":1797079080000}"
+   ]
+  },
+  {
+   "name": "振り返り：日付指定（10日後・既存の文あり）をこころみで上書き",
+   "at": 1797079140000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection.savedAt: 1797079080000 -> 1797079140000",
+    "~ .journal:letters.3.from: \"2026-12-09\" -> \"2026-12-07\"",
+    "~ .journal:letters.3.text: \"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\" -> \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\"",
+    "~ .journal:letters.3.to: \"2026-12-22\" -> \"2026-12-10\"",
+    "~ .journal:letters.3.ts: 1796821200000 -> 1796650500000",
+    "+ .journal:letters.3.kokoromi = true",
+    "+ .journal:letters.3.readAt = 1797078720000",
+    "+ .journal:letters.3.relayTo = \"2026-12-19\"",
+    "+ .journal:letters.3.reply = {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000}",
+    "~ .journal:letters.4.from: \"2026-12-07\" -> \"2026-12-12\"",
+    "- .journal:letters.4.readAt (was 1797078720000)",
+    "- .journal:letters.4.relayTo (was \"2026-12-19\")",
+    "- .journal:letters.4.reply (was {\"day\":\"2026-12-12\",\"text\":\"ops：片づけたら落ち着いた\",\"ts\":1797078780000})",
+    "~ .journal:letters.4.to: \"2026-12-10\" -> \"2026-12-19\"",
+    "~ .journal:letters.4.ts: 1796650500000 -> 1797078840000",
+    "~ .journal:letters.5.text: \"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\" -> \"ops：あしたへの伝言\"",
+    "~ .journal:letters.5.to: \"2026-12-19\" -> \"2026-12-13\"",
+    "~ .journal:letters.5.ts: 1797078840000 -> 1797079080000",
+    "~ .journal:letters.6.text: \"ops：あしたへの伝言\" -> \"ops：10日後へ上書き\"",
+    "~ .journal:letters.6.to: \"2026-12-13\" -> \"2026-12-22\"",
+    "~ .journal:letters.6.ts: 1797079080000 -> 1797079140000"
+   ]
+  },
+  {
+   "name": "振り返り：日付指定（5日後・新しい宛先）",
+   "at": 1797079200000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection.savedAt: 1797079140000 -> 1797079200000",
+    "+ .journal:letters.7 = {\"from\":\"2026-12-12\",\"text\":\"ops：5日後へ\",\"to\":\"2026-12-17\",\"ts\":1797079200000}"
+   ]
+  },
+  {
+   "name": "振り返り：本文を空にして伝言だけ出す（20日後・こころみ）",
+   "at": 1797079260000,
+   "changes": [
+    "+ .journal:letters.8 = {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"ops：伝言だけ\",\"to\":\"2027-01-01\",\"ts\":1797079260000}"
+   ]
+  },
+  {
+   "name": "結ばれた文：解く（5日後）",
+   "at": 1797079320000,
+   "changes": [
+    "~ .journal:letters.7.text: \"ops：5日後へ\" -> \"ops：伝言だけ\"",
+    "~ .journal:letters.7.to: \"2026-12-17\" -> \"2027-01-01\"",
+    "~ .journal:letters.7.ts: 1797079200000 -> 1797079260000",
+    "+ .journal:letters.7.kokoromi = true",
+    "- .journal:letters.8 (was {\"from\":\"2026-12-12\",\"kokoromi\":true,\"text\":\"ops：伝言だけ\",\"to\":\"2027-01-01\",\"ts\":1797079260000})"
+   ]
+  },
+  {
+   "name": "振り返り：AI下書きを反映して出す",
+   "at": 1797079380000,
+   "changes": [
+    "~ .journal:day:2026-12-12.reflection.savedAt: 1797079200000 -> 1797079380000",
+    "~ .journal:day:2026-12-12.reflection.text: \"ops：今日の振り返り\" -> \"ops：AIが書いた下書き\""
+   ]
+  },
+  {
+   "name": "振り返り：過去日（手書き由来 source・img つき）を書き直す",
+   "at": 1797079440000,
+   "changes": [
+    "- .journal:day:2026-12-09.reflection.img (was \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\")",
+    "~ .journal:day:2026-12-09.reflection.savedAt: 1796821200000 -> 1797079440000",
+    "~ .journal:day:2026-12-09.reflection.text: \"手書きで振り返った日。\" -> \"ops：手書きの日を書き直した\"",
+    "+ .journal:day:2026-12-09.reflection.late = true"
+   ]
+  },
+  {
+   "name": "振り返り：過去日（振り返りの無い日）にあとから書く＝late",
+   "at": 1797079500000,
+   "changes": [
+    "~ .journal:day:2026-12-07.reflection: null -> {\"late\":true,\"savedAt\":1797079500000,\"text\":\"ops：あとから挟んだ振り返り\"}"
+   ]
+  },
+  {
+   "name": "読み解き：今週×きほん（既にある）を送り直して保存",
+   "at": 1797079560000,
+   "changes": [
+    "~ .journal:insight:week:2026-12-12.at: 1797030000000 -> 1797079560000",
+    "~ .journal:insight:week:2026-12-12.text: \"## 今週の流れ\\n\\n週の前半は雨と会議で **すこし重たく**、後半は本や散歩で息を整えていました。\\n\\n- 前の週より、呟きの数が増えています\\n- 「ほっとした」「落ち着いた」という言葉が目立ちます\" -> \"ops：今週の読み解き\""
+   ]
+  },
+  {
+   "name": "読み解き：文箱に仕舞う（出典＝今週）",
+   "at": 1797079620000,
+   "changes": [
+    "+ .journal:fubako.3 = {\"from\":\"うつろい・今週\",\"id\":\"fb1797079620000\",\"text\":\"ops：今週の読み解き\",\"title\":\"ops：今週の読み解き\",\"ts\":1797079620000}"
+   ]
+  },
+  {
+   "name": "読み解き：今週×自作の角度 u1",
+   "at": 1797079680000,
+   "changes": [
+    "+ .journal:insight:week:2026-12-12:a:u1 = {\"at\":1797079680000,\"text\":\"# ops 角度つきの読み解き\\n\\n- 一つめ\\n- 二つめ\"}"
+   ]
+  },
+  {
+   "name": "読み解き：文箱に仕舞う（出典＝今週（角度名））",
+   "at": 1797079740000,
+   "changes": [
+    "+ .journal:fubako.4 = {\"from\":\"うつろい・今週（自作の角度）\",\"id\":\"fb1797079740000\",\"text\":\"# ops 角度つきの読み解き\\n\\n- 一つめ\\n- 二つめ\",\"title\":\"ops 角度つきの読み解き\",\"ts\":1797079740000}"
+   ]
+  },
+  {
+   "name": "読み解き：今月×角度 d8（既にある）を上書き",
+   "at": 1797079800000,
+   "changes": [
+    "~ .journal:insight:month:2026-12-12:a:d8.at: 1797030300000 -> 1797079800000",
+    "~ .journal:insight:month:2026-12-12:a:d8.text: \"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、何が違いましたか。\" -> \"ops：今月の問い\""
+   ]
+  },
+  {
+   "name": "読み解き：今月×きほん（新規）",
+   "at": 1797079860000,
+   "changes": [
+    "+ .journal:insight:month:2026-12-12 = {\"at\":1797079860000,\"text\":\"ops：今月の読み解き\"}"
+   ]
+  },
+  {
+   "name": "読み解き：期間指定×角度 d1",
+   "at": 1797079920000,
+   "changes": [
+    "+ .journal:insight:custom:2026-12-03:2026-12-09:a:d1 = {\"at\":1797079920000,\"text\":\"ops：期間の読み解き（感情の波）\"}"
+   ]
+  },
+  {
+   "name": "読み解き：期間指定（開始と終了が逆でも、キーは早い日が先）",
+   "at": 1797079980000,
+   "changes": [
+    "+ .journal:insight:custom:2026-12-06:2026-12-12 = {\"at\":1797079980000,\"text\":\"ops：逆順の期間\"}"
+   ]
+  },
+  {
+   "name": "読み解き：文箱に仕舞う（出典＝期間）",
+   "at": 1797080040000,
+   "changes": [
+    "+ .journal:fubako.5 = {\"from\":\"うつろい・2026/12/06 〜 2026/12/12\",\"id\":\"fb1797080040000\",\"text\":\"ops：逆順の期間\",\"title\":\"ops：逆順の期間\",\"ts\":1797080040000}"
+   ]
+  },
+  {
+   "name": "文箱：貼り付けて仕舞う（題は1行目から）",
+   "at": 1797080100000,
+   "changes": [
+    "+ .journal:fubako.6 = {\"from\":\"\",\"id\":\"fb1797080100000\",\"text\":\"# ops の便り\\n\\n貼り付けた本文。\",\"title\":\"ops の便り\",\"ts\":1797080100000}"
+   ]
+  },
+  {
+   "name": "文箱：なおす（題・出典の無い便り f3。ts は変わらない）",
+   "at": 1797080160000,
+   "changes": [
+    "~ .journal:fubako.2.text: \"貼り付けて仕舞った便り。題なし・出典なしの形。\\n二行目。\" -> \"ops：f3 をなおした\\n二行目。\"",
+    "+ .journal:fubako.2.title = \"ops：f3 をなおした\""
+   ]
+  },
+  {
+   "name": "文箱：なおす（題だけ変える f1）",
+   "at": 1797080220000,
+   "changes": [
+    "~ .journal:fubako.0.title: \"今週の読み解き\" -> \"ops の新しい題\""
+   ]
+  },
+  {
+   "name": "文箱：消す（f2）",
+   "at": 1797080280000,
+   "changes": [
+    "- .journal:fubako.1.from (was \"うつろい・今月・問いだけ返す\")",
+    "~ .journal:fubako.1.id: \"f2\" -> \"f3\"",
+    "~ .journal:fubako.1.text: \"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、ほかの日と何が違いましたか。\\n3. 「それでいい」と書けたのは、なぜでしょう。\" -> \"ops：f3 をなおした\\n二行目。\"",
+    "~ .journal:fubako.1.title: \"問いだけ返す\" -> \"ops：f3 をなおした\"",
+    "~ .journal:fubako.1.ts: 1796385600000 -> 1795741200000",
+    "~ .journal:fubako.2.id: \"f3\" -> \"fb1797079620000\"",
+    "~ .journal:fubako.2.text: \"ops：f3 をなおした\\n二行目。\" -> \"ops：今週の読み解き\"",
+    "~ .journal:fubako.2.title: \"ops：f3 をなおした\" -> \"ops：今週の読み解き\"",
+    "~ .journal:fubako.2.ts: 1795741200000 -> 1797079620000",
+    "+ .journal:fubako.2.from = \"うつろい・今週\"",
+    "~ .journal:fubako.3.from: \"うつろい・今週\" -> \"うつろい・今週（自作の角度）\"",
+    "~ .journal:fubako.3.id: \"fb1797079620000\" -> \"fb1797079740000\"",
+    "~ .journal:fubako.3.text: \"ops：今週の読み解き\" -> \"# ops 角度つきの読み解き\\n\\n- 一つめ\\n- 二つめ\"",
+    "~ .journal:fubako.3.title: \"ops：今週の読み解き\" -> \"ops 角度つきの読み解き\"",
+    "~ .journal:fubako.3.ts: 1797079620000 -> 1797079740000",
+    "~ .journal:fubako.4.from: \"うつろい・今週（自作の角度）\" -> \"うつろい・2026/12/06 〜 2026/12/12\"",
+    "~ .journal:fubako.4.id: \"fb1797079740000\" -> \"fb1797080040000\"",
+    "~ .journal:fubako.4.text: \"# ops 角度つきの読み解き\\n\\n- 一つめ\\n- 二つめ\" -> \"ops：逆順の期間\"",
+    "~ .journal:fubako.4.title: \"ops 角度つきの読み解き\" -> \"ops：逆順の期間\"",
+    "~ .journal:fubako.4.ts: 1797079740000 -> 1797080040000",
+    "~ .journal:fubako.5.from: \"うつろい・2026/12/06 〜 2026/12/12\" -> \"\"",
+    "~ .journal:fubako.5.id: \"fb1797080040000\" -> \"fb1797080100000\"",
+    "~ .journal:fubako.5.text: \"ops：逆順の期間\" -> \"# ops の便り\\n\\n貼り付けた本文。\"",
+    "~ .journal:fubako.5.title: \"ops：逆順の期間\" -> \"ops の便り\"",
+    "~ .journal:fubako.5.ts: 1797080040000 -> 1797080100000",
+    "- .journal:fubako.6 (was {\"from\":\"\",\"id\":\"fb1797080100000\",\"text\":\"# ops の便り\\n\\n貼り付けた本文。\",\"title\":\"ops の便り\",\"ts\":1797080100000})"
+   ]
+  },
+  {
+   "name": "絵日記：今月に取り込む",
+   "at": 1797080340000,
+   "changes": [
+    "+ .journal:enikki:2026-12 = {\"img\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbA…（全1068文字 sha1:c54eae79c85d）"
+   ]
+  },
+  {
+   "name": "下絵：今月の下絵を差し替える（願いは引き継ぐ）",
+   "at": 1797080400000,
+   "changes": [
+    "~ .journal:shitae:2026-12.img: \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\" -> \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAA…（全1041文字 sha1:b1a509e053ff）",
+    "~ .journal:shitae:2026-12.ts: 1795345200000 -> 1797080400000"
+   ]
+  },
+  {
+   "name": "下絵：今月の下絵を消す",
+   "at": 1797080460000,
+   "changes": [
+    "- .journal:shitae:2026-12 (was {\"img\":\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbA…（全1090文字 sha1:ed74181a0a7e）)"
+   ]
+  },
+  {
+   "name": "下絵：来月の願いだけ控える（共有の副作用）",
+   "at": 1797080520000,
+   "changes": [
+    "+ .journal:shitae:2027-01 = {\"ts\":1797080520000,\"wish\":\"ops：来月はゆっくり\"}"
+   ]
+  },
+  {
+   "name": "下絵：来月に取り込む（願いといっしょに）",
+   "at": 1797080580000,
+   "changes": [
+    "~ .journal:shitae:2027-01.ts: 1797080520000 -> 1797080580000",
+    "+ .journal:shitae:2027-01.img = \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAA…（全1041文字 sha1:052f41fb2c8d）"
+   ]
+  },
+  {
+   "name": "絵日記：先月の絵日記を消す",
+   "at": 1797080640000,
+   "changes": [
+    "- .journal:enikki:2026-11 (was {\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"ts\":1796814000000})"
+   ]
+  },
+  {
+   "name": "設定：リマインドを切る",
+   "at": 1797080700000,
+   "changes": [
+    "~ .journal:settings.rem: true -> false"
+   ]
+  },
+  {
+   "name": "設定：リマインド時刻を 22:15 に",
+   "at": 1797080760000,
+   "changes": [
+    "~ .journal:settings.remTime: \"21:30\" -> \"22:15\""
+   ]
+  },
+  {
+   "name": "設定：プロンプト（今週）を編集",
+   "at": 1797080820000,
+   "changes": [
+    "~ .journal:settings.promptWeek: \"（編集済み）今週を読み解いて。\" -> \"ops：今週のお願い\""
+   ]
+  },
+  {
+   "name": "設定：プロンプト（下書き）を空に（＝既定に戻る）",
+   "at": 1797080880000,
+   "changes": [
+    "~ .journal:settings.promptDraft: \"（編集済み）今日の呟きから振り返りを3文で。\" -> \"あなたはわたし本人です。以下の「今日の呟き」だけを手がかりに、明日のわたしへ宛てた一人称の振り返りを、日本語で3〜5文、穏やかで正直なトーンで書いてください。呟きに無い出来事は創作しないでください。\""
+   ]
+  },
+  {
+   "name": "設定：角度を追加",
+   "at": 1797080940000,
+   "changes": [
+    "+ .journal:settings.anglePrompts.4 = {\"id\":\"u1797080940000\",\"name\":\"あたらしい角度\",\"text\":\"\"}"
+   ]
+  },
+  {
+   "name": "設定：追加した角度の名前と本文を編集",
+   "at": 1797081000000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.4.name: \"あたらしい角度\" -> \"ops の角度\"",
+    "~ .journal:settings.anglePrompts.4.text: \"\" -> \"ops：この角度で読み解いて。\""
+   ]
+  },
+  {
+   "name": "設定：自作の角度 u1 を削除",
+   "at": 1797081060000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.2.id: \"u1\" -> \"d9\"",
+    "~ .journal:settings.anglePrompts.2.name: \"自作の角度\" -> \"カーネギーの視点\"",
+    "~ .journal:settings.anglePrompts.2.text: \"自作のお願い。\" -> \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"",
+    "~ .journal:settings.anglePrompts.3.id: \"d9\" -> \"u1797080940000\"",
+    "~ .journal:settings.anglePrompts.3.name: \"カーネギーの視点\" -> \"ops の角度\"",
+    "~ .journal:settings.anglePrompts.3.text: \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\" -> \"ops：この角度で読み解いて。\"",
+    "- .journal:settings.anglePrompts.4 (was {\"id\":\"u1797080940000\",\"name\":\"ops の角度\",\"text\":\"ops：この角度で読み解いて。\"})"
+   ]
+  },
+  {
+   "name": "設定：既定の角度 d1 を削除",
+   "at": 1797081120000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.0.id: \"d1\" -> \"d8\"",
+    "~ .journal:settings.anglePrompts.0.name: \"感情の波\" -> \"問いだけ返す\"",
+    "~ .journal:settings.anglePrompts.0.text: \"気持ちが動いた瞬間を拾って。\" -> \"問いを3つだけ返して。\"",
+    "~ .journal:settings.anglePrompts.1.id: \"d8\" -> \"d9\"",
+    "~ .journal:settings.anglePrompts.1.name: \"問いだけ返す\" -> \"カーネギーの視点\"",
+    "~ .journal:settings.anglePrompts.1.text: \"問いを3つだけ返して。\" -> \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"",
+    "~ .journal:settings.anglePrompts.2.id: \"d9\" -> \"u1797080940000\"",
+    "~ .journal:settings.anglePrompts.2.name: \"カーネギーの視点\" -> \"ops の角度\"",
+    "~ .journal:settings.anglePrompts.2.text: \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\" -> \"ops：この角度で読み解いて。\"",
+    "- .journal:settings.anglePrompts.3 (was {\"id\":\"u1797080940000\",\"name\":\"ops の角度\",\"text\":\"ops：この角度で読み解いて。\"})"
+   ]
+  },
+  {
+   "name": "設定：プロンプトを既定に戻す（角度一覧も既定に戻る）",
+   "at": 1797081180000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.0.id: \"d8\" -> \"d1\"",
+    "~ .journal:settings.anglePrompts.0.name: \"問いだけ返す\" -> \"感情の波\"",
+    "~ .journal:settings.anglePrompts.0.text: \"問いを3つだけ返して。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、誇張や決めつけもしません。以下の記録から、わたしの気持ちが動いた瞬間（うれしさ・焦り・安らぎ・苛立ちなど）を拾い、「何がきっかけで、どう動いたか」をやさしい日本語で短くまとめてください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.1.id: \"d9\" -> \"d2\"",
+    "~ .journal:settings.anglePrompts.1.name: \"カーネギーの視点\" -> \"大切にしているもの\"",
+    "~ .journal:settings.anglePrompts.1.text: \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に繰り返し現れる言葉・話題・場面から、わたしが大切にしていそうなもの（価値観）を2〜3つ、根拠となる記録の言葉を添えて、やさしく差し出してください。断定はせず「〜を大切にしているのかもしれません」の距離感で。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.2.id: \"u1797080940000\" -> \"d3\"",
+    "~ .journal:settings.anglePrompts.2.name: \"ops の角度\" -> \"エネルギーの出入り\"",
+    "~ .journal:settings.anglePrompts.2.text: \"ops：この角度で読み解いて。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、わたしに力をくれたらしいもの（人・場所・行動）と、力をすり減らしたらしいものを、それぞれ記録の言葉を引きながら短く整理してください。助言はせず、並べて見せるだけにしてください。記録に無いことは書かないでください。\"",
+    "+ .journal:settings.anglePrompts.3 = {\"id\":\"d4\",\"name\":\"人との関わり\",\"text\":\"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に登場する人（名前や呼び名のある相手）ごとに、その人が現れる場面でわたしがどんな様子だったかを、やさしい日本語で短くまとめてください。関係への評価はしないでください。記録に無いことは書かないでください。\"}",
+    "+ .journal:settings.anglePrompts.4 = {\"id\":\"d5\",\"name\":\"捉え直しの癖（追伸）\",\"text\":\"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録には、その場で書いた呟きと、時間を置いてから書き足した「追伸」が含まれます。その時の見え方と、後からの見え方がどう変わったか（あるいは変わらなかったか）に注目し、わたしの「捉え直しの癖」をやさしく描写してください。記録に無いことは書かないでください。\"}",
+    "+ .journal:settings.anglePrompts.5 = {\"id\":\"d6\",\"name\":\"願いの粒\",\"text\":\"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、「〜したい」「〜すればよかった」「〜が楽しみ」といった、望みや願いのかけらをそのまま拾い集めて、一覧にしてください。実現の方法は提案しないでください。集めるだけで結構です。記録に無いことは書かないでください。\"}",
+    "+ .journal:settings.anglePrompts.6 = {\"id\":\"d7\",\"name\":\"親友からの手紙\",\"text\":\"あなたは、わたしの日記をこっそり読ませてもらった、古くからの親友です。以下の記録だけを手がかりに、わたしに宛てた短い手紙を書いてください。励ましの押しつけはせず、「読んでいてこう見えたよ」ということを、正直であたたかい言葉で。記録に無い出来事は書かないでください。\"}",
+    "+ .journal:settings.anglePrompts.7 = {\"id\":\"d8\",\"name\":\"問いだけ返す\",\"text\":\"あなたは、わたしの日記を読み解く、静かな聞き手です。以下の記録を読んで、要約も分析もせず、わたしが自分で考えたくなる問いを3つだけ、やさしい日本語で返してください。問いは記録の中の具体的な言葉を引いて作ってください。答えの誘導はしないでください。\"}",
+    "+ .journal:settings.anglePrompts.8 = {\"id\":\"d9\",\"name\":\"カーネギーの視点\",\"text\":\"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"}",
+    "~ .journal:settings.promptCustom: \"（編集済み）この期間を読み解いて。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の期間の記録をもとに、全体の流れ・その間の変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.promptMonth: \"（編集済み）今月を読み解いて。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今月の全体の流れ・前の月と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.promptWeek: \"ops：今週のお願い\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今週の全体の流れ・前の週と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。\""
+   ]
+  },
+  {
+   "name": "設定：既定に戻したあと、プロンプト（今月）を編集",
+   "at": 1797081240000,
+   "changes": [
+    "~ .journal:settings.promptMonth: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今月の全体の流れ・前の月と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。\" -> \"ops：今月のお願い\""
+   ]
+  },
+  {
+   "name": "設定：既定の角度 d2 を削除（台帳 angleSeeded には残る）",
+   "at": 1797081300000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.1.id: \"d2\" -> \"d3\"",
+    "~ .journal:settings.anglePrompts.1.name: \"大切にしているもの\" -> \"エネルギーの出入り\"",
+    "~ .journal:settings.anglePrompts.1.text: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に繰り返し現れる言葉・話題・場面から、わたしが大切にしていそうなもの（価値観）を2〜3つ、根拠となる記録の言葉を添えて、やさしく差し出してください。断定はせず「〜を大切にしているのかもしれません」の距離感で。記録に無いことは書かないでください。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、わたしに力をくれたらしいもの（人・場所・行動）と、力をすり減らしたらしいものを、それぞれ記録の言葉を引きながら短く整理してください。助言はせず、並べて見せるだけにしてください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.2.id: \"d3\" -> \"d4\"",
+    "~ .journal:settings.anglePrompts.2.name: \"エネルギーの出入り\" -> \"人との関わり\"",
+    "~ .journal:settings.anglePrompts.2.text: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、わたしに力をくれたらしいもの（人・場所・行動）と、力をすり減らしたらしいものを、それぞれ記録の言葉を引きながら短く整理してください。助言はせず、並べて見せるだけにしてください。記録に無いことは書かないでください。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に登場する人（名前や呼び名のある相手）ごとに、その人が現れる場面でわたしがどんな様子だったかを、やさしい日本語で短くまとめてください。関係への評価はしないでください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.3.id: \"d4\" -> \"d5\"",
+    "~ .journal:settings.anglePrompts.3.name: \"人との関わり\" -> \"捉え直しの癖（追伸）\"",
+    "~ .journal:settings.anglePrompts.3.text: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録に登場する人（名前や呼び名のある相手）ごとに、その人が現れる場面でわたしがどんな様子だったかを、やさしい日本語で短くまとめてください。関係への評価はしないでください。記録に無いことは書かないでください。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録には、その場で書いた呟きと、時間を置いてから書き足した「追伸」が含まれます。その時の見え方と、後からの見え方がどう変わったか（あるいは変わらなかったか）に注目し、わたしの「捉え直しの癖」をやさしく描写してください。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.4.id: \"d5\" -> \"d6\"",
+    "~ .journal:settings.anglePrompts.4.name: \"捉え直しの癖（追伸）\" -> \"願いの粒\"",
+    "~ .journal:settings.anglePrompts.4.text: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録には、その場で書いた呟きと、時間を置いてから書き足した「追伸」が含まれます。その時の見え方と、後からの見え方がどう変わったか（あるいは変わらなかったか）に注目し、わたしの「捉え直しの癖」をやさしく描写してください。記録に無いことは書かないでください。\" -> \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、「〜したい」「〜すればよかった」「〜が楽しみ」といった、望みや願いのかけらをそのまま拾い集めて、一覧にしてください。実現の方法は提案しないでください。集めるだけで結構です。記録に無いことは書かないでください。\"",
+    "~ .journal:settings.anglePrompts.5.id: \"d6\" -> \"d7\"",
+    "~ .journal:settings.anglePrompts.5.name: \"願いの粒\" -> \"親友からの手紙\"",
+    "~ .journal:settings.anglePrompts.5.text: \"あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。以下の記録から、「〜したい」「〜すればよかった」「〜が楽しみ」といった、望みや願いのかけらをそのまま拾い集めて、一覧にしてください。実現の方法は提案しないでください。集めるだけで結構です。記録に無いことは書かないでください。\" -> \"あなたは、わたしの日記をこっそり読ませてもらった、古くからの親友です。以下の記録だけを手がかりに、わたしに宛てた短い手紙を書いてください。励ましの押しつけはせず、「読んでいてこう見えたよ」ということを、正直であたたかい言葉で。記録に無い出来事は書かないでください。\"",
+    "~ .journal:settings.anglePrompts.6.id: \"d7\" -> \"d8\"",
+    "~ .journal:settings.anglePrompts.6.name: \"親友からの手紙\" -> \"問いだけ返す\"",
+    "~ .journal:settings.anglePrompts.6.text: \"あなたは、わたしの日記をこっそり読ませてもらった、古くからの親友です。以下の記録だけを手がかりに、わたしに宛てた短い手紙を書いてください。励ましの押しつけはせず、「読んでいてこう見えたよ」ということを、正直であたたかい言葉で。記録に無い出来事は書かないでください。\" -> \"あなたは、わたしの日記を読み解く、静かな聞き手です。以下の記録を読んで、要約も分析もせず、わたしが自分で考えたくなる問いを3つだけ、やさしい日本語で返してください。問いは記録の中の具体的な言葉を引いて作ってください。答えの誘導はしないでください。\"",
+    "~ .journal:settings.anglePrompts.7.id: \"d8\" -> \"d9\"",
+    "~ .journal:settings.anglePrompts.7.name: \"問いだけ返す\" -> \"カーネギーの視点\"",
+    "~ .journal:settings.anglePrompts.7.text: \"あなたは、わたしの日記を読み解く、静かな聞き手です。以下の記録を読んで、要約も分析もせず、わたしが自分で考えたくなる問いを3つだけ、やさしい日本語で返してください。問いは記録の中の具体的な言葉を引いて作ってください。答えの誘導はしないでください。\" -> \"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"",
+    "- .journal:settings.anglePrompts.8 (was {\"id\":\"d9\",\"name\":\"カーネギーの視点\",\"text\":\"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"})"
+   ]
+  },
+  {
+   "name": "設定：角度をもう一つ追加",
+   "at": 1797081360000,
+   "changes": [
+    "+ .journal:settings.anglePrompts.8 = {\"id\":\"u1797081360000\",\"name\":\"あたらしい角度\",\"text\":\"\"}"
+   ]
+  },
+  {
+   "name": "設定：追加した角度の名前だけ編集",
+   "at": 1797081420000,
+   "changes": [
+    "~ .journal:settings.anglePrompts.8.name: \"あたらしい角度\" -> \"ops の角度その2\""
+   ]
+  },
+  {
+   "name": "設定：Markdown 書き出し（9日前〜今日）",
+   "at": 1797081480000,
+   "changes": [],
+   "result": {
+    "file": "fumi_2026-12-03_2026-12-12.md"
+   }
+  },
+  {
+   "name": "設定：バックアップを保存（JSON）",
+   "at": 1797081540000,
+   "changes": [],
+   "result": {
+    "file": "fumi_backup_2026-12-12.json"
+   }
+  },
+  {
+   "name": "再読み込み（起動時の処理で何も変わらない）",
+   "at": 1797081600000,
+   "changes": []
+  }
+ ],
+ "localStorage": {
+  "shiori:installHintSeen": "1",
+  "fumi:lastBackupAt": "1797081540000",
+  "fumi:pendingPush": "[\"journal:settings\",\"journal:day:2026-12-12\",\"journal:day:2026-12-08\",\"journal:day:2026-12-09\",\"journal:day:2026-11-30\",\"journal:letters\",\"journal:day:2026-12-07\",\"journal:insight:week:2026-12-12\",\"journal:fubako\",\"journal:insight:week:2026-12-12:a:u1\",\"journal:insight:month:2026-12-12:a:d8\",\"journal:insight:month:2026-12-12\",\"journal:insight:custom:2026-12-03:2026-12-09:a:d1\",\"journal:insight:custom:2026-12-06:2026-12-12\",\"journal:enikki:2026-12\",\"journal:shitae:2026-12\",\"journal:shitae:2027-01\",\"journal:enikki:2026-11\"]"
+ },
+ "markdown": {
+  "file": "fumi_2026-12-03_2026-12-12.md",
+  "text": "# YourFumi エクスポート\n\n期間: 2026-12-03 〜 2026-12-12\n\n## 2026年12月3日 (木)\n\n### 呟き\n- 14:00 企画が通った。\n- 14:05 うれしいより先に、ほっとした。\n- 20:00 祝杯。\n- 23:10 飲みすぎた。\n- 23:50 でも、いい日。\n\n### 振り返り\n企画が通った日。ほっとした、がいちばん近い。\n\n### 12月6日のわたしへのこころみ\n週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\n↩ 結果（12月6日）: 同僚に言えた。照れたけど、言ってよかった。\n\n## 2026年12月6日 (日)\n\n### 呟き\n- 08:45 朝ごはんをちゃんと食べた。\n\n### 振り返り\n淡々とした日。それでいい。\n\n## 2026年12月7日 (月)\n\n### 呟き\n- 11:11 同僚に「助かった」と言われた。\n- 19:00 走った。3キロ。\n- 22:30 眠い。\n\n### 振り返り\nops：あとから挟んだ振り返り\n\n### 12月10日のわたしへのこころみ\n朝、5分だけ机の上を片づけてみる。気分は変わるかな?\n↩ 結果（12月12日）: ops：片づけたら落ち着いた\n\n## 2026年12月8日 (火)\n\n### 呟き\n- 08:05 ops：過去日の呟き\n\n## 2026年12月9日 (水)\n\n### 呟き\n- 09:30 ops：手書き由来をなおした（手書き）\n  - 追伸（3日後 21:26）: ops：三日後の追伸\n- 18:12 夕焼けがきれいで、立ち止まった。\n\n### 振り返り（手書き）\nops：手書きの日を書き直した\n\n## 2026年12月10日 (木)\n\n### 呟き\n- 10:00 雨。傘を忘れて、コンビニで買った。\n- ✎ そういえば昼に食べた蕎麦がおいしかった。\n\n### 振り返り\n雨の一日。予定はずれたけれど、蕎麦屋に入れたのはよかった。\n\n### 12月11日のわたしへの伝言\n傘を持って出ること。\n↩ 返事（12月11日）: 持って出た。降らなかったけど、安心して歩けた。\n\n## 2026年12月11日 (金)\n\n### 呟き\n- 08:03 電車で本を読めた。ひさしぶり。\n- 13:20 【こころみ】寝る前のスマホをやめてみる。\n  - 結果（翌日 07:50）: 30分早く眠れた。朝がらくだった。\n- 21:40 母から電話。声が元気そうでよかった。\n\n### 振り返り\n今日は電車で本を読めたのがうれしかった。\n小さなことだけど、自分の時間を取り戻した感じがする。\nあしたのわたしへ。会議の前に、言いたいことを一行だけ書いておいて。\n\n### 12月12日のわたしへの伝言\n会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。\n↩ 返事（12月12日）: ops：返事（なおした）\n\n## 2026年12月12日 (土)\n\n### 呟き\n- 06:30 ops：今日の呟き（なおした）\n  - 結果（21:19）: ops：やってみた結果\n- 07:42 起きたら窓が白かった。霜。\n  - 追伸（21:14）: ops：追伸（なおした）\n- 09:15 朝の会議、言いたいことの半分しか言えなかった。\n  - 追伸（12:30）: 半分言えたなら上出来だったと思う。\n- 12:05 【こころみ】昼休みに10分だけ外を歩いてみる。\n  - 結果（21:21）: ops：歩けた。\n\n### 振り返り\nops：AIが書いた下書き\n\n### 12月13日のわたしへのこころみ\nops：あしたへの伝言\n\n### 12月19日のわたしへのこころみ\n朝、5分だけ机の上を片づけてみる。気分は変わるかな?\n\n### 12月22日のわたしへのこころみ\nops：10日後へ上書き\n\n### 1月1日のわたしへのこころみ\nops：伝言だけ\n"
+ },
+ "backup": {
+  "file": "fumi_backup_2026-12-12.json",
+  "topLevelKeys": [
+   "app",
+   "schemaVersion",
+   "exportedAt",
+   "data"
+  ],
+  "app": "shiori",
+  "schemaVersion": 1,
+  "exportedAt": 1797081540000,
+  "dataDiffFromDump": []
+ },
+ "restore": {
+  "ownBackupIntoEmpty": {
+   "result": {
+    "accepted": true,
+    "desc": "11 日分の記録（12月12日 (土) 書き出し）を取り込みます。"
+   },
+   "diffFromDump": []
+  },
+  "craftedMerge": {
+   "result": {
+    "accepted": true,
+    "desc": "2 日分の記録（12月11日 (金) 書き出し）を取り込みます。"
+   },
+   "changes": [
+    "~ .journal:day:2026-12-12.murmurs.0.id: \"m17970289200000\" -> \"mNEW\"",
+    "~ .journal:day:2026-12-12.murmurs.0.text: \"起きたら窓が白かった。霜。\" -> \"バックアップだけにある呟き\"",
+    "~ .journal:day:2026-12-12.murmurs.0.time: \"07:42\" -> \"00:00\"",
+    "~ .journal:day:2026-12-12.murmurs.0.ts: 1797028920000 -> 5",
+    "- .journal:day:2026-12-12.murmurs.1.echoes (was [{\"day\":\"2026-12-12\",\"id\":\"e1\",\"text\":\"半分言えたなら上出来だったと思う。\",\"ts\":1797046200000}])",
+    "~ .journal:day:2026-12-12.murmurs.1.id: \"m17970345000001\" -> \"m17970289200000\"",
+    "~ .journal:day:2026-12-12.murmurs.1.text: \"朝の会議、言いたいことの半分しか言えなかった。\" -> \"起きたら窓が白かった。霜。\"",
+    "~ .journal:day:2026-12-12.murmurs.1.time: \"09:15\" -> \"07:42\"",
+    "~ .journal:day:2026-12-12.murmurs.1.ts: 1797034500000 -> 1797028920000",
+    "~ .journal:day:2026-12-12.murmurs.2.id: \"m17970447000002\" -> \"m17970345000001\"",
+    "- .journal:day:2026-12-12.murmurs.2.kokoromi (was true)",
+    "~ .journal:day:2026-12-12.murmurs.2.text: \"昼休みに10分だけ外を歩いてみる。\" -> \"朝の会議、言いたいことの半分しか言えなかった。\"",
+    "~ .journal:day:2026-12-12.murmurs.2.time: \"12:05\" -> \"09:15\"",
+    "~ .journal:day:2026-12-12.murmurs.2.ts: 1797044700000 -> 1797034500000",
+    "+ .journal:day:2026-12-12.murmurs.2.echoes = [{\"day\":\"2026-12-12\",\"id\":\"e1\",\"text\":\"半分言えたなら上出来だったと思う。\",\"ts\":1797046200000}]",
+    "~ .journal:day:2026-12-12.murmurs.3.id: \"m17970580800003\" -> \"m17970447000002\"",
+    "~ .journal:day:2026-12-12.murmurs.3.text: \"コーヒーを淹れなおしたら、すこし落ち着いた。\" -> \"昼休みに10分だけ外を歩いてみる。\"",
+    "~ .journal:day:2026-12-12.murmurs.3.time: \"15:48\" -> \"12:05\"",
+    "~ .journal:day:2026-12-12.murmurs.3.ts: 1797058080000 -> 1797044700000",
+    "+ .journal:day:2026-12-12.murmurs.3.kokoromi = true",
+    "+ .journal:day:2026-12-12.murmurs.4 = {\"id\":\"m17970580800003\",\"text\":\"コーヒーを淹れなおしたら、すこし落ち着いた。\",\"time\":\"15:48\",\"ts\":1797058080000}",
+    "~ .journal:day:2026-12-12.reflection: null -> {\"savedAt\":9000000000000000,\"text\":\"バックアップ側の振り返り（新しい）\"}",
+    "- .journal:fubako.0.from (was \"うつろい・今週\")",
+    "~ .journal:fubako.0.text: \"# 今週の読み解き\\n\\n今週は **小さな回復** がいくつも見えました。\\n\\n- 電車で本を読めたこと\\n- 外を歩いてみる、というこころみ\\n\\n> 半分言えたなら上出来だったと思う。\\n\\nこの追伸に、いまのあなたの優しさが出ています。\" -> \"新しい f1\"",
+    "~ .journal:fubako.0.title: \"今週の読み解き\" -> \"新\"",
+    "~ .journal:fubako.0.ts: 1796995800000 -> 9000000000000000",
+    "+ .journal:fubako.3 = {\"id\":\"fZ\",\"text\":\"新規\",\"ts\":2}",
+    "~ .journal:letters.0.text: \"会議の前に、言いたいことを一行だけ書いておいて。\\nそれだけで、たぶん違う。\" -> \"新しい方（ts 大）\"",
+    "~ .journal:letters.0.ts: 1796994600000 -> 9000000000000000",
+    "+ .journal:letters.6 = {\"from\":\"2026-12-10\",\"text\":\"新しい宛先\",\"to\":\"2027-01-11\",\"ts\":3}",
+    "+ .foo:bar = {\"x\":1}",
+    "+ .journal:insight:week:2020-01-01 = {\"at\":1,\"text\":\"新しいキー\"}"
+   ]
+  },
+  "craftedOverwrite": {
+   "result": {
+    "accepted": true,
+    "desc": "2 日分の記録（12月11日 (金) 書き出し）を取り込みます。"
+   },
+   "changes": [
+    "- .journal:day:2026-11-08 (was {\"murmurs\":[{\"id\":\"m17940960000000\",\"text\":\"先月の記録。月送りの確認用。\",\"time\":\"09:00\",\"ts\":1794096000000}],\"reflection\":{\"savedAt\":1794139200000,\"text\":\"先月の振り返り。\"}})",
+    "- .journal:day:2026-11-22 (was {\"murmurs\":[{\"id\":\"m17953164000000\",\"text\":\"ひと月前のわたしは、なにを考えていたっけ。\",\"time\":\"12:00\",\"ts\":1795316400000}],\"reflection\":{\"savedAt\":1795348800000,\"text\":\"月のはじめ。今月はゆっくり歩くことにする。\"}})",
+    "- .journal:day:2026-11-30 (was {\"murmurs\":[{\"id\":\"m17959896000000\",\"text\":\"早起き成功。\",\"time\":\"07:00\",\"ts\":1795989600000}],\"reflection\":null})",
+    "- .journal:day:2026-12-03 (was {\"murmurs\":[{\"id\":\"m17962740000000\",\"text\":\"企画が通った。\",\"time\":\"14:00\",\"ts\":1796274000000},{\"id\":\"m17962743000001\",\"text\":\"うれしいより先に、ほっとした。\",\"time\":\"14:05\",\"ts\":1796274300000},{\"id\":\"m17962956000002\",\"text\":\"祝杯。\",\"time\":\"20:00\",\"ts\":1796295600000},{\"id\":\"m17963070000003\",\"text\":\"飲みすぎた。\",\"time\":\"23:10\",\"ts\":1796307000000},{\"id\":\"m17963094000004\",\"text\":\"でも、いい日。\",\"time\":\"23:50\",\"ts\":1796309400000}],\"reflection\":{\"savedAt\":1796309700000,\"text\":\"企画が通った日。ほっとした、がいちばん近い。\"}})",
+    "- .journal:day:2026-12-06 (was {\"murmurs\":[{\"id\":\"m17965143000000\",\"text\":\"朝ごはんをちゃんと食べた。\",\"time\":\"08:45\",\"ts\":1796514300000}],\"reflection\":{\"savedAt\":1796558400000,\"text\":\"淡々とした日。それでいい。\"}})",
+    "- .journal:day:2026-12-07 (was {\"murmurs\":[{\"id\":\"m17966094600000\",\"text\":\"同僚に「助かった」と言われた。\",\"time\":\"11:11\",\"ts\":1796609460000},{\"id\":\"m17966376000001\",\"text\":\"走った。3キロ。\",\"time\":\"19:00\",\"ts\":1796637600000},{\"id\":\"m17966502000002\",\"text\":\"眠い。\",\"time\":\"22:30\",\"ts\":1796650200000}],\"reflection\":null})",
+    "- .journal:day:2026-12-09 (was {\"murmurs\":[{\"id\":\"m17967762000000\",\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"source\":\"hand\",\"text\":\"ノートに書いたものを写した。\",\"time\":\"09:30\",\"ts\":1796776200000},{\"id\":\"m17968075200001\",\"text\":\"夕焼けがきれいで、立ち止まった。\",\"time\":\"18:12\",\"ts\":1796807520000}],\"reflection\":{\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"savedAt\":1796821200000,\"source\":\"hand\",\"text\":\"手書きで振り返った日。\"}})",
+    "- .journal:day:2026-12-10 (was {\"murmurs\":[{\"id\":\"m17968644000000\",\"text\":\"雨。傘を忘れて、コンビニで買った。\",\"time\":\"10:00\",\"ts\":1796864400000},{\"id\":\"m1796871600000L\",\"late\":true,\"text\":\"そういえば昼に食べた蕎麦がおいしかった。\",\"time\":\"✎\",\"ts\":1796871600000}],\"reflection\":{\"savedAt\":1796905800000,\"text\":\"雨の一日。予定はずれたけれど、蕎麦屋に入れたのはよかった。\"}})",
+    "- .journal:day:2026-12-11.murmurs.0 (was {\"id\":\"m17969437800000\",\"text\":\"電車で本を読めた。ひさしぶり。\",\"time\":\"08:03\",\"ts\":1796943780000})",
+    "- .journal:day:2026-12-11.murmurs.1 (was {\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e2\",\"result\":true,\"text\":\"30分早く眠れた。朝がらくだった。\",\"ts\":1797029400000}],\"id\":\"m17969628000001\",\"kokoromi\":true,\"text\":\"寝る前のスマホをやめてみる。\",\"time\":\"13:20\",\"ts\":1796962800000})",
+    "- .journal:day:2026-12-11.murmurs.2 (was {\"id\":\"m17969928000002\",\"text\":\"母から電話。声が元気そうでよかった。\",\"time\":\"21:40\",\"ts\":1796992800000})",
+    "~ .journal:day:2026-12-11.reflection.savedAt: 1796994600000 -> 1",
+    "~ .journal:day:2026-12-11.reflection.text: \"今日は電車で本を読めたのがうれしかった。\\n小さなことだけど、自分の時間を取り戻した感じがする。\\nあしたのわたしへ。会議の前に、言いたいことを一行だけ書いておいて。\" -> \"古い振り返り\"",
+    "~ .journal:day:2026-12-12.murmurs.0.text: \"起きたら窓が白かった。霜。\" -> \"バックアップ側で書き換えた本文\"",
+    "+ .journal:day:2026-12-12.murmurs.0.echoes = [{\"day\":\"2026-12-12\",\"id\":\"eX\",\"text\":\"バックアップ側の追伸\",\"ts\":1}]",
+    "- .journal:day:2026-12-12.murmurs.1.echoes (was [{\"day\":\"2026-12-12\",\"id\":\"e1\",\"text\":\"半分言えたなら上出来だったと思う。\",\"ts\":1797046200000}])",
+    "~ .journal:day:2026-12-12.murmurs.1.id: \"m17970345000001\" -> \"mNEW\"",
+    "~ .journal:day:2026-12-12.murmurs.1.text: \"朝の会議、言いたいことの半分しか言えなかった。\" -> \"バックアップだけにある呟き\"",
+    "~ .journal:day:2026-12-12.murmurs.1.time: \"09:15\" -> \"00:00\"",
+    "~ .journal:day:2026-12-12.murmurs.1.ts: 1797034500000 -> 5",
+    "- .journal:day:2026-12-12.murmurs.2 (was {\"id\":\"m17970447000002\",\"kokoromi\":true,\"text\":\"昼休みに10分だけ外を歩いてみる。\",\"time\":\"12:05\",\"ts\":1797044700000})",
+    "- .journal:day:2026-12-12.murmurs.3 (was {\"id\":\"m17970580800003\",\"text\":\"コーヒーを淹れなおしたら、すこし落ち着いた。\",\"time\":\"15:48\",\"ts\":1797058080000})",
+    "~ .journal:day:2026-12-12.reflection: null -> {\"savedAt\":9000000000000000,\"text\":\"バックアップ側の振り返り（新しい）\"}",
+    "+ .journal:day:2026-12-12.extraTop = \"x\"",
+    "- .journal:enikki:2026-11 (was {\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"ts\":1796814000000})",
+    "- .journal:fubako.0.from (was \"うつろい・今週\")",
+    "~ .journal:fubako.0.text: \"# 今週の読み解き\\n\\n今週は **小さな回復** がいくつも見えました。\\n\\n- 電車で本を読めたこと\\n- 外を歩いてみる、というこころみ\\n\\n> 半分言えたなら上出来だったと思う。\\n\\nこの追伸に、いまのあなたの優しさが出ています。\" -> \"新しい f1\"",
+    "~ .journal:fubako.0.title: \"今週の読み解き\" -> \"新\"",
+    "~ .journal:fubako.0.ts: 1796995800000 -> 9000000000000000",
+    "- .journal:fubako.1.from (was \"うつろい・今月・問いだけ返す\")",
+    "~ .journal:fubako.1.text: \"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、ほかの日と何が違いましたか。\\n3. 「それでいい」と書けたのは、なぜでしょう。\" -> \"古い f2\"",
+    "~ .journal:fubako.1.title: \"問いだけ返す\" -> \"旧\"",
+    "~ .journal:fubako.1.ts: 1796385600000 -> 1",
+    "~ .journal:fubako.2.id: \"f3\" -> \"fZ\"",
+    "~ .journal:fubako.2.text: \"貼り付けて仕舞った便り。題なし・出典なしの形。\\n二行目。\" -> \"新規\"",
+    "~ .journal:fubako.2.ts: 1795741200000 -> 2",
+    "- .journal:insight:custom:2026-12-03:2026-12-09 (was {\"at\":1796860800000,\"text\":\"この期間は、企画が通った日を境に言葉がやわらいでいます。\"})",
+    "- .journal:insight:month:2026-12-12:a:d8 (was {\"at\":1797030300000,\"text\":\"1. 「ほっとした」の手前には、どんな緊張がありましたか。\\n2. 夕焼けに立ち止まれた日は、何が違いましたか。\"})",
+    "~ .journal:insight:week:2026-12-12.at: 1797030000000 -> 1",
+    "~ .journal:insight:week:2026-12-12.text: \"## 今週の流れ\\n\\n週の前半は雨と会議で **すこし重たく**、後半は本や散歩で息を整えていました。\\n\\n- 前の週より、呟きの数が増えています\\n- 「ほっとした」「落ち着いた」という言葉が目立ちます\" -> \"バックアップ側\"",
+    "~ .journal:letters.0.text: \"会議の前に、言いたいことを一行だけ書いておいて。\\nそれだけで、たぶん違う。\" -> \"新しい方（ts 大）\"",
+    "~ .journal:letters.0.ts: 1796994600000 -> 9000000000000000",
+    "~ .journal:letters.1.from: \"2026-12-10\" -> \"2026-12-03\"",
+    "- .journal:letters.1.readAt (was 1796941800000)",
+    "- .journal:letters.1.reply (was {\"day\":\"2026-12-11\",\"text\":\"持って出た。降らなかったけど、安心して歩けた。\",\"ts\":1796986800000})",
+    "~ .journal:letters.1.text: \"傘を持って出ること。\" -> \"古い方（ts 小）\"",
+    "~ .journal:letters.1.to: \"2026-12-11\" -> \"2026-12-06\"",
+    "~ .journal:letters.1.ts: 1796905800000 -> 1",
+    "~ .journal:letters.2.from: \"2026-12-03\" -> \"2026-12-10\"",
+    "- .journal:letters.2.kokoromi (was true)",
+    "- .journal:letters.2.readAt (was 1796511600000)",
+    "- .journal:letters.2.relayTo (was \"2026-12-13\")",
+    "- .journal:letters.2.reply (was {\"day\":\"2026-12-06\",\"text\":\"同僚に言えた。照れたけど、言ってよかった。\",\"ts\":1796558400000})",
+    "~ .journal:letters.2.text: \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\" -> \"新しい宛先\"",
+    "~ .journal:letters.2.to: \"2026-12-06\" -> \"2027-01-11\"",
+    "~ .journal:letters.2.ts: 1796309700000 -> 3",
+    "~ .journal:letters.3.from: \"2026-12-06\" -> \"2026-12-12\"",
+    "- .journal:letters.3.kokoromi (was true)",
+    "~ .journal:letters.3.text: \"週に一度、だれかに「ありがとう」を言葉にして伝えてみる。\" -> \"旧形式の伝言\"",
+    "~ .journal:letters.3.ts: 1796558460000 -> 77",
+    "- .journal:letters.4 (was {\"from\":\"2026-12-09\",\"text\":\"この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？\",\"to\":\"2026-12-22\",\"ts\":1796821200000})",
+    "- .journal:letters.5 (was {\"from\":\"2026-12-07\",\"kokoromi\":true,\"text\":\"朝、5分だけ机の上を片づけてみる。気分は変わるかな?\",\"to\":\"2026-12-10\",\"ts\":1796650500000})",
+    "- .journal:settings.anglePrompts (was [{\"id\":\"d1\",\"name\":\"感情の波\",\"text\":\"気持ちが動いた瞬間を拾って。\"},{\"id\":\"d8\",\"name\":\"問いだけ返す\",\"text\":\"問いを3つだけ返して。\"},{\"id\":\"u1\",\"name\":\"自作の角度\",\"text\":\"自作のお願い。\"},{\"id\":\"d9\",\"name\":\"カーネギーの視点\",\"text\":\"あなたはデール・カーネギー（『人を動かす』『道は開ける』の著者）です。以下のわたしの日記を読み、そこに書かれた行動や人との関わり、悩みへの向き合い方を、あなたの原則（批判より理解、相手の立場に立つ、率直で誠実に認める、今日一日の区切りで生きる など）から、やさしい日本語で読み解いてください。まず、うまくできている行動を記録の言葉を引いて具体的に認めてください。そのうえで、試してみたくなる小さな工夫があれば1つだけ、押しつけずに添えてください。記録に無い出来事は創作しないでください。\"}])",
+    "- .journal:settings.angleSeeded (was [\"d1\",\"d2\",\"d3\",\"d4\",\"d5\",\"d6\",\"d7\",\"d8\",\"d9\"])",
+    "- .journal:settings.promptCustom (was \"（編集済み）この期間を読み解いて。\")",
+    "- .journal:settings.promptDraft (was \"（編集済み）今日の呟きから振り返りを3文で。\")",
+    "- .journal:settings.promptEnikki (was \"あなたは、日々の小さな記憶を絵と言葉で綴る、\\n日本の絵日記作家です。\\n\\n以下の1か月の記録を読み、\\nジャーナリングアプリ「文（ふみ）」の世界観に沿った、\\n縦長の絵日記画像を1枚生成してください。\\n\\nテーマは「ひと月のわたしから、未来のわたしへの手紙」です。\\n\\n時間が経ってからそっと読み返したとき、\\nその月の空気や気持ちがふっとよみがえるような\\n一枚にしてください。\\n\\n【全体の世界観】\\n\\n・静けさ、余白、素朴さ、親密さを大切にする。\\n・大人が自分のために書き残した、私的な絵日記。\\n・日本の上質な便箋に、ペンと透明水彩で丁寧に\\n  描き留めたような仕上がり。\\n・少し不揃いな線や、絵の具の自然なにじみを残す。\\n・画面全体に穏やかで落ち着いた空気を持たせる。\\n・感情を過度に演出しない。\\n\\n【色と紙】\\n\\n・背景は温かみのある生成り色（#F7F5F0）。\\n・文字や線画はやわらかな墨色（#34322E）。\\n・補助的な文字は薄墨色（#66625B）。\\n・差し色は深く落ち着いた栞紅（#9C4A50）。\\n・栞紅は日付の小さな印や細い線など、\\n  ごく限られた場所にだけ使用する。\\n・挿絵には彩度を抑えた淡い透明水彩を使う。\\n・紙の白さを生かし、色を塗り尽くさない。\\n・紙の質感はごくわずかに感じられる程度にする。\\n\\n【絵の描き方】\\n…（全1987文字 sha1:56f2ef394810）)",
+    "- .journal:settings.promptMonth (was \"（編集済み）今月を読み解いて。\")",
+    "- .journal:settings.promptShitae (was \"これはまだ来ていないひと月への願いです。以下の願いと、その月のわたしに宛てた文をもとに、その月の理想のひと月を1枚の縦長の絵にしてください。淡い色の下絵（鉛筆と薄い水彩のスケッチ）風で、やわらかく静かに。文字を入れる場合は日本語で少しだけ。願いに無いことは描き込みすぎないでください。\")",
+    "- .journal:settings.promptWeek (was \"（編集済み）今週を読み解いて。\")",
+    "~ .journal:settings.rem: true -> false",
+    "~ .journal:settings.remTime: \"21:30\" -> \"06:00\"",
+    "- .journal:shitae:2026-12 (was {\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"ts\":1795345200000,\"wish\":\"ゆっくり歩く。よく眠る。\"})",
+    "+ .foo:bar = {\"x\":1}",
+    "+ .journal:insight:week:2020-01-01 = {\"at\":1,\"text\":\"新しいキー\"}"
+   ]
+  },
+  "legacyAppMerge": {
+   "result": {
+    "accepted": true,
+    "desc": "別アプリのバックアップを変換して、2 日分（呟き 2 件・振り返り 1 件）（11月15日 (水) 書き出し）を取り込みます。 睡眠・歩数の記録 2 件は対応する項目がないため取り込みません。"
+   },
+   "changes": [
+    "~ .journal:day:2026-12-10.murmurs.0.id: \"m17968644000000\" -> \"101\"",
+    "~ .journal:day:2026-12-10.murmurs.0.text: \"雨。傘を忘れて、コンビニで買った。\" -> \"旧アプリの呟き\"",
+    "~ .journal:day:2026-12-10.murmurs.0.time: \"10:00\" -> \"08:07\"",
+    "~ .journal:day:2026-12-10.murmurs.0.ts: 1796864400000 -> 1796857620000",
+    "+ .journal:day:2026-12-10.murmurs.0.source = \"import\"",
+    "~ .journal:day:2026-12-10.murmurs.1.id: \"m1796871600000L\" -> \"m17968644000000\"",
+    "- .journal:day:2026-12-10.murmurs.1.late (was true)",
+    "~ .journal:day:2026-12-10.murmurs.1.text: \"そういえば昼に食べた蕎麦がおいしかった。\" -> \"雨。傘を忘れて、コンビニで買った。\"",
+    "~ .journal:day:2026-12-10.murmurs.1.time: \"✎\" -> \"10:00\"",
+    "~ .journal:day:2026-12-10.murmurs.1.ts: 1796871600000 -> 1796864400000",
+    "+ .journal:day:2026-12-10.murmurs.2 = {\"id\":\"m1796871600000L\",\"late\":true,\"text\":\"そういえば昼に食べた蕎麦がおいしかった。\",\"time\":\"✎\",\"ts\":1796871600000}",
+    "+ .journal:day:2026-11-02 = {\"murmurs\":[{\"id\":\"leg1793631540000-1\",\"source\":\"import\",\"text\":\"id なし\",\"time\":\"23:59\",\"ts\":1793631540000}],\"reflection\":{\"savedAt\":123,\"source\":\"import\",\"text\":\"よかったこと\\nできた\\n\\n気づき\\n気づいた\"}}"
+   ]
+  },
+  "rejected": {
+   "schemaVersion が 2": {
+    "result": {
+     "accepted": false,
+     "message": "新しいバージョンのバックアップです。アプリを更新してください"
+    },
+    "changes": []
+   },
+   "app が無い": {
+    "result": {
+     "accepted": false,
+     "message": "文のバックアップではないようです"
+    },
+    "changes": []
+   },
+   "JSON でない": {
+    "result": {
+     "accepted": false,
+     "message": "JSON を読み取れませんでした"
+    },
+    "changes": []
+   }
+  },
+  "noSchemaVersion": {
+   "result": {
+    "accepted": true,
+    "desc": "0 日分の記録を取り込みます。"
+   },
+   "changes": [
+    "+ .journal:insight:week:1999-01-01 = {\"at\":1,\"text\":\"t\"}"
+   ]
+  }
+ },
+ "reset": {
+  "changes": [
+   "- .journal:day:2026-11-08 (was {\"murmurs\":[{\"id\":\"m17940960000000\",\"text\":\"先月の記録。月送りの確認用。\",\"time\":\"09:00\",\"ts\":1794096000000}],\"reflection\":{\"savedAt\":1794139200000,\"text\":\"先月の振り返り。\"}})",
+   "- .journal:day:2026-11-22 (was {\"murmurs\":[{\"id\":\"m17953164000000\",\"text\":\"ひと月前のわたしは、なにを考えていたっけ。\",\"time\":\"12:00\",\"ts\":1795316400000}],\"reflection\":{\"savedAt\":1795348800000,\"text\":\"月のはじめ。今月はゆっくり歩くことにする。\"}})",
+   "- .journal:day:2026-11-30 (was {\"murmurs\":[{\"id\":\"m17959896000000\",\"text\":\"早起き成功。\",\"time\":\"07:00\",\"ts\":1795989600000}],\"reflection\":null})",
+   "- .journal:day:2026-12-03 (was {\"murmurs\":[{\"id\":\"m17962740000000\",\"text\":\"企画が通った。\",\"time\":\"14:00\",\"ts\":1796274000000},{\"id\":\"m17962743000001\",\"text\":\"うれしいより先に、ほっとした。\",\"time\":\"14:05\",\"ts\":1796274300000},{\"id\":\"m17962956000002\",\"text\":\"祝杯。\",\"time\":\"20:00\",\"ts\":1796295600000},{\"id\":\"m17963070000003\",\"text\":\"飲みすぎた。\",\"time\":\"23:10\",\"ts\":1796307000000},{\"id\":\"m17963094000004\",\"text\":\"でも、いい日。\",\"time\":\"23:50\",\"ts\":1796309400000}],\"reflection\":{\"savedAt\":1796309700000,\"text\":\"企画が通った日。ほっとした、がいちばん近い。\"}})",
+   "- .journal:day:2026-12-06 (was {\"murmurs\":[{\"id\":\"m17965143000000\",\"text\":\"朝ごはんをちゃんと食べた。\",\"time\":\"08:45\",\"ts\":1796514300000}],\"reflection\":{\"savedAt\":1796558400000,\"text\":\"淡々とした日。それでいい。\"}})",
+   "- .journal:day:2026-12-07 (was {\"murmurs\":[{\"id\":\"m17966094600000\",\"text\":\"同僚に「助かった」と言われた。\",\"time\":\"11:11\",\"ts\":1796609460000},{\"id\":\"m17966376000001\",\"text\":\"走った。3キロ。\",\"time\":\"19:00\",\"ts\":1796637600000},{\"id\":\"m17966502000002\",\"text\":\"眠い。\",\"time\":\"22:30\",\"ts\":1796650200000}],\"reflection\":null})",
+   "- .journal:day:2026-12-09 (was {\"murmurs\":[{\"id\":\"m17967762000000\",\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"source\":\"hand\",\"text\":\"ノートに書いたものを写した。\",\"time\":\"09:30\",\"ts\":1796776200000},{\"id\":\"m17968075200001\",\"text\":\"夕焼けがきれいで、立ち止まった。\",\"time\":\"18:12\",\"ts\":1796807520000}],\"reflection\":{\"img\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/+N9PQAJewN6kbK9zQAAAABJRU5ErkJggg==\",\"savedAt\":1796821200000,\"source\":\"hand\",\"text\":\"手書きで振り返った日。\"}})",
+   "- .journal:day:2026-12-10 (was {\"murmurs\":[{\"id\":\"m17968644000000\",\"text\":\"雨。傘を忘れて、コンビニで買った。\",\"time\":\"10:00\",\"ts\":1796864400000},{\"id\":\"m1796871600000L\",\"late\":true,\"text\":\"そういえば昼に食べた蕎麦がおいしかった。\",\"time\":\"✎\",\"ts\":1796871600000}],\"reflection\":{\"savedAt\":1796905800000,\"text\":\"雨の一日。予定はずれたけれど、蕎麦屋に入れたのはよかった。\"}})",
+   "- .journal:day:2026-12-11 (was {\"murmurs\":[{\"id\":\"m17969437800000\",\"text\":\"電車で本を読めた。ひさしぶり。\",\"time\":\"08:03\",\"ts\":1796943780000},{\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e2\",\"result\":true,\"text\":\"30分早く眠れた。朝がらくだった。\",\"ts\":1797029400000}],\"id\":\"m17969628000001\",\"kokoromi\":true,\"text\":\"寝る前のスマホをやめてみる。\",\"time\":\"13:20\",\"ts\":1796962800000},{\"id\":\"m17969928000002\",\"text\":\"母から電話。声が元気そうでよかった。\",\"time\":\"21:40\",\"ts\":1796992800000}],\"reflection\":{\"savedAt\":1796994600000,\"text\":\"今日は電車で本を読めたのがうれしかった。\\n小さなことだけど、自分の時間を取り戻した感じがする。\\nあしたのわたしへ。会議の前に、言いたいことを一行だけ書いておいて。\"}})",
+   "- .journal:day:2026-12-12 (was {\"murmurs\":[{\"id\":\"m17970289200000\",\"text\":\"起きたら窓が白かった。霜。\",\"time\":\"07:42\",\"ts\":1797028920000},{\"echoes\":[{\"day\":\"2026-12-12\",\"id\":\"e1\",\"text\":\"半分言えたなら上出来だったと思う。\",\"ts\":1797046200000}],\"id\":\"m17970345000001\",\"text\":\"朝の会議、言いたいことの半分しか言えなかった。\",\"time\":\"09:15\",\"ts\":1797034500000},{\"id\":\"m17970447000002\",\"kokoromi\":true,\"text\":\"昼休みに10分だけ外を歩いてみる。\",\"time\":\"12:05\",\"ts\":1797044700000},{\"id\":\"m17970580800003\",\"text\":\"コーヒーを淹れなおしたら、すこし落ち着いた。\",\"time\":\"15:48\",\"ts\":1797058080000}],\"reflection\":null})"
+  ],
+  "keysAfter": [
+   "journal:enikki:2026-11",
+   "journal:fubako",
+   "journal:insight:custom:2026-12-03:2026-12-09",
+   "journal:insight:month:2026-12-12:a:d8",
+   "journal:insight:week:2026-12-12",
+   "journal:letters",
+   "journal:settings",
+   "journal:shitae:2026-12"
+  ],
+  "localStorage": {
+   "fumi:pendingPush": "[\"journal:settings\",\"journal:day:2026-11-08\",\"journal:day:2026-11-22\",\"journal:day:2026-11-30\",\"journal:day:2026-12-03\",\"journal:day:2026-12-06\",\"journal:day:2026-12-07\",\"journal:day:2026-12-09\",\"journal:day:2026-12-10\",\"journal:day:2026-12-11\",\"journal:day:2026-12-12\"]",
+   "shiori:installHintSeen": "1"
+  }
+ }
+}

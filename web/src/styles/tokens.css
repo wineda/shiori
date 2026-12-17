@@ -1,0 +1,54 @@
+/* FUMI design tokens */
+:root {
+  /* colour */
+  --kinari: #f5f1e7; /* background — unbleached paper */
+  --paper: #fffcf5; /* writing surface */
+  --sumi: #302d29; /* ink */
+  --sumi-soft: #80796d; /* secondary text */
+  --rule: #dad3c6; /* hairlines */
+  --beni: #98434b; /* shiori-beni — reserved for cords and the one important action */
+  --beni-ink: #7f3740; /* pressed state */
+  --focus: #98434b;
+
+  /* type */
+  --font-display: 'Newsreader Variable', 'Shippori Mincho', 'Iowan Old Style', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
+  --font-letter: 'Newsreader Variable', 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', Georgia, serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+
+  --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.86rem);
+  --step-0: clamp(1rem, 0.97rem + 0.15vw, 1.08rem);
+  --step-1: clamp(1.18rem, 1.1rem + 0.35vw, 1.35rem);
+  --step-2: clamp(1.45rem, 1.3rem + 0.8vw, 1.95rem);
+  --step-3: clamp(1.9rem, 1.55rem + 1.8vw, 3rem);
+  --step-4: clamp(2.4rem, 1.8rem + 3.2vw, 4.6rem);
+
+  --leading: 1.75;
+  --measure: 34rem;
+
+  /* space — generous, on a 4px grid */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: clamp(5rem, 3rem + 8vw, 10rem);
+
+  --gutter: clamp(1.25rem, 0.6rem + 3vw, 3.5rem);
+  --page-max: 72rem;
+
+  /* motion — calm, never in the way */
+  --ease-paper: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-cord: cubic-bezier(0.45, 0, 0.2, 1);
+  --dur-quick: 160ms;
+  --dur-calm: 420ms;
+
+  --tap: 44px;
+}
+
+:lang(ja) {
+  --leading: 1.95;
+  --font-letter: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+}

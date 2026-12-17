@@ -11,6 +11,7 @@
 import * as sync from './core/sync.js';
 import * as store from './core/store.js';
 import * as dates from './core/dates.js';
+import * as i18n from './core/i18n.js';
 import * as model from './core/model.js';
 import * as merge from './core/merge.js';
 import * as backup from './core/backup.js';
@@ -56,7 +57,7 @@ async function boot(){
 
 // 検証・デバッグ用の公開口。画面からは使わない。
 window.__fumi={
-  Store, dates, model, merge, backup, ai, markdown, sync, kit, shell, settingsUi:settings, share, utsuroi, fubako, enikki, history, search, reflect, letter, murmur,
+  Store, dates, i18n, model, merge, backup, ai, markdown, sync, kit, shell, settingsUi:settings, share, utsuroi, fubako, enikki, history, search, reflect, letter, murmur,
   get state(){ return {...settings.getState(), ...utsuroi.getState(), ...fubako.getState(), ...enikki.getState(), ...history.getState(), ...search.getState(), ...reflect.getState(), ...letter.getState(), ...murmur.getState()}; },
   get settings(){ return model.settings; },
   get LETTERS(){ return model.LETTERS; },
@@ -77,9 +78,9 @@ settings.wireSyncUI();
 // 保存庫を開けなかった：空の画面（記録が消えたように見える）を出さず、知らせて止める
 function storeFailed(e){
   const b=document.getElementById('bootFail'), a=document.getElementById('app');
-  const t=document.getElementById('bootFailTitle'), x=document.getElementById('bootFailText');
-  if(t) t.textContent='記録を開けませんでした';
-  if(x) x.textContent='ほかのタブやウィンドウで文を開いていたら、それを閉じてから開き直してください。記録は消えていません。';
+  const h=document.getElementById('bootFailTitle'), x=document.getElementById('bootFailText');
+  if(h) h.textContent=i18n.t('記録を開けませんでした');
+  if(x) x.textContent=i18n.t('ほかのタブやウィンドウで文を開いていたら、それを閉じてから開き直してください。記録は消えていません。');
   if(b){ b.hidden=false; b.dataset.reason='store'; }
   if(a) a.style.display='none';
   document.documentElement.dataset.bootFailed='store';

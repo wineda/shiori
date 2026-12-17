@@ -2,6 +2,7 @@
    画面（確認ダイアログ・トースト・描き直し）は呼び出し側が持つ。 */
 import {Store, dayKey} from './store.js';
 import {WD, fmtKey, jpMD, elapsedLabel, echoTime} from './dates.js';
+import {t as tr} from './i18n.js';
 import {getDay, LETTERS} from './model.js';
 import {mergeDay, mergeFubakoArr, stripSampleDay} from './merge.js';
 
@@ -25,7 +26,7 @@ export async function buildExportMd(fromDs,toDs){
           out+=`- ${m.time} ${m.kokoromi?'【こころみ】':''}${m.text}${m.source==='hand'?'（手書き）':''}\n`;
           (m.echoes||[]).forEach(e=>{
             const el=elapsedLabel(ds,e.day), t=echoTime(e);
-            const inner=[el==='その日'?null:el, t].filter(Boolean).join(' ');
+            const inner=[el===tr('その日')?null:el, t].filter(Boolean).join(' ');
             out+=`  - ${e.result?'結果':'追伸'}${inner?'（'+inner+'）':''}: ${e.text}\n`;
           });
         });
