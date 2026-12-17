@@ -6,6 +6,7 @@
    - 値の形・id の採番・ts / time / late の付け方は互換の核心。変えないこと。 */
 import {Store, dayKey} from './store.js';
 import {fmtKey, today, todayKey, nextDayKey, elapsedLabel, echoTime} from './dates.js';
+import {t} from './i18n.js';
 import {DEFAULT_PROMPTS, DEFAULT_ANGLES, LEGACY_ENIKKI_PROMPTS} from './ai.js';
 import {mdStrip, mdPlain} from './markdown.js';
 
@@ -15,11 +16,11 @@ export async function setDay(ds,data){ await Store.set(dayKey(ds), data); }
 
 // 追伸/結果のメタ表示。同日は「追伸・14:22」、後日は「追伸・3日後 14:22」。
 export function echoMeta(e, baseDs){
-  const head=e.result?'結果':'追伸';
+  const head=e.result?t('結果'):t('追伸');
   const el=elapsedLabel(baseDs, e.day);
-  const t=echoTime(e);
-  const parts=[el==='その日'?null:el, t].filter(Boolean);
-  return head+(parts.length?'・'+parts.join(' '):'');
+  const tm=echoTime(e);
+  const parts=[el===t('その日')?null:el, tm].filter(Boolean);
+  return head+(parts.length?t('・')+parts.join(' '):'');
 }
 
 // 呟きの時刻ピッカー初期値（HH:MM）。既に HH:MM ならそれ、そうでなければ ts から。

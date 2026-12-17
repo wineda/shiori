@@ -43,6 +43,7 @@ import * as shell from './shell.js';
 import {openBridge} from './share.js';
 import {fmtKey, jpMD, todayKey, dayLabel, tomorrowKey, nextDayKey, aheadLabel, hhmm} from '../core/dates.js';
 import {DEFAULT_PROMPTS, draftContext} from '../core/ai.js';
+import {t, isJa} from '../core/i18n.js';
 import {getDay, echoMeta, saveReflectionData, LETTERS, untieLetter, pendingLetters, settings,
   snapshotLetter, restoreLetter} from '../core/model.js';
 
@@ -135,8 +136,8 @@ function setDateLimits(){ const d=$('destDate'); if(d) d.min=writeTomorrowKey();
 function updateDayUI(){
   const isToday=day()===todayKey;
   const lb=isToday?'きょう':dayLabel(day());
-  $('gTitle').textContent=lb+(/\)$/.test(lb)?' に':'')+'集めた呟き';
-  $('saveReflect').textContent=isToday?'あしたへ文を出す':'この日から文を出す';
+  $('gTitle').textContent=isJa?lb+(/\)$/.test(lb)?' に':'')+'集めた呟き':(isToday?t('きょう集めた呟き'):'Whispers from '+lb);
+  $('saveReflect').textContent=isToday?t('あしたへ文を出す'):t('この日から文を出す');
   // 伝言と、結ばれている文は「書いている日」だけ（過去日には出さない）
   $('dengonWrap').hidden=!isWritingDay();
   if(!isWritingDay()) $('pendingWrap').hidden=true;
@@ -148,7 +149,7 @@ function setAiNote(reset){
   const n=$('aiNote');
   if(reset) delete n.dataset.ai;
   if(n.dataset.ai) return;
-  n.textContent=$('aiDraftBtn').disabled?'呟きがあると、AIに下書きを頼めます。':'';
+  n.textContent=$('aiDraftBtn').disabled?t('呟きがあると、AIに下書きを頼めます。'):'';
 }
 let gSeq=0;
 async function renderGathered(opts){
@@ -156,14 +157,14 @@ async function renderGathered(opts){
   const d=await getDay(ds);
   if(ds!==day()||seq!==gSeq) return;   // 待っている間に日が変わった・次の描画が始まった
   const list=$('gList'), more=$('gMore'), n=d.murmurs.length;
-  $('gCount').textContent=n+' 件';
+  $('gCount').textContent=t('{n} 件',{n});
   const ai=$('aiDraftBtn');
   ai.disabled=!n;
   setAiNote();
   $('gToggle').setAttribute('aria-expanded', gFolded?'false':'true');
   $('gBody').hidden=gFolded;
   if(!n){
-    list.innerHTML=html`<li class="rf-g-empty">${ds===todayKey?'きょうはまだ呟きがありません。':'この日の呟きはありません。'}</li>`;
+    list.innerHTML=html`<li class="rf-g-empty">${ds===todayKey?t('きょうはまだ呟きがありません。'):t('この日の呟きはありません。')}</li>`;
     more.hidden=true;
     return;
   }
@@ -174,13 +175,13 @@ async function renderGathered(opts){
     const hasResult=(m.echoes||[]).some(e=>e.result);
     return html`<li class="rf-g-item" ${opts&&opts.focusAt===i?kit.raw('tabindex="-1"'):''}>
       <svg class="ico rf-g-ico" aria-hidden="true"><use href="${m.kokoromi?'#i-bulb':'#i-murmur'}"/></svg>
-      <div class="rf-g-main">${m.kokoromi?html`<span class="visually-hidden">こころみ：</span>`:''}<p class="rf-g-text">${m.text}</p>
+      <div class="rf-g-main">${m.kokoromi?html`<span class="visually-hidden">${t('こころみ：')}</span>`:''}<p class="rf-g-text">${m.text}</p>
         ${(m.echoes||[]).map(e=>html`<p class="rf-g-echo"><span class="rf-g-echo-meta">${echoMeta(e, ds)}</span>${e.text}</p>`)}
-        ${(m.kokoromi&&!hasResult)?html`<p class="rf-g-ask">どうだった?（まだ結果がありません）</p>`:''}
+        ${(m.kokoromi&&!hasResult)?html`<p class="rf-g-ask">${t('どうだった?（まだ結果がありません）')}</p>`:''}
       </div></li>`;
   })}`;
   more.hidden=cut>=n;
-  if(cut<n) more.textContent='すべて見る（あと '+(n-cut)+' 件）';
+  if(cut<n) more.textContent=t('すべて見る（あと {n} 件）',{n:n-cut});
   if(opts&&opts.focusAt!==undefined){
     const li=list.querySelector('[tabindex="-1"]');
     if(li) try{ li.focus({preventScroll:true}); }catch(e){}
@@ -204,25 +205,28 @@ function updateStatus(){
   // 書きかけ＝出していない変更がある（本文が保存済みと違う／伝言が結ばれている文と違う）
   const pendingText=!!txt&&txt!==reflectSaved.trim();
   let s='', tail='';
-  if(pendingText||dgDirty) s='書きかけ';
+  const DRAFT=t('書きかけ');
+  if(pendingText||dgDirty) s=DRAFT;
   else if(reflectSaved){
     const c=clockOf(savedAt), sent=sentFrom(day());
     const verb=sent?'出しました':'のこしました';
-    s=(c?(/月/.test(c)?c+'に'+verb:c+' に'+verb):(sent?'出してあります':'のこしてあります'));
-    if(savedMeta.length) tail='（'+savedMeta.join('・')+'）';
+    // 英語は「Sent at 21:10」「Sent on Dec 11」（時刻は at、日付は on）
+    if(!isJa) s=c?(sent?'Sent ':'Kept ')+(/:/.test(c)?'at ':'on ')+c:(sent?'Sent':'Kept');
+    else s=(c?(/月/.test(c)?c+'に'+verb:c+' に'+verb):(sent?'出してあります':'のこしてあります'));
+    if(savedMeta.length) tail=t('（{list}）',{list:savedMeta.join(t('・'))});
   }
   // 括弧の印（あとから・手書き）は、語の途中で折らない（ひとかたまりで次の行へ）
   if(note.textContent!==s+tail) note.innerHTML=html`${s}${tail?html`<span class="rf-bar-meta">${tail}</span>`:''}`;
-  note.classList.toggle('is-draft', s==='書きかけ');
+  note.classList.toggle('is-draft', s===DRAFT);
   // 出していない変更があるときだけ、主ボタンを紅に（出したあとは落ち着いた見た目。押せば出し直せる）
-  const calm=!btn.disabled&&s!=='書きかけ';
+  const calm=!btn.disabled&&s!==DRAFT;
   btn.classList.toggle('btn--primary', !calm);
   btn.classList.toggle('btn--secondary', calm);
   // 伝言の見出しの添え書き（畳んでいても、書いてあることが分かるように）
   const meta=$('dengonMeta');
   if(meta){
     const has=!!$('dengonInput').value.trim();
-    meta.textContent=dgDirty?'書きかけ':(has&&!dengonOpen?'結んであります':(!has&&!dengonOpen?'書くと、あしたの朝に届きます':''));
+    meta.textContent=dgDirty?DRAFT:(has&&!dengonOpen?t('結んであります'):(!has&&!dengonOpen?t('書くと、あしたの朝に届きます'):''));
   }
 }
 
@@ -240,13 +244,13 @@ function setDengonKokoromi(on){
   $('destKokoromi').setAttribute('aria-pressed', dengonKokoromi?'true':'false');
   const input=$('dengonInput'), hint=$('dengonHint');
   if(dengonKokoromi){
-    $('dengonLabel').textContent='未来のわたしへ、こころみの文';
-    input.placeholder='やってみること。そして、確かめたいこと';
-    hint.innerHTML=html`えらんだ日の朝、届きます。その日の返事が、そのまま結果になります。<br>例）<span class="rf-eg">今週は夜11時に寝てみる。朝がラクになったかな?</span>`;
+    $('dengonLabel').textContent=t('未来のわたしへ、こころみの文');
+    input.placeholder=t('やってみること。そして、確かめたいこと');
+    hint.innerHTML=html`${t('えらんだ日の朝、届きます。その日の返事が、そのまま結果になります。')}<br>${t('例）')}<span class="rf-eg">${t('今週は夜11時に寝てみる。朝がラクになったかな?')}</span>`;
   }else{
-    $('dengonLabel').textContent='未来のわたしへ、ひとこと';
-    input.placeholder='その日のわたしに、伝えておきたいこと';
-    hint.textContent='えらんだ日の朝、呟き画面に結んで届きます。書かなければ、振り返りだけをのこします。';
+    $('dengonLabel').textContent=t('未来のわたしへ、ひとこと');
+    input.placeholder=t('その日のわたしに、伝えておきたいこと');
+    hint.textContent=t('えらんだ日の朝、呟き画面に結んで届きます。書かなければ、振り返りだけをのこします。');
   }
 }
 /* あて先を決め、その日の書きかけ → 無ければ、その日に結ばれている文を欄に呼び出す（こころみの印も一緒に）。
@@ -263,13 +267,13 @@ function setDengonDest(v, opts){
   $('destTomorrow').setAttribute('aria-pressed', isT?'true':'false');
   const pick=$('destPick');
   pick.setAttribute('aria-pressed', isT?'false':'true');
-  pick.textContent=isT?'日付をえらぶ':jpMD(v);
-  pick.setAttribute('aria-label', isT?'あて先の日付をえらぶ':'あて先 '+jpMD(v)+'（日付をえらび直す）');
+  pick.textContent=isT?t('日付をえらぶ'):jpMD(v);
+  pick.setAttribute('aria-label', isT?t('あて先の日付をえらぶ'):t('あて先 {day}（日付をえらび直す）',{day:jpMD(v)}));
   const dd=$('destDate'); dd.value=isT?'':v;
   const note=$('destNote');
-  if(isHeld()){ note.textContent=jpMD(to)+'のわたしへ（日付が変わったので、'+(to===todayKey?'きょう':aheadLabel(to))+'届きます）'; note.hidden=false; }
+  if(isHeld()){ note.textContent=t('{day}のわたしへ（日付が変わったので、{when}届きます）',{day:jpMD(to), when:to===todayKey?t('きょう'):aheadLabel(to)}); note.hidden=false; }
   else if(isT){ note.textContent=''; note.hidden=true; }
-  else { note.textContent=jpMD(v)+'（'+aheadLabel(v)+'）のわたしへ'; note.hidden=false; }
+  else { note.textContent=t('{day}（{ahead}）のわたしへ',{day:jpMD(v), ahead:aheadLabel(v)}); note.hidden=false; }
   const ex=letterTo(to);
   const dv=draft.get('dengon:'+to), dk=draft.get('dengonkk:'+to);
   const val=dv!==null?dv:(ex?ex.text:'');
@@ -303,18 +307,18 @@ function renderPending(){
     ? html`<li class="list-row rf-p-item" data-to="${l.to}">
     <svg class="ico rf-p-knot" aria-hidden="true"><use href="#i-knot"/></svg>
     <div class="list-row-main rf-p-main rf-p-main--plain">
-      <span class="rf-p-to p-to">あて先が読めない文</span>
-      <span class="rf-p-line">${l.kokoromi?html`<span class="badge badge--accent">こころみ</span>`:''}<span class="rf-p-text p-text">${l.text}</span></span>
+      <span class="rf-p-to p-to">${t('あて先が読めない文')}</span>
+      <span class="rf-p-line">${l.kokoromi?html`<span class="badge badge--accent">${t('こころみ')}</span>`:''}<span class="rf-p-text p-text">${l.text}</span></span>
     </div>
-    <button class="btn btn--quiet btn--sm rf-p-undo" type="button" data-action="rf-p-untie" data-to="${l.to}" aria-label="あて先が読めない文の結びを解く">解く</button>
+    <button class="btn btn--quiet btn--sm rf-p-undo" type="button" data-action="rf-p-untie" data-to="${l.to}" aria-label="${t('あて先が読めない文の結びを解く')}">${t('解く')}</button>
   </li>`
     : html`<li class="list-row rf-p-item" data-to="${l.to}">
     <svg class="ico rf-p-knot" aria-hidden="true"><use href="#i-knot"/></svg>
-    <button class="list-row-main rf-p-main" type="button" data-action="rf-p-edit" data-to="${l.to}" aria-label="${jpMD(l.to)}あての文をなおす">
-      <span class="rf-p-to p-to">${jpMD(l.to)}（${aheadLabel(l.to)}）のわたしへ</span>
-      <span class="rf-p-line">${l.kokoromi?html`<span class="badge badge--accent">こころみ</span>`:''}<span class="rf-p-text p-text">${l.text}</span></span>
+    <button class="list-row-main rf-p-main" type="button" data-action="rf-p-edit" data-to="${l.to}" aria-label="${t('{day}あての文をなおす',{day:jpMD(l.to)})}">
+      <span class="rf-p-to p-to">${t('{day}（{ahead}）のわたしへ',{day:jpMD(l.to), ahead:aheadLabel(l.to)})}</span>
+      <span class="rf-p-line">${l.kokoromi?html`<span class="badge badge--accent">${t('こころみ')}</span>`:''}<span class="rf-p-text p-text">${l.text}</span></span>
     </button>
-    <button class="btn btn--quiet btn--sm rf-p-undo" type="button" data-action="rf-p-untie" data-to="${l.to}" aria-label="${jpMD(l.to)}あての結びを解く">解く</button>
+    <button class="btn btn--quiet btn--sm rf-p-undo" type="button" data-action="rf-p-untie" data-to="${l.to}" aria-label="${t('{day}あての結びを解く',{day:jpMD(l.to)})}">${t('解く')}</button>
   </li>`)}`;
 }
 async function untie(to, el){
@@ -353,8 +357,8 @@ async function untie(to, el){
       if(t) try{ t.focus({preventScroll:true}); }catch(e){}
     }
   };
-  await kit.undoable(()=>untieLetter(to), ()=>restoreLetter(snap), '結びを解きました',
-    {after, failedMessage:'その日にはもう別の文が結ばれているため、戻せませんでした'});
+  await kit.undoable(()=>untieLetter(to), ()=>restoreLetter(snap), t('結びを解きました'),
+    {after, failedMessage:t('その日にはもう別の文が結ばれているため、戻せませんでした')});
 }
 // 結ばれている文を押す → その日あての欄をひらく（書き直せる）
 function editPending(to){
@@ -377,16 +381,16 @@ function refreshLetters(){
 function renderStale(typingNewer){
   const box=$('rfStale'); if(!box) return;
   const ds=day(), old=draft.get(oldKey(ds));
-  const when=c=>c?(/月/.test(c)?c+'に':c+' に'):'';
+  const when=c=>c?(isJa?(/月/.test(c)?c+'に':c+' に'):(/:/.test(c)?'at ':'on ')+c):'';
   if(typingNewer){
-    box.innerHTML=html`<p class="rf-stale-text">この日の文が、ほかの端末で${when(clockOf(savedAt))}出されています。</p>
-      <div class="rf-stale-acts"><button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-show">出した文を見る</button></div>`;
+    box.innerHTML=html`<p class="rf-stale-text">${t('この日の文が、ほかの端末で{when}出されています。',{when:when(clockOf(savedAt))})}</p>
+      <div class="rf-stale-acts"><button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-show">${t('出した文を見る')}</button></div>`;
     box.hidden=false; return;
   }
   if(old===null){ box.hidden=true; box.textContent=''; return; }
-  box.innerHTML=html`<p class="rf-stale-text">前の書きかけがあります（${when(clockOf(draft.at(oldKey(ds))))}書いたもの）。欄には、あとから出された文を出しています。</p>
-    <div class="rf-stale-acts"><button class="btn btn--quiet btn--sm" type="button" data-action="rf-stale-drop">書きかけを捨てる</button>
-    <button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-back">書きかけに戻す</button></div>`;
+  box.innerHTML=html`<p class="rf-stale-text">${t('前の書きかけがあります（{when}書いたもの）。欄には、あとから出された文を出しています。',{when:when(clockOf(draft.at(oldKey(ds))))})}</p>
+    <div class="rf-stale-acts"><button class="btn btn--quiet btn--sm" type="button" data-action="rf-stale-drop">${t('書きかけを捨てる')}</button>
+    <button class="btn btn--secondary btn--sm" type="button" data-action="rf-stale-back">${t('書きかけに戻す')}</button></div>`;
   box.hidden=false;
 }
 function staleAction(kind){
@@ -405,7 +409,7 @@ function staleAction(kind){
   renderStale(false);
   updateStatus();
   if(had&&kit.focusLost()) try{ inp.focus({preventScroll:true}); }catch(e){}
-  if(kind==='drop') toast('前の書きかけを捨てました');
+  if(kind==='drop') toast(t('前の書きかけを捨てました'));
 }
 
 /* ============ 本文 ============ */
@@ -422,7 +426,7 @@ async function loadReflection(opts){
   const ref=d.reflection;
   reflectSaved=ref&&typeof ref.text==='string'?ref.text:'';
   savedAt=ref?ref.savedAt:null;
-  savedMeta=ref?[ref.late?'あとから':'', ref.source==='hand'?'手書き':''].filter(Boolean):[];
+  savedMeta=ref?[ref.late?t('あとから'):'', ref.source==='hand'?t('手書き'):''].filter(Boolean):[];
   // 書きかけ（まだ出していない文）があればそれを、無ければ保存済みの文を。
   // ただし控えより新しい「出した文」が届いていたら（同期・復元）、出した文を出し、控えは「前の書きかけ」として選ばせる
   let dv=draft.get('reflect:'+ds);
@@ -466,20 +470,20 @@ async function save(){
   if(!txt && !dgTxt) return;
   saving=true;
   try{
-    await kit.saving(()=>saveReflectionData(ds, txt, touched?{to, text:dgTxt, kokoromi:kk}:null, {held}), '保存できませんでした。書いた文は欄に残っています');
+    await kit.saving(()=>saveReflectionData(ds, txt, touched?{to, text:dgTxt, kokoromi:kk}:null, {held}), t('保存できませんでした。書いた文は欄に残っています'));
     draft.clear('reflect:'+ds);
     let dgToast='';
     if(touched){
       draft.clear('dengon:'+to); draft.clear('dengonkk:'+to);
       if(dgTxt){
-        dgToast = kk ? jpMD(to)+'のわたしへ、こころみを結びました'
-                : (!held && to===tomorrowKey()) ? 'あしたへ伝言を結びました'
-                : jpMD(to)+'のわたしへ、文を結びました';
+        dgToast = kk ? t('{day}のわたしへ、こころみを結びました',{day:jpMD(to)})
+                : (!held && to===tomorrowKey()) ? t('あしたへ伝言を結びました')
+                : t('{day}のわたしへ、文を結びました',{day:jpMD(to)});
       }
     }
     bus.emit('days:changed');
     // 伝言（その日から出した文）が無ければ、あしたの朝に届くものは無い：「振り返りをのこしました」と正直に
-    toast(txt ? (!sentFrom(ds)?'振り返りをのこしました':isToday?'あしたへ文を出しました':dayLabel(ds)+'から文を出しました') : dgToast||'あしたへ文を出しました');
+    toast(txt ? (!sentFrom(ds)?t('振り返りをのこしました'):isToday?t('あしたへ文を出しました'):t('{day}から文を出しました',{day:dayLabel(ds)})) : dgToast||t('あしたへ文を出しました'));
     if(held){
       // 出し終えたら、この日はふつうの過去日に戻る
       releaseHold();
@@ -496,12 +500,12 @@ async function draftReflection(){
   const d=await getDay(ds);
   if(!d.murmurs.length) return;
   openBridge({
-    title:'呟きからAI下書き',
-    sub:'呟きをAIに送って、下書きを貼り付け',
+    title:t('呟きからAI下書き'),
+    sub:t('呟きをAIに送って、下書きを貼り付け'),
     prompt:(settings.promptDraft||DEFAULT_PROMPTS.draft),
     contextText:draftContext(d, ds===todayKey?'今日':dayLabel(ds)),
-    confirmLabel:'下書きに反映',
-    placeholder:'AIが書いた振り返りを貼り付け',
+    confirmLabel:t('下書きに反映'),
+    placeholder:t('AIが書いた振り返りを貼り付け'),
     draftKey:'bridge:draft:'+ds,
     onResult:(text)=>applyDraft(ds, text)
   });
@@ -521,16 +525,16 @@ function applyDraft(ds, text){
   put(text);
   const replaced=!!(prevVal&&prevVal.trim()&&prevVal!==text);
   // 置き換えたときは、お知らせ（「本文を下書きに置き換えました」）が同じことを言うので、添え書きは 1 行に収まる短さに
-  if(shown){ const n=$('aiNote'); n.dataset.ai='1'; n.textContent=replaced?'AIの下書きです。':'AIの下書きを入れました。直してから出せます。'; }
+  if(shown){ const n=$('aiNote'); n.dataset.ai='1'; n.textContent=replaced?t('AIの下書きです。'):t('AIの下書きを入れました。直してから出せます。'); }
   if(replaced){
-    toast('本文を下書きに置き換えました', {action:{label:'もとに戻す', run:async()=>{
+    toast(t('本文を下書きに置き換えました'), {action:{label:t('もとに戻す'), run:async()=>{
       if(prevDraft!==null) draft.set('reflect:'+ds, prevDraft); else draft.clear('reflect:'+ds);
       if(ds===day()){
         if(shown) put(prevVal); else await loadReflection({enter:true});
         setAiNote(true);
         if(kit.focusLost()&&onScreen()) inp.focus({preventScroll:true});   // 押した「もとに戻す」は消える。戻した本文へ
       }
-      toast('もとの本文に戻しました');
+      toast(t('もとの本文に戻しました'));
     }}});
   }
 }

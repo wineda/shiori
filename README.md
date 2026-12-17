@@ -23,8 +23,9 @@
 | `index.html` | マークアップ（画面の枠・シートの器） |
 | `css/` | スタイル：`tokens.css` 色・文字・余白などのトークン（明／暗）／`base.css` リセットとフォント／`components.css` 共通部品／`shell.css` 画面の枠／`screens.css` 各画面 |
 | `js/main.js` | 入口（起動の順番。ES Modules・ビルドなし） |
-| `js/core/` | データの核：`store.js` 保存庫（IndexedDB）／`dates.js` 日付／`model.js` 呟き・振り返り・文・文箱・設定の読み書き／`merge.js` 非破壊マージとサンプル掃除／`backup.js` 書き出し・バックアップ・復元／`ai.js` AI に渡す文面／`markdown.js` かんたん Markdown／`sync.js` 端末間の同期 |
+| `js/core/` | データの核：`store.js` 保存庫（IndexedDB）／`dates.js` 日付／`i18n.js` 表示言語（`t('…')`）／`model.js` 呟き・振り返り・文・文箱・設定の読み書き／`merge.js` 非破壊マージとサンプル掃除／`backup.js` 書き出し・バックアップ・復元／`ai.js` AI に渡す文面／`markdown.js` かんたん Markdown／`sync.js` 端末間の同期 |
 | `js/ui/` | `kit.js` 部品の動き（テンプレート・シート・トースト・取り消し・下書きなど）／`shell.js` 画面の枠（ナビ・ヘッダー・選択日・キー操作・見た目の切替・PWA 登録）／画面ごとのモジュール：`murmur.js` 呟き・`letter.js` 届いた文・`reflect.js` 振り返り・`history.js` 履歴・`enikki.js` 月の絵日記・`search.js` ことばで探す・`utsuroi.js` うつろい・`fubako.js` 文箱・`share.js` AI 共有シート・`settings.js` 設定と同期の表示 |
+| `js/i18n/` | `en.js` 英語の辞書（鍵は日本語の文。無い文は日本語のまま出る） |
 | `manifest.webmanifest` | PWA マニフェスト |
 | `service-worker.js` | アプリ本体をキャッシュしてオフライン起動 |
 | `fonts/` | 自己ホストの日本語フォント（woff2）＋ ライセンス |
@@ -56,6 +57,10 @@ python3 -m http.server 8000
 - `js/core/` はデータの核で DOM に触れない。書き込みは必ず `Store.set` / `Store.del`（同期のフックが掛かる）。画面は `js/ui/` のモジュールごとに `mount()` され、画面どうしは import し合わず `kit.bus` で知らせ合う。起動の順番は `js/main.js` の冒頭コメント。
 - 部品と枠の決まりは `css/components.css`・`js/ui/kit.js`・`js/ui/shell.js` の冒頭コメントが規約書。色・文字・余白は `css/tokens.css` の変数だけを使う。
 - 決定の記録とデータ互換の約束は `docs/shiori-spec.md` §0。
+
+### 表示言語（日本語／英語）
+
+設定「見た目と操作」で切り替える（既定は日本語。端末の中だけの好み `fumi:lang`）。文言はコードに日本語のまま書いて `t('…')` で包み、英語は `js/i18n/en.js` に足す。いま英語になるのは、画面の枠・呟き・届いた文・振り返り。決まりは `docs/shiori-spec.md` §0.5、突き合わせは `node tools/i18n-check.js .`。
 
 ### 検証
 

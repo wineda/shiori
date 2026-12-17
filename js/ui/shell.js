@@ -1,4 +1,4 @@
-/* シェル：画面の枠の動き（ナビ・ヘッダー・選択日・「きょう」・キー操作・ビューポート・見た目の切替）。
+/* シェル：画面の枠の動き（ナビ・ヘッダー・選択日・「きょう」・キー操作・ビューポート・見た目の切替・表示言語）。
    見た目は css/shell.css、マークアップは index.html。画面の中身は持たない（画面へは kit.bus で知らせる）。
 
    ■ 状態（kit のストア。ここが唯一の持ち主）
@@ -39,23 +39,24 @@
                シート・確認ダイアログが開いている間は、その dialog の中だけを探す）。 */
 import * as kit from './kit.js';
 import {fmtKey, todayKey, refreshToday, jpDateShort, agoLabel} from '../core/dates.js';
+import {t, has, lang, setLang} from '../core/i18n.js';
 
 const {bus}=kit;
 const SCREENS=['murmur','reflect','history','utsuroi','fubako'];
-const TITLES={murmur:'呟き',reflect:'振り返り',history:'履歴',utsuroi:'うつろい',fubako:'文箱'};
+const TITLES={murmur:t('呟き'),reflect:t('振り返り'),history:t('履歴'),utsuroi:t('うつろい'),fubako:t('文箱')};
 const DAY_SCREENS=new Set(['murmur','reflect']);
 const SEARCH_SCREENS=new Set(['murmur','history']);
 /* レールの下に出すキー操作の手引き。その画面で実際に効くものだけを書く（[キー, 効きめ, 出す条件のクラス]）。
    ← →：呟き・振り返り＝日をめくる／履歴＝右の欄の日を前後へ（2 分割の幅のときだけ）。
    /：呟き・振り返り・履歴・うつろい＝ことばで探す（横断検索のシート。js/ui/search.js）／文箱＝文箱の検索欄。N：どの画面からでも呟きの入力欄へ。
    履歴のカレンダーの中では、矢印キーは日の移動（js/ui/history.js。手引きには書かない＝フォーカスが中にあるときだけ効くので）。 */
-const K_DAY=[['←','→'],'日をめくる','nav-key--arrows'], K_NEW=[['N'],'呟く','nav-key--single'], K_FIND=[['/'],'探す','nav-key--single'];
+const K_DAY=[['←','→'],t('日をめくる'),'nav-key--arrows'], K_NEW=[['N'],t('呟く'),'nav-key--single'], K_FIND=[['/'],t('探す'),'nav-key--single'];
 const KEY_HINTS={
   murmur:[K_DAY, K_NEW, K_FIND],
   reflect:[K_DAY, K_NEW, K_FIND],
-  history:[[['←','→'],'前後の日','nav-key--wide nav-key--arrows'], K_NEW, K_FIND],
+  history:[[['←','→'],t('前後の日'),'nav-key--wide nav-key--arrows'], K_NEW, K_FIND],
   utsuroi:[K_NEW, K_FIND],
-  fubako:[K_NEW, [['/'],'文箱を探す','nav-key--single']]
+  fubako:[K_NEW, [['/'],t('文箱を探す'),'nav-key--single']]
 };
 const SINGLE_KEY='fumi:singleKeys';
 export function singleKeys(){ try{ return localStorage.getItem(SINGLE_KEY)!=='0'; }catch(e){ return true; } }
@@ -128,9 +129,9 @@ function parseKey(ds){ const [y,m,d]=ds.split('-').map(Number); return new Date(
 function renderDayNav(){
   const day=app.get('day'), isToday=day===todayKey;
   $('dayDate').textContent=jpDateShort(day);
-  const rel=isToday?'きょう':agoLabel(day);
+  const rel=isToday?t('きょう'):agoLabel(day);
   $('dayRel').textContent=rel;
-  $('dayLabel').setAttribute('aria-label','日付をえらぶ（いま '+jpDateShort(day)+'・'+rel+'）');
+  $('dayLabel').setAttribute('aria-label',t('日付をえらぶ（いま {date}・{rel}）',{date:jpDateShort(day), rel}));
   $('dayNav').classList.toggle('is-past', !isToday);
   // 押したボタンが、この結果で無効・非表示になるなら、フォーカスは日付のボタンへ（body に落とさない）
   const a=document.activeElement, lost=isToday&&(a===$('dayNext')||a===$('dayToday'));
@@ -193,7 +194,7 @@ export function checkToday(opts){
     } else {
       renderDayNav();
       await bus.emit('day:changed',{day:app.get('day'), prev:app.get('day'), dir:0, passive:true});
-      if(onToday) kit.toast('日付が変わりました',{action:{label:'きょうへ', noUndoKey:true, run:()=>gotoToday()}});
+      if(onToday) kit.toast(t('日付が変わりました'),{action:{label:t('きょうへ'), noUndoKey:true, run:()=>gotoToday()}});
     }
   });
 }
@@ -208,8 +209,8 @@ export function resumeToday(){
     if(!prev||app.get('day')!==prev){ stayed=null; return; }
     if(guards.isEditing()) return;
     stayed=null;
-    const t=document.getElementById('toast');
-    if(t&&t.dataset.msg==='日付が変わりました') kit.dismissToast();   // 「きょうへ」の知らせは役目を終えた
+    const tEl=document.getElementById('toast');
+    if(tEl&&tEl.dataset.msg===t('日付が変わりました')) kit.dismissToast();   // 「きょうへ」の知らせは役目を終えた
     await bus.emit('today:changed',{today:todayKey, prev, follow:true, resumed:true});
     app.set({day:todayKey});
     renderDayNav();
@@ -243,14 +244,39 @@ export function setTheme(t){
   applyTheme(getTheme());
 }
 
+/* ============ ことば（表示言語） ============
+   index.html に書いてある文言を、英語のときだけ辞書（js/i18n/en.js）で差し替える。日本語のときは何もしない。
+   対象は、起動時に index.html にある文字（利用者の文はまだ 1 つも描かれていない）と、読み上げ名・placeholder・title。
+   辞書に無い文は日本語のまま残る。画面が自分で描く文言は、各モジュールが t('…') で出す。 */
+const LANG_ATTRS=['aria-label','placeholder','title','alt'];
+function applyStaticLang(){
+  document.querySelectorAll('[data-action="set-lang"]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.langValue===lang?'true':'false'));
+  if(lang==='ja') return;
+  document.documentElement.lang=lang;
+  if(has(document.title)) document.title=t(document.title);
+  const walker=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes=[];
+  while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n=>{
+    const p=n.parentElement;
+    if(!p||p.closest('script,style,textarea')) return;
+    const src=n.nodeValue.trim();
+    if(src&&has(src)) n.nodeValue=n.nodeValue.replace(src, t(src));
+  });
+  document.querySelectorAll(LANG_ATTRS.map(a=>'['+a+']').join(',')).forEach(el=>LANG_ATTRS.forEach(a=>{
+    const v=el.getAttribute(a);
+    if(v&&has(v)) el.setAttribute(a, t(v));
+  }));
+}
+
 /* ============ 同期の雲（異常時・同期中だけ見せる） ============ */
 export function setSyncBadge(state, title, show){
   const b=$('syncBadge'); if(!b) return;
   b.classList.toggle('on', state==='on');
   b.classList.toggle('off', state==='off');
   b.classList.toggle('syncing', state==='syncing');
-  b.title=title||'同期';
-  b.setAttribute('aria-label', (title||'同期の状態')+'（設定をひらく）');
+  b.title=title||t('同期');
+  b.setAttribute('aria-label', t('{state}（設定をひらく）',{state:title||t('同期の状態')}));
   b.hidden=!show;
 }
 
@@ -369,7 +395,7 @@ function setupInstallHint(){
   window.addEventListener('beforeinstallprompt',e=>{
     e.preventDefault(); deferredPrompt=e;
     addBtn.hidden=false;
-    textEl.textContent='ホーム画面に追加すると、文をアプリのように開けます。';
+    textEl.textContent=t('ホーム画面に追加すると、文をアプリのように開けます。');
     showSoon();
   });
   addBtn.onclick=async()=>{
@@ -384,7 +410,7 @@ function setupInstallHint(){
   const isSafari=isIOS&&!/crios|fxios|edgios/i.test(ua);
   if(isIOS&&isSafari){
     addBtn.hidden=true;
-    textEl.innerHTML='ホーム画面に追加すると、文をアプリのように開けます。<br>共有 <span aria-hidden="true">⬆︎</span> から「ホーム画面に追加」を選んでください。';
+    textEl.innerHTML=t('ホーム画面に追加すると、文をアプリのように開けます。<br>共有 <span aria-hidden="true">⬆︎</span> から「ホーム画面に追加」を選んでください。');
     showSoon();
   }
 }
@@ -411,6 +437,7 @@ if('serviceWorker' in navigator){
 let inited=false;
 export function init(){
   if(inited) return; inited=true;
+  kit.safely('lang', applyStaticLang);
   kit.safely('theme', ()=>applyTheme(getTheme()));
   kit.safely('single keys', applySingleKeys);
   kit.safely('chrome', renderChrome);
@@ -425,7 +452,9 @@ export function init(){
     },
     'open-settings':el=>openSettings(el.dataset.section),
     'search':()=>bus.emit('search:open'),
-    'set-theme':el=>setTheme(el.dataset.themeValue)
+    'set-theme':el=>setTheme(el.dataset.themeValue),
+    // ことば：同じ言語を押したら何もしない。変えたら、書きかけ（kit.draft が控えている）を残したまま再読み込み
+    'set-lang':el=>{ const v=el.dataset.langValue==='en'?'en':'ja'; if(v===lang) return; setLang(v); location.reload(); }
   });
   kit.safely('day picker', ()=>{
     $('dayPicker').addEventListener('change',e=>{ if(e.target.value) setDay(e.target.value); });
