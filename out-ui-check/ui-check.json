@@ -1,0 +1,4648 @@
+{
+ "results": [
+  {
+   "group": "tab",
+   "name": "phone: 閉じているシートは描画されていない",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "phone: Tab 80 回（.app はずれず、閉じたシートに入らない）",
+   "ok": true,
+   "detail": "止まった所 9 種"
+  },
+  {
+   "group": "tab",
+   "name": "phone: 設定シートを開いて Tab 80 回（背面に出ない・.app はずれない）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "phone: Esc で閉じ、フォーカスが開いた側へ戻る",
+   "ok": true,
+   "detail": "BUTTON"
+  },
+  {
+   "group": "tab",
+   "name": "tablet: 閉じているシートは描画されていない",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "tablet: Tab 80 回（.app はずれず、閉じたシートに入らない）",
+   "ok": true,
+   "detail": "止まった所 9 種"
+  },
+  {
+   "group": "tab",
+   "name": "tablet: 設定シートを開いて Tab 80 回（背面に出ない・.app はずれない）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "tablet: Esc で閉じ、フォーカスが開いた側へ戻る",
+   "ok": true,
+   "detail": "BUTTON"
+  },
+  {
+   "group": "tab",
+   "name": "pc: 閉じているシートは描画されていない",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "pc: Tab 80 回（.app はずれず、閉じたシートに入らない）",
+   "ok": true,
+   "detail": "止まった所 9 種"
+  },
+  {
+   "group": "tab",
+   "name": "pc: 設定シートを開いて Tab 80 回（背面に出ない・.app はずれない）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "tab",
+   "name": "pc: Esc で閉じ、フォーカスが開いた側へ戻る",
+   "ok": true,
+   "detail": "BUTTON"
+  },
+  {
+   "group": "midnight",
+   "name": "23:59 の表示",
+   "ok": true,
+   "detail": {
+    "date": "12月12日 (土)",
+    "rel": "きょう",
+    "nextDisabled": true,
+    "todayHidden": true,
+    "pickerMax": "2026-12-12",
+    "destMin": "2026-12-13",
+    "day": "2026-12-12",
+    "todayKey": "2026-12-12",
+    "feedLabel": "きょうの呟き"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "00:01：ヘッダーが新しい「きょう」に追従",
+   "ok": true,
+   "detail": {
+    "date": "12月13日 (日)",
+    "rel": "きょう",
+    "nextDisabled": true,
+    "todayHidden": true,
+    "pickerMax": "2026-12-13",
+    "destMin": "2026-12-14",
+    "day": "2026-12-13",
+    "todayKey": "2026-12-13",
+    "feedLabel": "きょうの呟き"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "00:01：日付ピッカーの上限・伝言あて先の下限",
+   "ok": true,
+   "detail": {
+    "pickerMax": "2026-12-13",
+    "destMin": "2026-12-14"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "書きかけの呟きは残る",
+   "ok": true
+  },
+  {
+   "group": "midnight",
+   "name": "呟きは新しい「きょう」に、いまの時刻で入る",
+   "ok": true,
+   "detail": {
+    "id": "m1797087660000",
+    "text": "日付をまたぐ呟き",
+    "time": "00:01",
+    "ts": 1797087660000
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "追従の前に「のこす」：新しい「きょう」に入り、表示も追従",
+   "ok": true,
+   "detail": {
+    "m": {
+     "id": "m1797087660000",
+     "text": "押した瞬間の呟き",
+     "time": "00:01",
+     "ts": 1797087660000
+    },
+    "day": "2026-12-13"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "タイマーだけで追従（20 秒以内）",
+   "ok": true,
+   "detail": {
+    "date": "12月13日 (日)",
+    "rel": "きょう",
+    "nextDisabled": true,
+    "todayHidden": true,
+    "pickerMax": "2026-12-13",
+    "destMin": "2026-12-14",
+    "day": "2026-12-13",
+    "todayKey": "2026-12-13",
+    "feedLabel": "きょうの呟き"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "過去日を見ているときは日を動かさない",
+   "ok": true,
+   "detail": {
+    "before": "きのう",
+    "after": {
+     "date": "12月11日 (金)",
+     "rel": "2日前",
+     "nextDisabled": false,
+     "todayHidden": false,
+     "pickerMax": "2026-12-13",
+     "destMin": "2026-12-14",
+     "day": "2026-12-11",
+     "todayKey": "2026-12-13",
+     "feedLabel": "12月11日 (金)の呟き"
+    }
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "書きかけがあるときは追従せず、知らせる",
+   "ok": true,
+   "detail": {
+    "day": "2026-12-12",
+    "rel": "きのう",
+    "toast": "日付が変わりました"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "書きかけの振り返りはそのまま",
+   "ok": true
+  },
+  {
+   "group": "midnight",
+   "name": "「きょうへ」で新しい「きょう」へ",
+   "ok": true,
+   "detail": "2026-12-13"
+  },
+  {
+   "group": "midnight",
+   "name": "元の日に戻ると、書きかけが残っている",
+   "ok": true
+  },
+  {
+   "group": "midnight",
+   "name": "またいでも、書いている日の伝言の欄・あて先・控えはそのまま",
+   "ok": true,
+   "detail": {
+    "dengonShown": true,
+    "dengon": "またぐ前に書いた伝言",
+    "note": "12月13日のわたしへ（日付が変わったので、きょう届きます）",
+    "min": "2026-12-13",
+    "drafts": [
+     "fumi:draft:dengon:2026-12-13",
+     "fumi:draft:dengonkk:2026-12-13"
+    ]
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "またいでから出す：振り返りは書いた日に（late なし）、伝言は書いた日から翌日あてに 1 通",
+   "ok": true,
+   "detail": {
+    "reflection": {
+     "savedAt": 1797087660000,
+     "text": "またぐ前に書いた振り返り"
+    },
+    "mine": [
+     {
+      "from": "2026-12-12",
+      "kokoromi": true,
+      "text": "またぐ前に書いた伝言",
+      "to": "2026-12-13",
+      "ts": 1797087660000
+     }
+    ],
+    "letters": "6 → 6"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "出し終えたら、その日はふつうの過去日に戻る（控えも残らない）",
+   "ok": true,
+   "detail": {
+    "dengonShown": false,
+    "held": null,
+    "drafts": [],
+    "min": "2026-12-14"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "出した伝言は、新しい「きょう」に届いている（結ばれたまま。本文は画面に出ていない）",
+   "ok": true,
+   "detail": {
+    "arrived": {
+     "state": "closed",
+     "cap": "きのうのわたしから、こころみの文が届いています",
+     "from": null,
+     "text": null
+    },
+    "which": {
+     "to": "2026-12-13",
+     "text": "またぐ前に書いた伝言"
+    }
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "出さずに「きょうへ」：伝言の控えは新しい「あした」あてに残る",
+   "ok": true,
+   "detail": {
+    "day": "2026-12-13",
+    "dengon": "出さなかった伝言",
+    "drafts": [
+     "fumi:draft:dengon:2026-12-14",
+     "fumi:draft:dengonkk:2026-12-14"
+    ],
+    "held": null
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "返事を書いている途中で 0 時：便箋も欄も残り、フォーカスも欄のまま（きのうを映したまま・控えも残る）",
+   "ok": true,
+   "detail": {
+    "today": "2026-12-13",
+    "day": "2026-12-12",
+    "hidden": false,
+    "v": "真夜中に書いている返事",
+    "active": "henjiInput",
+    "draft": "真夜中に書いている返事"
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "そのまま返事をのこせる → 片づいたら新しい「きょう」へ追従（控えは消える・フォーカスは body に落ちない）",
+   "ok": true,
+   "detail": {
+    "rp": {
+     "day": "2026-12-13",
+     "text": "真夜中に書いている返事。つづき",
+     "ts": 1797088200000
+    },
+    "m2": {
+     "day": "2026-12-13",
+     "rel": "きょう",
+     "state": "none",
+     "drafts": [],
+     "focusBody": false
+    }
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "返事の書きかけを残して 0 時を過ぎ、読み直す：新しいきょうに畳んだ一行「（書きかけの返事）」が出て、ひらくと欄に戻る（読み返しでは書き込まない）",
+   "ok": true,
+   "detail": {
+    "t1": {
+     "day": "2026-12-13",
+     "state": "folded",
+     "label": "12月11日のわたしから（書きかけの返事）"
+    },
+    "t2": {
+     "v": "辿れるはずの返事"
+    }
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "行内の欄を開いたまま 0 時：欄は残り、きのうを映したまま → 保存は開いた日（きのう）へ",
+   "ok": true,
+   "detail": {
+    "day": "2026-12-12",
+    "ed": true
+   }
+  },
+  {
+   "group": "midnight",
+   "name": "欄を閉じたら新しい「きょう」へ追従（入力欄の書きかけも付いてくる）→ 次の呟きは新しいきょうに実時刻で入る（late・✎ にならない）",
+   "ok": true,
+   "detail": {
+    "e2": {
+     "day": "2026-12-13",
+     "rel": "きょう",
+     "label": "きょうの呟き",
+     "input": "入力欄の書きかけ",
+     "drafts": [
+      "fumi:draft:murmur:2026-12-13"
+     ]
+    },
+    "neu": [
+     {
+      "id": "m1797088200000",
+      "text": "入力欄の書きかけ",
+      "time": "00:10",
+      "ts": 1797088200000
+     }
+    ]
+   }
+  },
+  {
+   "group": "undo",
+   "name": "呟き（追伸つき）：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "呟き：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "追伸：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "結びを解く：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "文箱の便り：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "下絵：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "読み解きの角度：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "プロンプトを既定に戻す：消す → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": "消えたことも確認"
+  },
+  {
+   "group": "undo",
+   "name": "「まっさらに」は確認を挟み、消える量を示す",
+   "ok": true,
+   "detail": "10 日分をすべて消す"
+  },
+  {
+   "group": "undo",
+   "name": "「まっさらに」を「やめる」と何も変わらない",
+   "ok": true
+  },
+  {
+   "group": "undo",
+   "name": "「まっさらに」の確認を Esc で閉じても何も変わらない",
+   "ok": true
+  },
+  {
+   "group": "undo",
+   "name": "「まっさらに」の確認の中でバックアップを保存すると、注記が差し替わる",
+   "ok": true,
+   "detail": {
+    "before": "この端末では、まだバックアップを保存していません。",
+    "after": "いま、バックアップを保存しました。"
+   }
+  },
+  {
+   "group": "undo",
+   "name": "　（バックアップの保存だけでは何も消えない）",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "同期受信の描き直し：行内の追伸（入力中）が残る",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "同期受信の描き直し：呟きの入力欄が残る",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "同期受信の描き直し：振り返り・伝言（入力中）が残る",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "同期受信の描き直し：フォーカスを外していても残る",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "タブ移動のあとも残る（振り返り・伝言）",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "日付移動：別の日には紛れず、戻ると残っている",
+   "ok": true,
+   "detail": {
+    "otherDay": "今日は電車で本を読めたの"
+   }
+  },
+  {
+   "group": "draft",
+   "name": "タブ移動のあとも残る（呟き・行内の追伸）",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "控えは localStorage の fumi:draft:* だけ（IndexedDB は変わらない）",
+   "ok": true,
+   "detail": [
+    "fumi:draft:dengon:2026-12-17",
+    "fumi:draft:dengonkk:2026-12-17",
+    "fumi:draft:feed:tsn:2026-12-12:m17970580800003",
+    "fumi:draft:murmur:2026-12-12",
+    "fumi:draft:reflect:2026-12-12"
+   ]
+  },
+  {
+   "group": "draft",
+   "name": "再読み込みのあとも残る（呟き・行内の追伸）",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "再読み込みのあとも残る（振り返り・伝言とあて先）",
+   "ok": true
+  },
+  {
+   "group": "draft",
+   "name": "保存すると控えが消え、内容は記録に入る",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "keys",
+   "name": "← → で日をめくる（きょうより先へは行かない）",
+   "ok": true,
+   "detail": {
+    "d1": "2026-12-11",
+    "d2": "2026-12-12"
+   }
+  },
+  {
+   "group": "keys",
+   "name": "入力中は ← → で日をめくらない",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "N：どの画面からでも呟きの入力欄へ",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "Ctrl+Enter でのこす（IME の変換中は送信しない）",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "/ で「ことばで探す」をひらき（画面は変えない）、Esc で閉じる",
+   "ok": true,
+   "detail": {
+    "screen": "history",
+    "open": true,
+    "active": "searchInput"
+   }
+  },
+  {
+   "group": "keys",
+   "name": "呟きの行：Enter で選び、Esc で解く",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "カレンダーの日：Enter でひらく",
+   "ok": true,
+   "detail": "12月11日 (金)"
+  },
+  {
+   "group": "keys",
+   "name": "設定：入力したまま Esc で閉じても保存される",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "シート・確認ダイアログの中の Ctrl/⌘+Enter は背面の主ボタンを押さない（IndexedDB 不変）",
+   "ok": true,
+   "detail": {
+    "sheet": true,
+    "dialog": true
+   }
+  },
+  {
+   "group": "keys",
+   "name": "シートの中の主ボタンは Ctrl+Enter で押せる（文箱に仕舞う）",
+   "ok": true
+  },
+  {
+   "group": "keys",
+   "name": "ヘッダーの検索ボタンは呟きと履歴だけ",
+   "ok": true,
+   "detail": {
+    "murmur": true,
+    "reflect": false,
+    "history": true,
+    "utsuroi": false,
+    "fubako": false
+   }
+  },
+  {
+   "group": "keys",
+   "name": "‹ を続けて 5 回クリックすると 5 日戻る",
+   "ok": true,
+   "detail": "2026-12-07"
+  },
+  {
+   "group": "touch",
+   "name": "日めくり：右へ払うと前の日、左へ払うと次の日（きょうより先へは行かない）",
+   "ok": true,
+   "detail": {
+    "a": "2026-12-11",
+    "b": "2026-12-12",
+    "c": "2026-12-12"
+   }
+  },
+  {
+   "group": "touch",
+   "name": "日めくり：斜め・短い動きではめくらない",
+   "ok": true
+  },
+  {
+   "group": "touch",
+   "name": "日めくり：入力欄の上から払ってもめくらない",
+   "ok": true
+  },
+  {
+   "group": "touch",
+   "name": "日めくり：続けて 3 回払うと 3 日戻る",
+   "ok": true,
+   "detail": "2026-12-09"
+  },
+  {
+   "group": "touch",
+   "name": "‹ を続けて 5 回押すと 5 日戻る（動きの最中の押下を取りこぼさない）",
+   "ok": true,
+   "detail": "2026-12-07"
+  },
+  {
+   "group": "touch",
+   "name": "タブを続けて 6 回押すと最後に押した画面になる",
+   "ok": true
+  },
+  {
+   "group": "touch",
+   "name": "切り替えの動き：タブは本文の器、日めくりは日付の下だけ（ページ全体は取り込まない）",
+   "ok": true,
+   "detail": {
+    "tab": [
+     "::view-transition-group(main)",
+     "::view-transition-new(main)",
+     "::view-transition-old(main)"
+    ],
+    "day": [
+     "::view-transition-group(day-body)",
+     "::view-transition-new(day-body)",
+     "::view-transition-old(day-body)"
+    ],
+    "after": [],
+    "attr": ""
+   }
+  },
+  {
+   "group": "touch",
+   "name": "シート：少し引いて離すと元に戻る",
+   "ok": true,
+   "detail": {
+    "open": true,
+    "translate": "",
+    "cls": "sheet"
+   }
+  },
+  {
+   "group": "touch",
+   "name": "シート：見出しを下へ引くと閉じる",
+   "ok": true,
+   "detail": {
+    "open": false,
+    "rects": 0,
+    "sheet": false
+   }
+  },
+  {
+   "group": "touch",
+   "name": "シート：背面を押すと閉じる",
+   "ok": true,
+   "detail": {
+    "sheetTop": 40
+   }
+  },
+  {
+   "group": "touch",
+   "name": "シート：中身を押しても閉じない",
+   "ok": true
+  },
+  {
+   "group": "touch",
+   "name": "キーボード：縮まないうちは下タブを出したまま、縮んだら畳む",
+   "ok": true,
+   "detail": {
+    "before": {
+     "kb": false,
+     "nav": true
+    },
+    "shrunk": {
+     "kb": true,
+     "nav": false
+    }
+   }
+  },
+  {
+   "group": "touch",
+   "name": "キーボード表示中に「あしたへ文を出す」を押す → 保存される（下タブに奪われない）",
+   "ok": true,
+   "detail": {
+    "buttonFromBottom": 8,
+    "screen": "reflect"
+   }
+  },
+  {
+   "group": "touch",
+   "name": "キーボードが下りると下タブが戻る",
+   "ok": true,
+   "detail": {
+    "kb": false,
+    "nav": true
+   }
+  },
+  {
+   "group": "touch",
+   "name": "キーボード表示中に「のこす」を押す → 保存される（下タブに奪われない）",
+   "ok": true,
+   "detail": {
+    "buttonFromBottom": 8,
+    "screen": "murmur"
+   }
+  },
+  {
+   "group": "touch",
+   "name": "フォーカスが外れたままなら、少し経って下タブが戻る",
+   "ok": true,
+   "detail": {
+    "kb": false,
+    "nav": true
+   }
+  },
+  {
+   "group": "touch",
+   "name": "拡大中に入力欄へフォーカスしても下タブを畳まない",
+   "ok": true,
+   "detail": {
+    "scale": 2,
+    "kb": false,
+    "nav": true,
+    "appH": "844px"
+   }
+  },
+  {
+   "group": "theme",
+   "name": "「暗い」：色と theme-color が切り替わり、fumi:theme に控える",
+   "ok": true,
+   "detail": {
+    "attr": "dark",
+    "ls": "dark",
+    "paper": "#1F1E1C",
+    "meta": [
+     "#1F1E1C",
+     "#1F1E1C"
+    ],
+    "pressed": [
+     "dark"
+    ]
+   }
+  },
+  {
+   "group": "theme",
+   "name": "再読み込みのあとも保たれる",
+   "ok": true,
+   "detail": {
+    "attr": "dark",
+    "ls": "dark",
+    "paper": "#1F1E1C",
+    "meta": [
+     "#1F1E1C",
+     "#1F1E1C"
+    ],
+    "pressed": [
+     "dark"
+    ]
+   }
+  },
+  {
+   "group": "theme",
+   "name": "「端末に合わせる」で控えを消す",
+   "ok": true,
+   "detail": {
+    "attr": "",
+    "ls": null,
+    "paper": "#F7F5F0",
+    "meta": [
+     "#F7F5F0",
+     "#1F1E1C"
+    ],
+    "pressed": [
+     "auto"
+    ]
+   }
+  },
+  {
+   "group": "screens",
+   "name": "うつろい：Tab だけで 期間・角度・送り直す・仕舞う・これまでの読み解き に届く",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "pastRows": 2
+   }
+  },
+  {
+   "group": "screens",
+   "name": "うつろい：期間を Enter で切り替える（押したボタンにフォーカスが残る）",
+   "ok": true,
+   "detail": {
+    "state": "month",
+    "focus": "[u-period:month]"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "うつろい：きょうの読み解きが無いとき、同じ期間種別の直近を「◯に読み解いたもの」で見せる",
+   "ok": true,
+   "detail": "1か月の読み解き / 11/13〜12/12・問いだけ返す / きょう 08:05 に読み解いたもの"
+  },
+  {
+   "group": "screens",
+   "name": "うつろい：期間指定の 開始・終了 に Tab で届く（Space でも切り替わる）",
+   "ok": true,
+   "detail": [
+    "#uFrom",
+    "#uTo",
+    "#uAngle",
+    "#uGen",
+    "#uKeepLast"
+   ]
+  },
+  {
+   "group": "screens",
+   "name": "うつろい：角度を ↓ ↑ で変える",
+   "ok": true,
+   "detail": {
+    "down": "d1"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：Enter で開き、フォーカスがシートの中へ入る",
+   "ok": true,
+   "detail": "#impTitle"
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：Tab で お願い・コピー・貼り付け欄・貼り付けボタン・とじる に届く（背面へは出ない。空の間「のこす」は無効）",
+   "ok": true,
+   "detail": [
+    "[close]",
+    "#bridgePrompt",
+    "summary",
+    "#bCopy",
+    "#bPaste",
+    "#bPasteBtn",
+    "BODY"
+   ]
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：共有できない環境では「コピー」が 1 つだけ",
+   "ok": true,
+   "detail": [
+    "bCopy"
+   ]
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：コピーで手順 1 に印／「クリップボードから貼り付ける」で欄に入り、手順 3 が押せる",
+   "ok": true,
+   "detail": {
+    "copied": {
+     "n": 1,
+     "done": true
+    },
+    "pasted": {
+     "v": "クリップボードの中身",
+     "done": true,
+     "ok": true
+    }
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：貼りかけのまま Esc で閉じても控えが残る（保存はされない・フォーカスは押したボタンへ）",
+   "ok": true,
+   "detail": {
+    "draft": "キーボードだけで貼った読み解き",
+    "focus": "#uGen"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：開き直すと貼りかけが戻る／Ctrl+Enter でのこす／保存先は開いた時点の期間（今月）で、背面の切り替え（今週）に引きずられない",
+   "ok": true,
+   "detail": {
+    "back": "キーボードだけで貼った読み解き",
+    "behind": "week",
+    "month": "キーボードだけで貼った読み解き",
+    "weekSame": true,
+    "toast": "読み解きをのこしました"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "読み解き：のこすとお知らせが出て、フォーカスは「送り直す／読み解いてもらう」へ戻る",
+   "ok": true,
+   "detail": {
+    "toast": "読み解きをのこしました",
+    "focus": "#uRegen"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "読み解き：送り直して入れ替える → もとに戻す で完全に一致",
+   "ok": true,
+   "detail": {
+    "toast": "読み解きを入れ替えました",
+    "diff": []
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱に仕舞う：同じ本文が既にあれば重ねない（「もう仕舞ってあります」。ボタンは印に変わり、フォーカスは印へ）",
+   "ok": true,
+   "detail": {
+    "toast": "もう仕舞ってあります",
+    "n": 4,
+    "focus": "#uKeepDone",
+    "btn": 0
+   }
+  },
+  {
+   "group": "screens",
+   "name": "これまでの読み解き：行に Tab で届き、Enter で全文が開く（読み解いた日時・対象の期間・角度つき）",
+   "ok": true,
+   "detail": {
+    "sheet": "insightSheet",
+    "title": "きょう 21:10 に読み解いたもの",
+    "meta": "1か月（11/13〜12/12） ・ きほんの読み解き",
+    "body": "キーボードだけで貼った読み解き"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "これまでの読み解き：シートから文箱に仕舞える（出典つき。印に変わる）。Esc で閉じるとフォーカスは開いた行へ戻る",
+   "ok": true,
+   "detail": {
+    "from": "うつろい・12/12 までの1か月",
+    "focus": "#insKeepDone",
+    "toast": "文箱に仕舞いました",
+    "focusAfterClose": "[u-open:journal:insight:month:2026-12-12]"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：同期受信の描き直しで貼りかけを上書きしない",
+   "ok": true
+  },
+  {
+   "group": "screens",
+   "name": "レールの手引き：呟き・振り返り＝日をめくる／履歴（2 分割の幅）＝前後の日／うつろい＝←→ なし／文箱＝「/ 文箱を探す」",
+   "ok": true,
+   "detail": {
+    "murmur": "←→日をめくる N呟く /探す",
+    "reflect": "←→日をめくる N呟く /探す",
+    "history": "←→前後の日 N呟く /探す",
+    "utsuroi": "N呟く /探す",
+    "fubako": "N呟く /文箱を探す"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：共有できる環境では「AIアプリに共有」が出て、共有・コピーの文面は同じ（お願い＋空行＋記録）",
+   "ok": true,
+   "detail": {
+    "vis": true,
+    "shared": 1,
+    "clips": 2
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：Tab だけで 検索・仕舞う・便りの札 に届く",
+   "ok": true,
+   "detail": {
+    "missing": []
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：「/」で検索欄へ／打つと一覧が絞られ、一致が印になる／Esc で消える（画面は文箱のまま）",
+   "ok": true,
+   "detail": {
+    "f1": "#fbSearch",
+    "found": [
+     "f1:今週の読み解き"
+    ],
+    "marks": 1,
+    "count": "「回復」を含む便り 1 通（全 3 通）"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：出典でも探せる／該当なしのとき「探すことばを消す」で戻れる",
+   "ok": true,
+   "detail": {
+    "byFrom": [
+     "f2:問いだけ返す"
+    ],
+    "none": 0
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：札を Enter で開く。シートの中は とじる・消す・なおす に Tab で届く",
+   "ok": true,
+   "detail": [
+    "[close]",
+    "#fbDel",
+    "#fbEdit",
+    "BODY"
+   ]
+  },
+  {
+   "group": "screens",
+   "name": "文箱：「なおす」で本文の欄へフォーカス／書きかけのまま Esc で閉じても控えが残る（保存はされない・フォーカスは札へ）",
+   "ok": true,
+   "detail": {
+    "inEditor": "#fbText",
+    "draft": "ます。（書きかけの追記）",
+    "focus": "[fb-open:f1]"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：開き直すと書きかけを知らせ、「なおす」で戻る／「やめる」で捨てて読む側へ（フォーカスは「なおす」）／お知らせから戻せる",
+   "ok": true,
+   "detail": {
+    "note": 1,
+    "restored": true,
+    "afterCancel": {
+     "draft": null,
+     "toast": "書きかけを捨てました",
+     "focus": "#fbEdit",
+     "mode": 1
+    },
+    "undo": "ます。（書きかけの追記）"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：Ctrl+Enter でなおして仕舞う（本文だけ変わり、id・ts・出典・題は変わらない。控えは消える。フォーカスは札へ）",
+   "ok": true,
+   "detail": {
+    "toast": "便りをなおしました",
+    "focus": "[fb-open:f1]"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：同期受信の描き直しで、書いている途中の欄を上書きしない（一覧は新しくなる）",
+   "ok": true
+  },
+  {
+   "group": "screens",
+   "name": "文箱：読んでいる便りは受信で新しい中身になり、ほかの端末で消されたら閉じる",
+   "ok": true,
+   "detail": {
+    "live": "ほかの端末でなおした本文"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：＋ を Enter で開くと本文の欄へ／空のままは断る／Ctrl+Enter で仕舞う（1 行目が題）",
+   "ok": true,
+   "detail": {
+    "newFocus": "#fbText",
+    "refused": {
+     "toast": "本文が空です",
+     "sheet": "fubakoSheet",
+     "same": true
+    },
+    "title": "キーボードで仕舞った便り"
+   }
+  },
+  {
+   "group": "screens",
+   "name": "文箱：消す → 隣の札へフォーカス → お知らせの「もとに戻す」に Tab で届き、戻すと完全に一致（フォーカスは戻した札へ）",
+   "ok": true,
+   "detail": {
+    "gone": {
+     "has": false,
+     "toast": "便りを消しました",
+     "focus": "[fb-open:f1]"
+    },
+    "focusAfterUndo": "[fb-open:f2]",
+    "diff": []
+   }
+  },
+  {
+   "group": "screens",
+   "name": "スマホ幅：うつろい・文箱の操作に Tab で届く",
+   "ok": true,
+   "detail": {
+    "u": [],
+    "f": []
+   }
+  },
+  {
+   "group": "screens",
+   "name": "スマホ幅：うつろい・文箱の操作対象は 44px 以上（当たり判定）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "screens",
+   "name": "320px：折り返した「AIに送り直す」「文箱に仕舞う」の当たり判定（上下 44px）が重ならない",
+   "ok": true,
+   "detail": {
+    "uRegen": true,
+    "uKeep": true
+   }
+  },
+  {
+   "group": "screens",
+   "name": "続けて 2 回押しても 1 回だけ：文箱に仕舞う／仕舞う／なおして仕舞う／消す（お知らせも 1 回）",
+   "ok": true,
+   "detail": {
+    "r1": {
+     "n": 1,
+     "toasts": [
+      "文箱に仕舞いました"
+     ]
+    },
+    "r2": {
+     "n": 2,
+     "toasts": [
+      "文箱に仕舞いました"
+     ]
+    },
+    "r3": {
+     "n": 2,
+     "toasts": [
+      "便りをなおしました"
+     ]
+    },
+    "r4": {
+     "n": 1,
+     "toasts": [
+      "便りを消しました"
+     ]
+    }
+   }
+  },
+  {
+   "group": "screens",
+   "name": "AI 共有シート：済んだ手順は ✓ と「（済み）」（読み上げ）で分かる。済んでいない手順には出ない",
+   "ok": true,
+   "detail": {
+    "s0": [
+     {
+      "done": false,
+      "said": false,
+      "mark": false
+     },
+     {
+      "done": false,
+      "said": false,
+      "mark": false
+     }
+    ],
+    "s1": [
+     {
+      "done": false,
+      "said": false,
+      "mark": false
+     },
+     {
+      "done": true,
+      "said": true,
+      "mark": true
+     }
+    ]
+   }
+  },
+  {
+   "group": "screens",
+   "name": "背の低い画面（844×390・640×400）：文箱の「なおす」は題が見えて本文 3 行以上／AI 共有シートは開いてすぐ貼り付け欄とコピーが見える",
+   "ok": true,
+   "detail": [
+    {
+     "w": 844,
+     "h": 390,
+     "e": {
+      "rows": 4.547433035714286,
+      "titleSeen": true,
+      "save": true
+     },
+     "g": {
+      "paste": 80,
+      "copySeen": true,
+      "confirm": true,
+      "over": false
+     }
+    },
+    {
+     "w": 640,
+     "h": 400,
+     "e": {
+      "rows": 4.904575892857143,
+      "titleSeen": true,
+      "save": true
+     },
+     "g": {
+      "paste": 80,
+      "copySeen": true,
+      "confirm": true,
+      "over": false
+     }
+    }
+   ]
+  },
+  {
+   "group": "screens",
+   "name": "PC の文箱：中央寄せ 1 列・最大 760px（ブリーフ §3.1）",
+   "ok": true,
+   "detail": {
+    "w": 712,
+    "cols": 1
+   }
+  },
+  {
+   "group": "screens",
+   "name": "暗い配色の窓（600px 以上のシート）：縁に罫が 1 本ある（面より明るい線）",
+   "ok": true,
+   "detail": {
+    "width": "1px",
+    "alpha": 255,
+    "ratio": 1.78
+   }
+  },
+  {
+   "group": "history",
+   "name": "履歴（PC）：Tab だけで 月送り・カレンダー（1 日ぶんだけ）・絵日記の入口・右欄の 前の日／この日をひらく に届く",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "calStops": [
+     "[cal-day:2026-12-12]"
+    ]
+   }
+  },
+  {
+   "group": "history",
+   "name": "カレンダー：日は button。読み上げ名に件数と振り返り／きょうは aria-current／えらんだ日は aria-pressed／未来の日は押せない",
+   "ok": true,
+   "detail": {
+    "today": {
+     "label": "12月12日 (土)・きょう、呟き4件",
+     "cur": "date",
+     "pressed": "true",
+     "disabled": false,
+     "tag": "BUTTON"
+    },
+    "yest": {
+     "label": "12月11日 (金)、呟き3件・振り返りあり・文を出した日",
+     "cur": null,
+     "pressed": "false",
+     "disabled": false,
+     "tag": "BUTTON"
+    },
+    "future": {
+     "label": "12月13日 (日)、まだ来ていない日",
+     "cur": null,
+     "pressed": "false",
+     "disabled": true,
+     "tag": "BUTTON"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "カレンダー：← → ↑ ↓・Home・End で日を移る（未来へは行かない）。2 分割では右欄も付いてくる",
+   "ok": true,
+   "detail": {
+    "a1": {
+     "f": "[cal-day:2026-12-11]",
+     "pane": "12月11日 (金)",
+     "sel": "2026-12-11"
+    },
+    "a2": "[cal-day:2026-12-12]",
+    "a3": {
+     "f": "[cal-day:2026-12-05]",
+     "pane": "12月5日 (土)"
+    },
+    "a4": "[cal-day:2026-11-29]",
+    "a5": "[cal-day:2026-12-05]"
+   }
+  },
+  {
+   "group": "history",
+   "name": "カレンダー：PageUp で前の月の同じ日へ／「今月へ」で戻る（フォーカスはきょうのマスへ）",
+   "ok": true,
+   "detail": {
+    "pu": {
+     "title": "2026年 11月",
+     "f": "[cal-day:2026-11-05]",
+     "n": 30,
+     "back": true
+    },
+    "back": {
+     "title": "2026年 12月",
+     "hidden": true,
+     "f": "[cal-day:2026-12-12]"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "カレンダー：月送りを 7 回続けて押しても、マスは 1 か月ぶんだけ（見出しと中身が同じ月）",
+   "ok": true,
+   "detail": {
+    "rapid": {
+     "title": "2026年 5月",
+     "n": 31,
+     "uniq": 31,
+     "first": "2026-05-01",
+     "blanks": 5
+    },
+    "want": "2026-05"
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細：振り返り・出した文・届いた文と返事・呟き・追伸（結果）・手書き／あとから の印・原本の画像 が出る。未読の文は中身を出さない",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "orig": 2
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細：「原本を見る」を Enter で画像ビューア、Esc で閉じるとフォーカスが戻る",
+   "ok": true,
+   "detail": "[hd-img:2026-12-09]"
+  },
+  {
+   "group": "history",
+   "name": "日の詳細：‹ で前の日へ（フォーカスはボタンに残る）／きょうでは › が押せない",
+   "ok": true,
+   "detail": {
+    "p1": {
+     "pane": "12月8日 (火)",
+     "f": "[hd-prev]"
+    },
+    "nextDis": true
+   }
+  },
+  {
+   "group": "history",
+   "name": "記録の無い過去の日も開ける／「この日に書き足す」で呟きの画面のその日へ",
+   "ok": true,
+   "detail": {
+    "e1": {
+     "sub": "記録はありません",
+     "btn": "この日に書き足す"
+    },
+    "e2": {
+     "screen": "murmur",
+     "day": "2026-12-08"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "振り返りの「ひらく」で振り返りの画面のその日へ",
+   "ok": true,
+   "detail": {
+    "screen": "reflect",
+    "day": "2026-12-11"
+   }
+  },
+  {
+   "group": "history",
+   "name": "絵日記（PC）：入口を Enter で右欄に開く／切り替え・画像・差し替える・消す に Tab で届く",
+   "ok": true,
+   "detail": {
+    "ek1": {
+     "title": "十二月",
+     "mode": "enikki",
+     "pressed": 0
+    },
+    "missing": []
+   }
+  },
+  {
+   "group": "history",
+   "name": "絵日記：画像を Enter で大きく見る、Esc で閉じるとフォーカスが戻る",
+   "ok": true,
+   "detail": "[ek-view:shitae]"
+  },
+  {
+   "group": "history",
+   "name": "下絵を消す → お知らせの「もとに戻す」に Tab で届き、戻すと完全に一致（入口のひとことも戻る）",
+   "ok": true,
+   "detail": {
+    "del": {
+     "has": false,
+     "toast": "下絵を消しました",
+     "f": "[ek-tab:enikki]",
+     "sub": "12月はまだ白紙です"
+    },
+    "sub": "下絵があります・絵日記はまだ",
+    "diff": []
+   }
+  },
+  {
+   "group": "history",
+   "name": "未来の月は下絵だけ／取り込み先の月は「画像を取り込む」を押した時点の月（選んでいる間に月を送っても変わらない）。書いた願いも一緒に入り、控えは消える",
+   "ok": true,
+   "detail": {
+    "future": {
+     "title": "一月の下絵",
+     "tabs": 0
+    },
+    "kindAtPress": "shitae",
+    "shownWhilePicking": "十二月",
+    "changedKeys": [
+     "journal:shitae:2027-01"
+    ],
+    "wish": "来月はよく歩く"
+   }
+  },
+  {
+   "group": "history",
+   "name": "履歴（スマホ）：Tab だけで 虫めがね・月送り・カレンダー・絵日記の入口 に届く",
+   "ok": true,
+   "detail": {
+    "missing": []
+   }
+  },
+  {
+   "group": "history",
+   "name": "履歴（スマホ）：操作対象は 44px 以上（当たり判定）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "history",
+   "name": "日の詳細（シート）：Enter で開く／とじる・振り返りをひらく・前の日・次の日・この日をひらく に Tab で届く（背面へは出ない・44px 以上）",
+   "ok": true,
+   "detail": {
+    "s1": {
+     "sheet": "detailSheet",
+     "title": "12月11日 (金)",
+     "sel": "2026-12-11"
+    },
+    "inSheet": [
+     "[close]",
+     "[hd-reflect:2026-12-11]",
+     "[hd-prev]",
+     "[hd-next]",
+     "[hd-open:2026-12-11]",
+     "BODY"
+    ],
+    "small1": []
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細（シート）：← → で前後の日へ（きょうより先へは行かない）／Esc で閉じると、さいごに見ていた日のマスへフォーカス",
+   "ok": true,
+   "detail": {
+    "s2": "12月10日 (木)",
+    "s3": "12月12日 (土)",
+    "s4": {
+     "f": "[cal-day:2026-12-10]",
+     "sel": null,
+     "pressed": 0
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細（シート）：指で払うと前後の日へ",
+   "ok": true,
+   "detail": {
+    "w1": "12月10日 (木)",
+    "w2": "12月11日 (金)"
+   }
+  },
+  {
+   "group": "history",
+   "name": "「この日をひらく」：シートを閉じて、呟きの画面のその日へ",
+   "ok": true,
+   "detail": {
+    "screen": "murmur",
+    "day": "2026-12-11",
+    "sheet": false
+   }
+  },
+  {
+   "group": "history",
+   "name": "絵日記（シート）：指で払っても日の詳細に化けない（月も変わらない）／操作対象は 44px 以上",
+   "ok": true,
+   "detail": {
+    "k0": {
+     "sheet": "enikkiSheet",
+     "title": "十二月"
+    },
+    "k1": {
+     "sheet": "enikkiSheet",
+     "title": "十二月",
+     "detail": null,
+     "month": "2026年 12月"
+    },
+    "small2": []
+   }
+  },
+  {
+   "group": "history",
+   "name": "絵日記が白紙のとき：この月をAIへ・画像を取り込む に Tab で届く",
+   "ok": true,
+   "detail": [
+    "[ek-tab:shitae]",
+    "#ekShare",
+    "#ekImport",
+    "BODY",
+    "[close]",
+    "[ek-tab:enikki]"
+   ]
+  },
+  {
+   "group": "history",
+   "name": "絵日記（シート）：Esc で閉じるとフォーカスは入口の行へ戻る",
+   "ok": true,
+   "detail": "#enikkiEntry"
+  },
+  {
+   "group": "history",
+   "name": "履歴（スマホ）：ほかの月を見ているとき（「今月へ」が出ている）も、操作対象は 44px 以上",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "history",
+   "name": "下絵の願い：同期受信の描き直しで書いている途中の欄を上書きしない／閉じても書きかけは控えてあり、開き直すと戻る（保存はまだ）",
+   "ok": true,
+   "detail": {
+    "wv1": "書きかけの願い",
+    "wv2": "書きかけの願い"
+   }
+  },
+  {
+   "group": "history",
+   "name": "下絵：願いが空のまま共有は断り、願いの欄へフォーカスを戻す",
+   "ok": true,
+   "detail": {
+    "toast": "願いをひとこと書いてください",
+    "f": "#ekWish"
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：「/」で開き入力欄へ／呟き・振り返り・文箱を横断して新しい順、一致に印、種類ごとの件数",
+   "ok": true,
+   "detail": {
+    "o": {
+     "sheet": "searchSheet",
+     "f": "#searchInput",
+     "screen": "murmur"
+    },
+    "r": {
+     "kinds": [
+      "fubako",
+      "reflect",
+      "murmur"
+     ],
+     "marks": 3,
+     "count": "3 件",
+     "chips": [
+      "すべて3",
+      "呟き1",
+      "振り返り1",
+      "文箱1"
+     ]
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：↓ で結果へ、↑ で入力欄へ戻る／消す・種類・結果・とじる に Tab で届く（背面へは出ない）",
+   "ok": true,
+   "detail": {
+    "k1": "0",
+    "k2": "1",
+    "k3": "#searchInput",
+    "sStops": [
+     "#searchClear",
+     "[s-kind:all]",
+     "[s-kind:murmur]",
+     "[s-kind:reflect]",
+     "[s-kind:fubako]",
+     "[s-go:fubako]",
+     "[s-go:reflect]",
+     "[s-go:murmur]",
+     "BODY",
+     "[close]",
+     "#searchInput"
+    ]
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：種類のチップでしぼる（フォーカスはチップに残る）",
+   "ok": true,
+   "detail": {
+    "n": 1,
+    "f": "[s-kind:murmur]",
+    "pressed": "murmur"
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：呟きの結果を Enter → 呟きの画面のその日へ。該当の呟きが光り、フォーカスもそこへ",
+   "ok": true,
+   "detail": {
+    "screen": "murmur",
+    "day": "2026-12-03",
+    "found": true,
+    "focusOnIt": true
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：開き直すと同じことばが残っている／振り返りの結果 → 振り返りの画面のその日へ（フォーカスは画面の見出しへ。body に落ちない）",
+   "ok": true,
+   "detail": {
+    "again": {
+     "v": "ほっとした",
+     "n": 1
+    },
+    "j2": {
+     "screen": "reflect",
+     "day": "2026-12-03",
+     "focusInScreen": true,
+     "focusTag": "H2"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：文箱の結果 → 文箱のその便りが開く",
+   "ok": true,
+   "detail": {
+    "screen": "fubako",
+    "sheet": "fubakoSheet",
+    "body": true
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：文の返事でも見つかる → 履歴の、その文を書いた日の詳細へ",
+   "ok": true,
+   "detail": {
+    "lr": [
+     "letter:文12月10日 (木) → 12月11日のわたしへ 傘を持って出ること。 返事：持って出た。降らなかったけど、安心して歩"
+    ],
+    "j4": {
+     "screen": "history",
+     "pane": "12月10日 (木)",
+     "body": true
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：追伸でも見つかる／1 文字・とても長い語・0 件でも横にはみ出さない／大文字小文字を区別しない",
+   "ok": true,
+   "detail": {
+    "echo": [
+     "murmur:true",
+     "fubako:true"
+    ],
+    "one": {
+     "n": 30,
+     "over": []
+    },
+    "long": {
+     "count": "0 件",
+     "over": [],
+     "empty": "見つかりませんでした"
+    },
+    "upper": 1,
+    "lower": 1
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：「消す」で空に戻り入力欄へ／Esc で閉じる",
+   "ok": true,
+   "detail": {
+    "v": "",
+    "f": "#searchInput",
+    "n": 0
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：結果は 100 件まで（その旨を添える）",
+   "ok": true,
+   "detail": {
+    "n": 100,
+    "count": "130 件のうち、新しい方から 100 件まで"
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：種類のチップは、その種類だけで 100 件まで探し直す（古い文箱 30 通に届く）。打ち切りの添え書きは、しぼった種類が 100 件を超えたときだけ",
+   "ok": true,
+   "detail": {
+    "k0": {
+     "n": 100,
+     "fb": 0,
+     "count": "160 件のうち、新しい方から 100 件まで",
+     "chips": [
+      "すべて160",
+      "呟き130",
+      "文箱30"
+     ]
+    },
+    "k1x": {
+     "n": 30,
+     "fb": 30,
+     "count": "30 件"
+    },
+    "k2x": {
+     "n": 100,
+     "count": "130 件のうち、新しい方から 100 件まで"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：届いていて未読の文は、本文を出さない",
+   "ok": true,
+   "detail": [
+    "letter:文こころみ12月7日 (月) → 12月10日のわたしへ まだひらいていない文です"
+   ]
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：文箱は記号を外した文で探す（「**」は 0 件）／表の区切り（---）は抜粋に出ない",
+   "ok": true,
+   "detail": {
+    "sym": 0,
+    "tb": [
+     "文箱9月2日 (水) 表の便り x y 表のなかみ 1 強調 marks=1"
+    ]
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す：差出日が壊れた文 → あて先の日の詳細へ／日付がどちらも無ければ「この文の日付が分かりません」（シートは閉じない）",
+   "ok": true,
+   "detail": {
+    "bad1": {
+     "screen": "history",
+     "pane": "12月7日 (月)",
+     "body": true
+    },
+    "bad2": {
+     "sheet": "searchSheet",
+     "toast": "この文の日付が分かりません",
+     "f": "[s-go:letter]"
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す（390px）：種類のチップ 5 個がすべて画面の中にある（横へ流れない）",
+   "ok": true,
+   "detail": {
+    "n": 5,
+    "out": 0,
+    "scroll": false
+   }
+  },
+  {
+   "group": "history",
+   "name": "ことばで探す（320px）：種類のチップ 5 個がすべて画面の中にある（横へ流れない）",
+   "ok": true,
+   "detail": {
+    "n": 5,
+    "out": 0,
+    "scroll": false
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細（phone）：月をまたいで「前の日」を続けて 15 回 → 押した回数ぶん進む（11月26日）",
+   "ok": true,
+   "detail": {
+    "title": "11月26日 (木)",
+    "sel": [
+     "2026-11-26"
+    ],
+    "cells": 30
+   }
+  },
+  {
+   "group": "history",
+   "name": "画像ビューア：読み上げ名が渡した名前（「画像」固定でない）／背面が透けない",
+   "ok": true,
+   "detail": {
+    "label": "この月の下絵",
+    "alt": "この月の下絵",
+    "bg": "rgb(24, 25, 23)",
+    "alpha": 1
+   }
+  },
+  {
+   "group": "history",
+   "name": "日の詳細（pc）：月をまたいで「前の日」を続けて 15 回 → 押した回数ぶん進む（11月26日）",
+   "ok": true,
+   "detail": {
+    "title": "11月26日 (木)",
+    "sel": [
+     "2026-11-26"
+    ],
+    "cells": 30
+   }
+  },
+  {
+   "group": "history",
+   "name": "ヒートマップ（明）：0〜4 段階と未来の日の数字が、どれも地の色に対して 4.5:1 以上（実測）",
+   "ok": true,
+   "detail": {
+    "lv0": 6.29,
+    "lv1": 9.66,
+    "lv2": 7.36,
+    "lv3": 4.93,
+    "lv4": 5.52,
+    "future": 5.06
+   }
+  },
+  {
+   "group": "history",
+   "name": "ヒートマップ（暗）：0〜4 段階と未来の日の数字が、どれも地の色に対して 4.5:1 以上（実測）",
+   "ok": true,
+   "detail": {
+    "lv0": 8.74,
+    "lv1": 9.99,
+    "lv2": 6.98,
+    "lv3": 5.08,
+    "lv4": 6,
+    "future": 6.12
+   }
+  },
+  {
+   "group": "history",
+   "name": "幅 1000px（900〜1099px）：横にはみ出さない／マスは 44〜60px に収まる／日の詳細はシートで、下端の「この日をひらく」が画面内",
+   "ok": true,
+   "detail": {
+    "m": {
+     "cell": [
+      60,
+      60
+     ],
+     "cal": 420,
+     "over": false,
+     "pane": false,
+     "fits": true
+    },
+    "sh": {
+     "inView": true,
+     "btnIn": true,
+     "over": false
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "幅 横向き 844x390：横にはみ出さない／マスは 44〜60px に収まる／日の詳細はシートで、下端の「この日をひらく」が画面内",
+   "ok": true,
+   "detail": {
+    "m": {
+     "cell": [
+      60,
+      44
+     ],
+     "cal": 420,
+     "over": false,
+     "pane": false,
+     "fits": false
+    },
+    "sh": {
+     "inView": true,
+     "btnIn": true,
+     "over": false
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "幅 タブレット 768px：横にはみ出さない／マスは 44〜60px に収まる／日の詳細はシートで、下端の「この日をひらく」が画面内",
+   "ok": true,
+   "detail": {
+    "m": {
+     "cell": [
+      60,
+      60
+     ],
+     "cal": 420,
+     "over": false,
+     "pane": false,
+     "fits": true
+    },
+    "sh": {
+     "inView": true,
+     "btnIn": true,
+     "over": false
+    }
+   }
+  },
+  {
+   "group": "history",
+   "name": "幅 320px：横にはみ出さない／マスは 44〜60px に収まる／日の詳細はシートで、下端の「この日をひらく」が画面内",
+   "ok": true,
+   "detail": {
+    "m": {
+     "cell": [
+      44,
+      44
+     ],
+     "cal": 287,
+     "over": false,
+     "pane": false,
+     "fits": false
+    },
+    "sh": {
+     "inView": true,
+     "btnIn": true,
+     "over": false
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "構成：集めた呟き → 本文 → 未来のわたしへ（結んだ文があるのでひらいている）→ 結ばれている文。見出しは h2",
+   "ok": true,
+   "detail": {
+    "screen": "reflect",
+    "h2": [
+     "きょう集めた呟き 4 件",
+     "振り返りの本文",
+     "未来のわたしへ、こころみの文",
+     "結ばれている文"
+    ],
+    "g": "true",
+    "dg": "true",
+    "dengon": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+    "status": "status",
+    "items": 4,
+    "ai": false
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "Tab だけで 畳む・本文・AI 下書き・伝言の見出し・あて先 2 つ・こころみ・伝言・結ばれている文（なおす／解く）に届く。隠した日付欄には止まらない",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "stops": [
+     "[nav]",
+     "#openSettingsRail",
+     "#gToggle",
+     "#reflectInput",
+     "#aiDraftBtn",
+     "#dengonToggle",
+     "#destTomorrow",
+     "#destPick",
+     "#destKokoromi",
+     "#dengonInput",
+     "[rf-p-edit:2026-12-13]",
+     "[rf-p-untie:2026-12-13]",
+     "[rf-p-edit:2026-12-22]",
+     "[rf-p-untie:2026-12-22]",
+     "BODY",
+     "#dayPrev",
+     "#dayLabel"
+    ]
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "集めた呟き・伝言を Enter / Space で畳む・ひらく（aria-expanded。畳んだ伝言には「結んであります」）。記録は変わらない",
+   "ok": true,
+   "detail": {
+    "f1": {
+     "exp": "false",
+     "shown": false,
+     "ls": "1"
+    },
+    "f2": {
+     "exp": "true",
+     "shown": true,
+     "ls": null
+    },
+    "f3": {
+     "exp": "false",
+     "shown": false,
+     "meta": "結んであります"
+    },
+    "f4": {
+     "exp": "true",
+     "shown": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "はじめは押せない → 書くと「書きかけ」＋主ボタンが紅 → Ctrl+Enter で出す →「21:10 にのこしました」（伝言が無いので「出しました」と言わない。控えは消え、ボタンは落ち着く）",
+   "ok": true,
+   "detail": {
+    "b0": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "b1": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    },
+    "b2": {
+     "status": "21:10 にのこしました",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": false
+    },
+    "t2": "振り返りをのこしました"
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "伝言の規則：伝言欄に触れずに出す → journal:letters は 1 文字も変わらない（from・ts・readAt・reply・relayTo とも）",
+   "ok": true,
+   "detail": {
+    "from": "2026-12-06",
+    "kokoromi": true,
+    "text": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+    "to": "2026-12-13",
+    "ts": 1796558460000
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "伝言の規則：伝言欄に書いて消し、結ばれている文と同じに戻して出す → 変わらない（書いている間は「書きかけ」）",
+   "ok": true,
+   "detail": {
+    "b3": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    },
+    "b4": {
+     "status": "21:10 にのこしました",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": false
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "あて先を日付でえらぶ → その日に結ばれている文が欄に出る（注記・チップの表示・こころみの印も）。書き直さずに出す → 変わらない",
+   "ok": true,
+   "detail": {
+    "v": "この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？",
+    "note": "12月22日（1週間後）のわたしへ",
+    "pick": "12月22日",
+    "pressed": [
+     "false",
+     "true"
+    ],
+    "kk": "false",
+    "label": "未来のわたしへ、ひとこと"
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "あて先に、空・きょう・過ぎた日・実在しない日付は受け取らない（えらんでいた日のまま）",
+   "ok": true,
+   "detail": [
+    "2026-12-22",
+    "2026-12-22",
+    "2026-12-22",
+    "2026-12-22"
+   ]
+  },
+  {
+   "group": "reflect",
+   "name": "伝言の規則：こころみの印だけ外して出す → その宛先の 1 通だけ、きょうから結び直す（文面は同じ・ほかの文は不変・印の控えは消える）",
+   "ok": true,
+   "detail": {
+    "k1": {
+     "kk": "false",
+     "label": "未来のわたしへ、ひとこと",
+     "kkDraft": "{\"v\":\"0\",\"at\":1797077400000}"
+    },
+    "tomL": {
+     "from": "2026-12-12",
+     "text": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+     "to": "2026-12-13",
+     "ts": 1797077400000
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "伝言の規則：空にして出す → その宛先の文だけ取り消し（ほかの文は不変。結ばれている文の一覧からも消える）",
+   "ok": true,
+   "detail": {
+    "b6": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    },
+    "pend": [
+     {
+      "to": "12月22日（1週間後）のわたしへ",
+      "text": "この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？"
+     }
+    ]
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "結ばれている文：Enter でその日あての欄がひらく（フォーカスは欄へ）／解く → フォーカスは落ちない →「もとに戻す」で完全に一致",
+   "ok": true,
+   "detail": {
+    "e1": {
+     "dest": "2026-12-22",
+     "f": "dengonInput",
+     "v": "この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？"
+    },
+    "u1": {
+     "toast": "結びを解きました",
+     "f": "#dengonToggle",
+     "n": 4,
+     "pendShown": false
+    },
+    "u2": {
+     "toast": "もとに戻しました",
+     "same": true,
+     "f": "[rf-p-untie:2026-12-22]"
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "AI 下書き：Enter で AI 共有シート → Ctrl+Enter で反映 → 本文を置き換え（書きかけ・控えに入る・フォーカスは元のボタンへ）→「もとに戻す」で置き換え前の本文と状態に戻る。記録は変わらない",
+   "ok": true,
+   "detail": {
+    "a0": {
+     "sheet": "importSheet",
+     "title": "呟きからAI下書き",
+     "confirm": "下書きに反映"
+    },
+    "a1": {
+     "v": "キーボードで貼った下書き",
+     "toast": "本文を下書きに置き換えました",
+     "f": "#aiDraftBtn",
+     "bar": {
+      "status": "書きかけ",
+      "label": "あしたへ文を出す",
+      "disabled": false,
+      "primary": true
+     },
+     "note": "AIの下書きです。",
+     "draft": "キーボードで貼った下書き"
+    },
+    "a2": {
+     "v": "キーボードで書いた振り返り",
+     "toast": "もとの本文に戻しました",
+     "bar": {
+      "status": "21:10 にのこしました",
+      "label": "あしたへ文を出す",
+      "disabled": false,
+      "primary": false
+     },
+     "draft": null,
+     "f": "#reflectInput"
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "同期の受信の描き直し：空にした伝言欄・書きかけの本文を上書きしない（フォーカスが外れていても）",
+   "ok": true,
+   "detail": {
+    "dg": "",
+    "rf": "受信のあいだも残る書きかけ",
+    "bar": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "過去日（手書き由来）：伝言・結ばれている文は出ない／「この日から文を出す」／状態に日付と「手書き」／書き直すと late が付き source は残る。伝言は不変",
+   "ok": true,
+   "detail": {
+    "pd": {
+     "day": "2026-12-09",
+     "dengon": false,
+     "pend": false,
+     "v": "手書きで振り返った日。",
+     "title": "12月9日 (水) に集めた呟き"
+    },
+    "bp": {
+     "status": "12月9日に出しました（手書き）",
+     "label": "この日から文を出す",
+     "disabled": false,
+     "primary": false
+    },
+    "rp": {
+     "late": true,
+     "savedAt": 1797077400000,
+     "source": "hand",
+     "text": "過去日を書き直した"
+    },
+    "bp2": {
+     "status": "21:10 に出しました（あとから・手書き）",
+     "label": "この日から文を出す",
+     "disabled": false,
+     "primary": false
+    },
+    "tp": "12月9日 (水)から文を出しました"
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "本文が空でも、伝言だけで出せる（振り返りは作らない。あしたあての 1 通だけ上書き・こころみの印は欄のまま）",
+   "ok": true,
+   "detail": {
+    "b1": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    },
+    "t": "12月13日のわたしへ、こころみを結びました",
+    "l": {
+     "from": "2026-12-12",
+     "kokoromi": true,
+     "text": "伝言だけを出す",
+     "to": "2026-12-13",
+     "ts": 1797077400000
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "壊れたあて先の控えがあっても、あて先は「あした」・壊れた控えは片づく・出したあとの to は正しい日付だけ",
+   "ok": true,
+   "detail": {
+    "dest": "tomorrow",
+    "v": "伝言だけを出す",
+    "drafts": []
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "呟きの多い日：冒頭 5 件＋「すべて見る（あと 8 件）」→ Enter で 13 件ぜんぶ（フォーカスは続きの先頭へ。body に落ちない）",
+   "ok": true,
+   "detail": {
+    "m1": {
+     "n": 5,
+     "more": "すべて見る（あと 8 件）",
+     "count": "13 件"
+    },
+    "m2": {
+     "n": 13,
+     "more": false,
+     "f": "rf-g-item",
+     "idx": 5
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "何も無い日：AI 下書きは押せず理由が出る・伝言は畳んである・出すボタンは押せない／伝言をひらいて書けば、あしたあてに 1 通",
+   "ok": true,
+   "detail": {
+    "e": {
+     "ai": true,
+     "note": "呟きがあると、AIに下書きを頼めます。",
+     "list": "きょうはまだ呟きがありません。",
+     "dg": "false",
+     "pend": false,
+     "count": "0 件"
+    },
+    "b": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "letters": [
+     {
+      "from": "2026-12-12",
+      "text": "はじめての伝言",
+      "to": "2026-12-13",
+      "ts": 1797077400000
+     }
+    ]
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "出したあとで 0 時をまたぐ：新しい「きょう」へ追従し、本文は空・状態も空（「出しました」と言わない）・ボタンは押せない",
+   "ok": true,
+   "detail": {
+    "b0": {
+     "status": "23:58 にのこしました",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": false
+    },
+    "b1": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "s1": {
+     "day": "2026-12-13",
+     "v": "",
+     "held": null
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "またいだあと：前の日は「12月12日にのこしました」（日付で言う。伝言は無い）、新しいきょうの書きかけは「書きかけ」",
+   "ok": true,
+   "detail": {
+    "b2": {
+     "status": "12月12日にのこしました",
+     "label": "この日から文を出す",
+     "disabled": false,
+     "primary": false
+    },
+    "b3": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "スマホ：保存バーは下タブの直上に貼り付く（スクロールしても同じ位置・ナビと重ならない・ボタンは 44px 以上で、押すとボタンに当たる）",
+   "ok": true,
+   "detail": {
+    "g0": {
+     "bar": {
+      "t": 723,
+      "b": 784,
+      "l": 0,
+      "r": 390,
+      "h": 61
+     },
+     "nav": {
+      "t": 784,
+      "b": 844,
+      "l": 0,
+      "r": 390,
+      "h": 60
+     },
+     "screen": {
+      "t": 54,
+      "b": 784,
+      "l": 0,
+      "r": 390,
+      "h": 730
+     },
+     "btn": {
+      "t": 732,
+      "b": 776,
+      "l": 201,
+      "r": 370,
+      "h": 44
+     },
+     "hit": "saveReflect",
+     "barH": "61px",
+     "sticky": "sticky",
+     "vh": 844
+    },
+    "g1": {
+     "bar": {
+      "t": 723,
+      "b": 784,
+      "l": 0,
+      "r": 390,
+      "h": 61
+     },
+     "nav": {
+      "t": 784,
+      "b": 844,
+      "l": 0,
+      "r": 390,
+      "h": 60
+     },
+     "screen": {
+      "t": 54,
+      "b": 784,
+      "l": 0,
+      "r": 390,
+      "h": 730
+     },
+     "btn": {
+      "t": 732,
+      "b": 776,
+      "l": 201,
+      "r": 370,
+      "h": 44
+     },
+     "hit": "saveReflect",
+     "barH": "61px",
+     "sticky": "sticky",
+     "vh": 844
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "スマホ：保存バーのボタンを座標で押して出せる（下タブへ移らない）",
+   "ok": true,
+   "detail": {
+    "screen": "reflect",
+    "text": "スマホで出す。指で押す"
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "スマホ：お知らせは保存バーの上に出る（重ならない）",
+   "ok": true,
+   "detail": {
+    "toastBottom": 711,
+    "barTop": 723
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "スマホ：操作対象は 44px 以上（当たり判定）・文字は 12px 以上・横にはみ出さない",
+   "ok": true,
+   "detail": {
+    "small": [],
+    "mf": {
+     "min": 12,
+     "who": "rf-fold-meta num"
+    },
+    "ov": []
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "振り返りを離れると --bar-h を外す（ほかの画面のお知らせの位置は変わらない）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "group": "reflect",
+   "name": "320px：長い英数字でも横にはみ出さない・44px 以上・保存バーの中身が収まる・本文欄は中身に合わせて伸びる（欄の中でスクロールしない）",
+   "ok": true,
+   "detail": {
+    "ov2": [],
+    "small2": [],
+    "btn": {
+     "t": 456,
+     "b": 500,
+     "l": 17,
+     "r": 303,
+     "h": 44
+    },
+    "grow": {
+     "scroll": 192,
+     "client": 192
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "横向き（844×390）：保存バーは画面の下端・本文の見える高さが 150px 以上・はみ出さない",
+   "ok": true,
+   "detail": {
+    "bar": {
+     "t": 337,
+     "b": 390,
+     "l": 140,
+     "r": 780,
+     "h": 53
+    },
+    "seen": 289,
+    "ov3": []
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "PC：保存バーは本文の列の下端（列と同じ幅）・お知らせはその上・本文欄は 9 行以上",
+   "ok": true,
+   "detail": {
+    "g": {
+     "bar": {
+      "t": 731,
+      "b": 800,
+      "l": 360,
+      "r": 1120
+     },
+     "col": {
+      "t": 56,
+      "b": 1199,
+      "l": 360,
+      "r": 1120
+     },
+     "screen": {
+      "t": 56,
+      "b": 800,
+      "l": 200,
+      "r": 1280
+     },
+     "rows": 9
+    },
+    "t": {
+     "toastBottom": 707,
+     "barTop": 731,
+     "toastMid": 740,
+     "barMid": 740
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "あした宛の文を解く → 欄は空・「書きかけ」にならず主ボタンは押せない → 本文だけ出しても、解いた文は結び直されない",
+   "ok": true,
+   "detail": {
+    "a": {
+     "v": "",
+     "kk": "false"
+    },
+    "b": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "dr": []
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "あて先を 10 日後にして、その文を解く → 欄は空 → 本文だけ出しても結び直されない（あした宛は 1 文字も変わらない）",
+   "ok": true,
+   "detail": {
+    "a0": {
+     "v": "この頃のわたしは、夕焼けに立ち止まれていました。そっちはどう？",
+     "kk": "false"
+    },
+    "a": {
+     "v": "",
+     "kk": "false"
+    },
+    "b": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "伝言を書き直しかけて、その文を解く → 欄と控えも空（書きかけにならない）→「もとに戻す」で記録は完全に戻り、書き直しかけも欄と控えに戻る",
+   "ok": true,
+   "detail": {
+    "a": {
+     "v": "",
+     "kk": "false"
+    },
+    "dr1": [],
+    "b1": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "c": {
+     "v": "書き直しかけの伝言",
+     "kk": "true"
+    },
+    "dr2": "書き直しかけの伝言",
+    "b2": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    },
+    "same": true
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "同期の受信で、あした宛の文がほかの端末で解かれた → 触れていない欄は空になる（こころみの印も外れる）→ 本文を出しても文は戻らない",
+   "ok": true,
+   "detail": {
+    "a": {
+     "v": "",
+     "kk": "false"
+    },
+    "b": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "同期の受信で、あした宛の文がほかの端末で書き直された → 触れていない欄（フォーカスだけ）は新しい文面になる → 本文を出しても、受信した文は 1 文字も変わらない",
+   "ok": true,
+   "detail": {
+    "a": {
+     "v": "ほかの端末で書き直した文",
+     "kk": "false"
+    },
+    "b": {
+     "status": "",
+     "label": "あしたへ文を出す",
+     "disabled": true,
+     "primary": true
+    },
+    "got": "{\"from\":\"2026-12-06\",\"text\":\"ほかの端末で書き直した文\",\"to\":\"2026-12-13\",\"ts\":1797077000000}"
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "伝言を書いている途中の受信 → 書きかけの欄はそのまま（「書きかけ」）",
+   "ok": true,
+   "detail": {
+    "a": {
+     "v": "自分で書き直している",
+     "kk": "true"
+    },
+    "b": {
+     "status": "書きかけ",
+     "label": "あしたへ文を出す",
+     "disabled": false,
+     "primary": true
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "過ぎた日あての控え＋あしたには結ばれた文 → 控えは空いているいちばん近い日あて（あさって）の書きかけになる。出しても、あした宛の文は 1 文字も変わらない",
+   "ok": true,
+   "detail": {
+    "dest": "2026-12-14",
+    "a": {
+     "v": "過ぎた日の控え",
+     "kk": "false"
+    },
+    "dr": [
+     "fumi:draft:dengon:2026-12-14"
+    ],
+    "note": "12月14日（2日後）のわたしへ",
+    "moved": {
+     "from": "2026-12-12",
+     "text": "過ぎた日の控え",
+     "to": "2026-12-14",
+     "ts": 1797077400000
+    }
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "あて先が日付として読めない文は「あて先が読めない文」と出る（NaN・undefined を見せない。なおすボタンは無く、解くだけ）。解ける・戻せる。記録は書き換えない",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "to": "2026-12-13",
+      "head": "12月13日（あした）のわたしへ",
+      "edit": true,
+      "untie": "12月13日あての結びを解く"
+     },
+     {
+      "to": "2026-12-22",
+      "head": "12月22日（1週間後）のわたしへ",
+      "edit": true,
+      "untie": "12月22日あての結びを解く"
+     },
+     {
+      "to": "2027-02-31",
+      "head": "あて先が読めない文",
+      "edit": false,
+      "untie": "あて先が読めない文の結びを解く"
+     },
+     {
+      "to": "NaN-NaN-NaN",
+      "head": "あて先が読めない文",
+      "edit": false,
+      "untie": "あて先が読めない文の結びを解く"
+     }
+    ],
+    "same0": true,
+    "same2": true
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "390px：状態「…に出しました（手書き）」の括弧の印は、途中で折れない（ひとかたまり）",
+   "ok": true,
+   "detail": {
+    "text": "12月9日に出しました（手書き）",
+    "meta": "（手書き）",
+    "lines": 1,
+    "h": 18,
+    "lh": 17.55
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "コントラスト（明）：振り返りの画面の文字はどれも 4.5:1 以上",
+   "ok": true,
+   "detail": {
+    "#savedNote": 5.06,
+    "#gTitle": 5.92,
+    "#gCount": 4.75,
+    ".rf-g-echo-meta": 4.75,
+    ".rf-g-ask": 4.75,
+    ".rf-g-text": 11.04,
+    "#dengonLabel": 11.74,
+    ".rf-dest-cap": 5.06,
+    "#dengonHint": 5.06,
+    ".rf-p-to": 5.27,
+    ".rf-p-text": 12.25,
+    ".rf-pending .section-label": 5.06,
+    "#aiDraftBtn": 12.68,
+    "#saveReflect": 12.68,
+    "#destPick": 6.56,
+    "#destTomorrow": 5.93
+   }
+  },
+  {
+   "group": "reflect",
+   "name": "コントラスト（暗）：振り返りの画面の文字はどれも 4.5:1 以上",
+   "ok": true,
+   "detail": {
+    "#savedNote": 6.12,
+    "#gTitle": 9.31,
+    "#gCount": 6.52,
+    ".rf-g-echo-meta": 6.52,
+    ".rf-g-ask": 6.52,
+    ".rf-g-text": 14.39,
+    "#dengonLabel": 13.52,
+    ".rf-dest-cap": 6.12,
+    "#dengonHint": 6.12,
+    ".rf-p-to": 5.69,
+    ".rf-p-text": 12.55,
+    ".rf-pending .section-label": 6.12,
+    "#aiDraftBtn": 11.61,
+    "#saveReflect": 11.61,
+    "#destPick": 8.12,
+    "#destTomorrow": 6.5
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "構成：入力欄 → 届いた文 → 一覧（ul > li）。見出しは h2（届いた文・きょうの呟き）。「のこす」は空のあいだ無効で data-primary",
+   "ok": true,
+   "detail": {
+    "h2": [
+     "きのうのわたしから、文が届いています",
+     "きょうの呟き"
+    ],
+    "h3": 0,
+    "order": true,
+    "list": "UL",
+    "rows": 4,
+    "post": {
+     "disabled": true,
+     "primary": true
+    },
+    "label": "呟きを書く",
+    "timeTab": true
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "Tab だけで 入力欄・届いた文・呟き 4 行・「どうだった?」・追伸 に届く（無効の「のこす」と、透明の時刻入力には止まらない）",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "stops": [
+     "#dayPrev",
+     "#dayLabel",
+     "#murmurSearchBtn",
+     "[nav]",
+     "#openSettingsRail",
+     "#murmurInput",
+     "#dgClosed",
+     "[mm-select@m17970580800003]",
+     "[mm-select@m17970447000002]",
+     "[mm-result@m17970447000002]",
+     "[mm-select@m17970345000001]",
+     "[mm-echo-select@m17970345000001/e1]",
+     "[mm-select@m17970289200000]",
+     "BODY"
+    ]
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "N で入力欄へ → 書くと控え（murmur:<日>）→ Ctrl+Enter でのこす：一番上に現れ、欄は空・フォーカスは欄のまま・控えは消える。late は付かない",
+   "ok": true,
+   "detail": {
+    "added": {
+     "id": "m1797077400000",
+     "text": "キーボードでのこした呟き",
+     "time": "21:10",
+     "ts": 1797077400000
+    },
+    "p1": {
+     "first": "21時10分。キーボードでのこした呟き",
+     "val": "",
+     "disabled": true
+    },
+    "dr1": [
+     "fumi:draft:murmur:2026-12-12"
+    ]
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "行を Enter で選ぶ → 文字ラベルの操作列「追伸・こころみ・なおす・時刻／消す」（aria-expanded・aria-pressed）。Tab で 5 つに届き、Esc で解くとフォーカスは行へ戻る",
+   "ok": true,
+   "detail": {
+    "a1": {
+     "sel": true,
+     "exp": "true",
+     "acts": [
+      "追伸",
+      "こころみ",
+      "なおす",
+      "時刻",
+      "消す"
+     ],
+     "group": "group",
+     "pressed": "false"
+    },
+    "f1": "[mm-select@m17970580800003]",
+    "actStops": [
+     "[mm-tsn@m17970580800003]",
+     "[mm-kk@m17970580800003]",
+     "[mm-edit@m17970580800003]",
+     "[mm-time@m17970580800003]",
+     "[mm-del@m17970580800003]"
+    ],
+    "a2": {
+     "sel": false,
+     "acts": false
+    },
+    "f2": "[mm-select@m17970580800003]"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "追伸（キーボード）：欄にフォーカス → 書きかけは控え → 別の行を押しても開かず知らせる → 同期の描き直しでも欄は残る → Ctrl+Enter でのこす（{id,text,ts,day}。result は付かない）。フォーカスは落ちない",
+   "ok": true,
+   "detail": {
+    "t1": {
+     "tag": "TEXTAREA",
+     "label": "追伸を書く",
+     "acts": false
+    },
+    "dr2": [
+     "fumi:draft:feed:tsn:2026-12-12:m17970580800003"
+    ],
+    "busy": {
+     "toast": "書きかけの欄を、先に終えてください",
+     "otherSel": false,
+     "tag": "TEXTAREA",
+     "day": "2026-12-12"
+    },
+    "keep": "キーボードの追伸",
+    "e2": [
+     {
+      "day": "2026-12-12",
+      "id": "e1797077400000",
+      "text": "キーボードの追伸",
+      "ts": 1797077400000
+     }
+    ],
+    "active": "[mm-select@m17970580800003]"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "なおす（キーボード）：欄にはいまの文 → 「やめる」で控えごと消えて行へ戻る → 空では保存しない → 保存すると text だけが変わる（ts・time はそのまま）",
+   "ok": true,
+   "detail": {
+    "ed1": "起きたら窓が白かった。霜。",
+    "c1": {
+     "same": true,
+     "drafts": [],
+     "focus": "[mm-select@m17970289200000]",
+     "editor": null
+    },
+    "emptyKept": {
+     "same": true,
+     "editor": true
+    },
+    "m3": {
+     "id": "m17970289200000",
+     "text": "なおした呟き",
+     "time": "07:42",
+     "ts": 1797028920000
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "こころみ（キーボード）：印を付けると kokoromi:true と「どうだった?」（行は選んだまま・フォーカスは「こころみ」のまま）、続けて Space で外すと項目ごと消える（false を書かない）",
+   "ok": true,
+   "detail": {
+    "k1": {
+     "m": {
+      "id": "m17970289200000",
+      "kokoromi": true,
+      "text": "なおした呟き",
+      "time": "07:42",
+      "ts": 1797028920000
+     },
+     "ask": 1,
+     "toast": "こころみの印をつけました",
+     "focus": "[mm-kk@m17970289200000]"
+    },
+    "pressed": "true",
+    "k2": {
+     "m": {
+      "id": "m17970289200000",
+      "text": "なおした呟き",
+      "time": "07:42",
+      "ts": 1797028920000
+     },
+     "ask": 0,
+     "toast": "こころみの印を外しました"
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "「どうだった?」（キーボード）：結果は result:true の追伸として入り、促しは消える",
+   "ok": true,
+   "detail": [
+    {
+     "day": "2026-12-12",
+     "id": "e1797077400000",
+     "result": true,
+     "text": "歩けた。気持ちよかった。",
+     "ts": 1797077400000
+    }
+   ]
+  },
+  {
+   "group": "murmur",
+   "name": "追伸（キーボード）：選ぶと「なおす／消す」→ なおすと text だけ変わる（ts・day はそのまま）→ 消す → 「もとに戻す」で完全に一致。フォーカスは落ちない",
+   "ok": true,
+   "detail": {
+    "es": [
+     "なおす",
+     "消す"
+    ],
+    "ev": "半分言えたなら上出来だったと思う。",
+    "e5": {
+     "day": "2026-12-12",
+     "id": "e1",
+     "text": "なおした追伸",
+     "ts": 1797046200000
+    },
+    "gone": true,
+    "fDel": "[mm-select@m17970345000001]",
+    "after": "[mm-echo-select@m17970345000001/e1]"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "消す（キーボード）→ 「もとに戻す」で journal:day が完全に一致（並びも）。消した直後も戻した直後もフォーカスは落ちない",
+   "ok": true,
+   "detail": {
+    "fDel2": "[mm-select@m17970289200000]",
+    "after": "[mm-select@m17970345000001]"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "時刻：操作列に「時刻」・時刻そのものに 44px 以上の入力が重なる。変えると time と ts（同じ日の HH:MM）が変わり、一覧が並び直る",
+   "ok": true,
+   "detail": {
+    "tb": {
+     "btn": true,
+     "value": "15:48",
+     "covers": true,
+     "w": 44,
+     "h": 44
+    },
+    "m10": {
+     "echoes": [
+      {
+       "day": "2026-12-12",
+       "id": "e1797077400000",
+       "text": "キーボードの追伸",
+       "ts": 1797077400000
+      }
+     ],
+     "id": "m17970580800003",
+     "text": "コーヒーを淹れなおしたら、すこし落ち着いた。",
+     "time": "06:30",
+     "ts": 1797024600000
+    },
+    "ord": [
+     "m1797077400000",
+     "m17970447000002",
+     "m17970345000001",
+     "m17970289200000",
+     "m17970580800003"
+    ]
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "ここまでの操作で変わったのは journal:day:<きょう> だけ",
+   "ok": true,
+   "detail": [
+    "journal:day:2026-12-12"
+   ]
+  },
+  {
+   "group": "murmur",
+   "name": "届いた文：結ばれたまま（button）。本文は画面に無く、描き直し・日めくり・画面の行き来・再読み込みでは readAt が付かない",
+   "ok": true,
+   "detail": {
+    "state": "closed",
+    "text": "きのうのわたしから、文が届いています きのうのわたしから、文が届いています 結びをほどいて、ひらく",
+    "body": false,
+    "btn": "BUTTON",
+    "labelled": "ltHead",
+    "head": "きのうのわたしから、文が届いています"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "Enter でひらく：その 1 通にだけ readAt が付き（ほかの文・ほかの項目はそのまま）、差出人と本文が出て、フォーカスは便箋の中",
+   "ok": true,
+   "detail": {
+    "o1": {
+     "state": "open",
+     "from": "きのうのわたしから",
+     "text": "会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。",
+     "focusIn": true,
+     "ghost": true,
+     "ghostInert": true
+    },
+    "l1": {
+     "from": "2026-12-11",
+     "readAt": 1797077400000,
+     "text": "会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。",
+     "to": "2026-12-12",
+     "ts": 1796994600000
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "たたむ：まだひらいていない文があれば続けて届く（ひらくまで readAt は付かない）→ ひらくとその 1 通にだけ付く → 全部ひらいたら、たたむと一行（読み返す）→ Enter でひらき直す（書き込まない・ほどける動きは出さない）。フォーカスは落ちない",
+   "ok": true,
+   "detail": {
+    "nx": {
+     "state": "closed",
+     "focus": "dgClosed",
+     "head": "12月7日のわたしから、こころみの文が届いています",
+     "to": "2026-12-10"
+    },
+    "fo": {
+     "state": "folded",
+     "focus": "dgMini",
+     "label": "きのうのわたしから 読み返す",
+     "to": "2026-12-12"
+    },
+    "ro": {
+     "state": "open",
+     "focusIn": true,
+     "fresh": null
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "返事：欄にフォーカス → 書きかけは控え（henji:<あて先>）→ 同期の描き直しでも欄はそのまま → たたむと「書きかけの返事」と出る → 再読み込みのあとも一行にそう出て、読み返すと欄がひらいて戻る（フォーカスは欄に奪わない）。記録は変わらない",
+   "ok": true,
+   "detail": {
+    "h1": "#henjiInput",
+    "dr": [
+     "fumi:draft:henji:2026-12-12"
+    ],
+    "h2": {
+     "val": "書きかけの返事",
+     "focus": "henjiInput"
+    },
+    "h3": {
+     "label": "きのうのわたしから（書きかけの返事） 読み返す",
+     "editing": null
+    },
+    "h4a": {
+     "state": "folded",
+     "label": "きのうのわたしから（書きかけの返事） 読み返す"
+    },
+    "h4": {
+     "state": "open",
+     "val": "書きかけの返事",
+     "focus": "dgNote"
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "返事：「やめる」で控えが消えて欄が閉じる → 空では保存しない → Ctrl+Enter でのこす（reply:{text,ts,day}。ほかの項目・ほかの文はそのまま）。こころみでない文に「つづきを結ぶ」は出ない",
+   "ok": true,
+   "detail": {
+    "cz": {
+     "drafts": [],
+     "box": 0,
+     "focus": "#henjiBtn",
+     "same": true
+    },
+    "l2": {
+     "from": "2026-12-11",
+     "readAt": 1797077400000,
+     "reply": {
+      "day": "2026-12-12",
+      "text": "キーボードで書いた返事",
+      "ts": 1797077400000
+     },
+     "text": "会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。",
+     "to": "2026-12-12",
+     "ts": 1796994600000
+    },
+    "v2": {
+     "meta": "きょうのわたしより、返事",
+     "text": "キーボードで書いた返事",
+     "edit": true,
+     "relay": false,
+     "focus": "henjiEditBtn"
+    },
+    "toast": "きのうのわたしへ、返事をのこしました"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "届いた文は「きょう」だけに出る（過去の日では出ない。戻ると、たたんだ一行で出る）",
+   "ok": true,
+   "detail": {
+    "past": "none",
+    "back": "folded"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "こころみの文（キーボード）：見出しと印 → 「結果を書く」→ のこすと「つづきを結ぶ？」（3日後・1週間後・ひと月後）→ 選ぶと relayTo と、同じ文面・kokoromi:true の新しい文が 1 通。フォーカスは落ちない",
+   "ok": true,
+   "detail": {
+    "c": {
+     "state": "closed",
+     "cap": "12月6日のわたしから、こころみの文が届いています",
+     "from": null,
+     "text": null
+    },
+    "o": {
+     "from": [
+      "12月6日のわたしから（1週間前）",
+      "こころみ"
+     ],
+     "btn": "結果を書く",
+     "relay": false
+    },
+    "cap": "やってみて、どうだった?",
+    "chips": [
+     "3日後:3",
+     "1週間後:7",
+     "1か月後:30"
+    ],
+    "src": {
+     "from": "2026-12-06",
+     "kokoromi": true,
+     "readAt": 1797120000000,
+     "relayTo": "2026-12-16",
+     "reply": {
+      "day": "2026-12-13",
+      "text": "言えた。",
+      "ts": 1797120000000
+     },
+     "text": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+     "to": "2026-12-13",
+     "ts": 1796558460000
+    },
+    "nw": {
+     "from": "2026-12-13",
+     "kokoromi": true,
+     "text": "週に一度、だれかに「ありがとう」を言葉にして伝えてみる。",
+     "to": "2026-12-16",
+     "ts": 1797120000000
+    },
+    "done": {
+     "row": false,
+     "done": "つづき：12月16日のわたしへ結ばれています",
+     "focus": "henjiEditBtn"
+    },
+    "toast": "12月16日のわたしへ、つづきを結びました"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "ひらく → すぐ返事を出す（同じ瞬間）：readAt と reply の両方が残る（書き込みは 1 つずつ順に）",
+   "ok": true,
+   "detail": {
+    "from": "2026-12-11",
+    "readAt": 1797077400000,
+    "reply": {
+     "day": "2026-12-12",
+     "text": "すぐに書いた返事",
+     "ts": 1797077400000
+    },
+    "text": "会議の前に、言いたいことを一行だけ書いておいて。\nそれだけで、たぶん違う。",
+    "to": "2026-12-12",
+    "ts": 1796994600000
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "ひらく動き：結ばれたカードを重ねて残し、結びが伸びて消え、便箋が現れる（CSS の animation だけ。style 属性は使わない・重ねたカードは aria-hidden で id を持たない）",
+   "ok": true,
+   "detail": {
+    "fresh": "1",
+    "ghost": true,
+    "ghostShown": true,
+    "ghostAnim": "lt-card-out",
+    "knot": "lt-untie",
+    "note": "lt-note-in",
+    "inline": false,
+    "aria": "true",
+    "ids": 0
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "動きを減らす設定（prefers-reduced-motion）：重ねたカードは出さず、便箋がすぐ読める",
+   "ok": true,
+   "detail": {
+    "fresh": "1",
+    "ghost": true,
+    "ghostShown": false,
+    "ghostAnim": "none",
+    "knot": "none",
+    "note": "none",
+    "inline": false,
+    "aria": "true",
+    "ids": 0
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：入力欄は下タブの直上に固定（1 行ぶんの細い欄・「のこす」は欄の右・どちらも 44px 以上）",
+   "ok": true,
+   "detail": {
+    "dock": {
+     "t": 721,
+     "b": 784,
+     "l": 0,
+     "r": 390,
+     "h": 63,
+     "w": 390
+    },
+    "input": {
+     "t": 731,
+     "b": 775,
+     "l": 37,
+     "r": 255,
+     "h": 44,
+     "w": 218
+    },
+    "post": {
+     "t": 732,
+     "b": 776,
+     "l": 280,
+     "r": 370,
+     "h": 44,
+     "w": 90
+    },
+    "nav": {
+     "t": 784,
+     "b": 844,
+     "l": 0,
+     "r": 390,
+     "h": 60,
+     "w": 390
+    },
+    "nav2": {
+     "t": 5,
+     "b": 49,
+     "l": 88,
+     "r": 302,
+     "h": 44,
+     "w": 214
+    },
+    "toast": null,
+    "dockH": "63px",
+    "sc": {
+     "top": 0
+    },
+    "ih": 844,
+    "focus": ""
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：書くと欄が上へ伸びる（下端は動かない）。長文でも伸びすぎず、欄の中でスクロールする",
+   "ok": true,
+   "detail": {
+    "h0": 44,
+    "h1": 118,
+    "h2": 160,
+    "dockTop": 605
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：「のこす」を指で押す → 一番上に現れ、お知らせは入力欄の上（重ならない）。欄は縮み、フォーカスは欄のまま（キーボードを閉じない）",
+   "ok": true,
+   "detail": {
+    "input": 67,
+    "toast": {
+     "t": 642,
+     "b": 686,
+     "l": 115,
+     "r": 275,
+     "h": 44,
+     "w": 161
+    },
+    "dock": {
+     "t": 698,
+     "b": 784,
+     "l": 0,
+     "r": 390,
+     "h": 86,
+     "w": 390
+    },
+    "top": "21時10分。スマホでのこす"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：行を指で選ぶ → 操作列・行内の入力欄とも 44px 以上／入力欄の文字は 16px 以上／最小の文字は 12px 以上／横にはみ出さない",
+   "ok": true,
+   "detail": {
+    "sm1": [],
+    "sm2": [],
+    "ov1": [],
+    "ed": {
+     "focus": true,
+     "fs": 16,
+     "inputB": 665,
+     "saveB": 709,
+     "dockT": 721
+    },
+    "mf": {
+     "min": 12,
+     "who": "lt-sub"
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：届いた文（便箋・返事の欄）も 44px 以上・入力は 16px 以上・はみ出さない",
+   "ok": true,
+   "detail": {
+    "sm3": [],
+    "ov3": [],
+    "fsH": 16
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "ほかの画面では --dock-h を残さない（お知らせの位置が元に戻る）。戻ると付く",
+   "ok": true,
+   "detail": {
+    "off": "",
+    "on": "63px"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "スマホ：キーボード表示中（表示領域 500px）も、入力欄と「のこす」は見える範囲の下端にある",
+   "ok": true,
+   "detail": {
+    "kbOpen": true,
+    "dock": {
+     "t": 414,
+     "b": 500,
+     "l": 0,
+     "r": 390,
+     "h": 86,
+     "w": 390
+    },
+    "post": {
+     "t": 448,
+     "b": 492,
+     "l": 280,
+     "r": 370,
+     "h": 44,
+     "w": 90
+    },
+    "ih": 500
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "320px：操作列は画面の中（折り返してよい）・44px 以上・はみ出さない／横向き 844×390：入力欄は一覧の上（下に固定しない）",
+   "ok": true,
+   "detail": {
+    "s320": {
+     "small": [],
+     "over": [],
+     "g": {
+      "dock": {
+       "t": 445,
+       "b": 508,
+       "l": 0,
+       "r": 320,
+       "h": 63,
+       "w": 320
+      },
+      "input": {
+       "t": 455,
+       "b": 499,
+       "l": 25,
+       "r": 213,
+       "h": 44,
+       "w": 188
+      },
+      "post": {
+       "t": 456,
+       "b": 500,
+       "l": 234,
+       "r": 308,
+       "h": 44,
+       "w": 74
+      },
+      "nav": {
+       "t": 508,
+       "b": 568,
+       "l": 0,
+       "r": 320,
+       "h": 60,
+       "w": 320
+      },
+      "nav2": {
+       "t": 5,
+       "b": 49,
+       "l": 50,
+       "r": 244,
+       "h": 44,
+       "w": 194
+      },
+      "toast": null,
+      "dockH": "63px",
+      "sc": {
+       "top": 381
+      },
+      "ih": 568,
+      "focus": ""
+     },
+     "acts": {
+      "in": true,
+      "rows": 1
+     }
+    },
+    "land": {
+     "docked": "0",
+     "dockTop": 0,
+     "over": false,
+     "dockH": ""
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "過去の日：書きかけは日ごと（きょうの控えは紛れない）・空の日の案内・のこすと late:true でその日に入り「◯月◯日に呟きをのこしました」。きょうへ戻ると控えが戻る",
+   "ok": true,
+   "detail": {
+    "p0": {
+     "val": "",
+     "ph": "この日、なにを思った?",
+     "label": "12月8日 (火)の呟き",
+     "empty": "この日の呟きはありません",
+     "letter": true
+    },
+    "pd": {
+     "murmurs": [
+      {
+       "id": "m1797077400000",
+       "late": true,
+       "text": "あとから思い出したこと",
+       "time": "✎",
+       "ts": 1796698800000
+      }
+     ],
+     "reflection": null
+    },
+    "tp": "12月8日 (火)に呟きをのこしました",
+    "back": "きょうの書きかけ"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "phone：見える範囲の下端の行を選ぶ → 操作列が、入力欄や画面の端に隠れない所まで送られる。追伸の欄を開いても「のこす」ボタンが見える",
+   "ok": true,
+   "detail": {
+    "edge": "mm112",
+    "seenActs": {
+     "in": true,
+     "t": 669,
+     "b": 713,
+     "top": 54,
+     "bottom": 721
+    },
+    "seenSave": {
+     "in": true,
+     "t": 448,
+     "b": 480,
+     "top": 54,
+     "bottom": 721
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "phone：120 件の日を一番下まで送っても、入力欄と日付ナビは画面に残って押せる（content-visibility:auto）。のこすと、新しい呟きの見える所まで戻る",
+   "ok": true,
+   "detail": {
+    "m": {
+     "rows": 120,
+     "scrolled": true,
+     "input": true,
+     "date": true,
+     "prev": true,
+     "cv": "auto",
+     "appTop": 0,
+     "docTop": 0
+    },
+    "after": {
+     "first": "21時10分。121 件目",
+     "seen": true,
+     "rows": 121
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "pc：見える範囲の下端の行を選ぶ → 操作列が、入力欄や画面の端に隠れない所まで送られる。追伸の欄を開いても「のこす」ボタンが見える",
+   "ok": true,
+   "detail": {
+    "edge": "mm112",
+    "seenActs": {
+     "in": true,
+     "t": 748,
+     "b": 792,
+     "top": 149,
+     "bottom": 800
+    },
+    "seenSave": {
+     "in": true,
+     "t": 471,
+     "b": 503,
+     "top": 149,
+     "bottom": 800
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "pc：120 件の日を一番下まで送っても、入力欄と日付ナビは画面に残って押せる（content-visibility:auto）。のこすと、新しい呟きの見える所まで戻る",
+   "ok": true,
+   "detail": {
+    "m": {
+     "rows": 120,
+     "scrolled": true,
+     "input": true,
+     "date": true,
+     "prev": true,
+     "cv": "auto",
+     "appTop": 0,
+     "docTop": 0
+    },
+    "after": {
+     "first": "21時10分。121 件目",
+     "seen": true,
+     "rows": 121
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "明：文字のコントラストは 4.5:1 以上（33 か所。最小 5.06）",
+   "ok": true
+  },
+  {
+   "group": "murmur",
+   "name": "暗：文字のコントラストは 4.5:1 以上（33 か所。最小 5.26）",
+   "ok": true
+  },
+  {
+   "group": "murmur",
+   "name": "明：選んだ行の押されている「こころみ」・選んでポインタを乗せた追伸の添え書きは、重なった地の上でも 4.5:1 以上",
+   "ok": true,
+   "detail": {
+    "kk": 5.93,
+    "meta": 5.3
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "暗：選んだ行の押されている「こころみ」・選んでポインタを乗せた追伸の添え書きは、重なった地の上でも 4.5:1 以上",
+   "ok": true,
+   "detail": {
+    "kk": 6.5,
+    "meta": 6.89
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "結果を書いている呟きが同期で消された →「結果をのこす」：知らせが出て、欄・書いた文・控えは残る（記録には書かない）→「やめる」で片づく",
+   "ok": true,
+   "detail": {
+    "g1": {
+     "toast": "この呟きは、ほかの端末で消されています。書いた文は欄に残してあります",
+     "v": "消される呟きに書いた結果",
+     "drafts": 1,
+     "focus": "TEXTAREA"
+    },
+    "g2": {
+     "row": false,
+     "ed": false,
+     "drafts": 0
+    }
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "文を変えずに「保存」：黙って閉じる（知らせない）",
+   "ok": true,
+   "detail": {
+    "ed": false,
+    "toast": ""
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "きょう 2 通ひらき、2 通目に返事の書きかけ：畳んだ一行は書きかけのある文を指し（読み直しても）、ひらくと欄に戻る",
+   "ok": true,
+   "detail": {
+    "first": "2026-12-12",
+    "second": "2026-12-10",
+    "f1": {
+     "state": "folded",
+     "to": "2026-12-10",
+     "label": "12月7日のわたしから（書きかけの結果）"
+    },
+    "f2": {
+     "state": "folded",
+     "to": "2026-12-10"
+    },
+    "v": "二通目への書きかけ"
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "320px：選んだ行の操作列（5 つ）は 1 段に収まる（44px の的・はみ出しなし）",
+   "ok": true,
+   "detail": {
+    "rowsOf": {
+     "tops": [
+      351
+     ],
+     "n": 5,
+     "over": false
+    },
+    "small": []
+   }
+  },
+  {
+   "group": "murmur",
+   "name": "320px：追伸を 4 行書いても、「追伸をのこす」は入力欄の上に見えていて押せる",
+   "ok": true,
+   "detail": {
+    "btnBottom": 433,
+    "dockTop": 445,
+    "hit": true
+   }
+  },
+  {
+   "group": "settings",
+   "name": "同期：#syncLoginBtn は起動の時点で配線済み（閉じたシートの中にあり、描画はされない）。準備できない環境では無効＋理由",
+   "ok": true,
+   "detail": {
+    "on": true,
+    "disabled": true,
+    "text": "同期を準備できません",
+    "detail": "読み込みに失敗：Failed to fetch dynamically imported module: https://www.gstatic.com/firebasejs/",
+    "status": "未ログイン",
+    "rendered": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "構成：レールの「設定」を Enter → 中央の窓。見出し h2「設定」→ h3「日々・見た目と操作・AIへのお願い・記録を守る・あぶない操作」→ h4「読み解きの角度」。まとめて畳む段（details.acc）は無く、ひらく行は全部とじている",
+   "ok": true,
+   "detail": {
+    "open": true,
+    "focusIn": true,
+    "h2": [
+     "設定"
+    ],
+    "h3": [
+     "日々",
+     "見た目と操作",
+     "AIへのお願い",
+     "記録を守る",
+     "あぶない操作"
+    ],
+    "h4": [
+     "読み解きの角度"
+    ],
+    "folds": 10,
+    "opened": 0,
+    "acc": 0,
+    "primary": 0,
+    "center": true,
+    "w": 600,
+    "remNote": "いまは時刻を控えるだけで、通知はまだ届きません",
+    "resetNote": "消えるのは、呟きと振り返りだけです。届いた文・文箱・読み解き・絵日記・設定は残ります。もとには戻せません。",
+    "resetBtn": "日々の記録をすべて消す…",
+    "sections": [
+     "daily",
+     "look",
+     "ai",
+     "keep",
+     "danger"
+    ]
+   }
+  },
+  {
+   "group": "settings",
+   "name": "文言：リマインドは「通知はまだ届きません」、消す操作は「日々の記録（呟き・振り返り）」だけで、届いた文・文箱・読み解き・絵日記・設定は残ると書いてある。紅の塗りのボタンは無い",
+   "ok": true,
+   "detail": {
+    "rem": "いまは時刻を控えるだけで、通知はまだ届きません",
+    "reset": "消えるのは、呟きと振り返りだけです。届いた文・文箱・読み解き・絵日記・設定は残ります。もとには戻せません。"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "Tab だけで設定の全操作に届く（26 か所。無効のログインボタンには止まらない）。フォーカスは窓の外へ出ない",
+   "ok": true,
+   "detail": {
+    "missing": [],
+    "extra": [
+     "[st-goto]",
+     "[set-lang]",
+     "BODY"
+    ]
+   }
+  },
+  {
+   "group": "settings",
+   "name": "リマインド：Space で切（時刻の行は隠れる）→ Enter で入 → 時刻を変える。そのたびに rem / remTime を保存し、お知らせは出さない",
+   "ok": true,
+   "detail": {
+    "r1": {
+     "checked": "false",
+     "rowHidden": true,
+     "label": "remLabel"
+    },
+    "t1": "",
+    "t2": "",
+    "rem": true,
+    "remTime": "06:45"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "見た目：Enter / Space で切り替わる（fumi:theme。journal:settings は変わらない）",
+   "ok": true,
+   "detail": {
+    "th": {
+     "attr": "dark",
+     "ls": "dark",
+     "pressed": "true"
+    },
+    "th2": {
+     "attr": "",
+     "ls": null
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "お願いの文：行を Enter でひらき、書いている間は控え（prompt:promptWeek）だけ。欄を離れると保存して控えを消す。お知らせは出さず、欄の下に「保存しました」",
+   "ok": true,
+   "detail": {
+    "p0": "#setPromptWeek",
+    "dr1": [
+     "fumi:draft:prompt:promptWeek"
+    ],
+    "dr2": [],
+    "t3": "",
+    "st3": {
+     "open": true,
+     "text": "保存しました",
+     "on": true
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "お願いの文：空にして離れると、はじめの文に戻る（保存される値も欄も）。そのことを欄の下に書く",
+   "ok": true,
+   "detail": {
+    "open": true,
+    "text": "空だったので、はじめの文に戻しました",
+    "on": true
+   }
+  },
+  {
+   "group": "settings",
+   "name": "同期の受信：書いている途中の欄はそのまま（フォーカスも、ひらいた行も）。ほかの欄は受信した値になる。離れると、書いた文が保存される",
+   "ok": true,
+   "detail": {
+    "week": "書いている途中",
+    "month": "ほかの端末の今月",
+    "rem": "05:05",
+    "focus": "setPromptWeek",
+    "open": true
+   }
+  },
+  {
+   "group": "settings",
+   "name": "角度を足す（キーボード）：Enter で名前の欄へ → Enter でお願いの欄へ → 離れると保存（{id,name,text} が末尾に 1 件）。行の題と件数が変わり、控えは残らない。お知らせは出ない",
+   "ok": true,
+   "detail": {
+    "a1": "angle-name@u1797077400000",
+    "a2": "angle-text@u1797077400000",
+    "added": {
+     "id": "u1797077400000",
+     "name": "ことばの癖",
+     "text": "よく使うことばを 3 つ挙げてください。"
+    },
+    "ttl": {
+     "title": "ことばの癖",
+     "count": "5 件"
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "角度の名前を空にして離れると、前の名前に戻る",
+   "ok": true
+  },
+  {
+   "group": "settings",
+   "name": "角度を消す → もとに戻す：一覧から消え、戻すと IndexedDB は消す前と完全に一致。消したあとフォーカスは次の角度の行へ",
+   "ok": true,
+   "detail": {
+    "t7": "角度を消しました",
+    "f7": "summary:u1"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "プロンプトを既定に戻す：確認の文に「自分で足した角度 2 件も、一覧から無くなります」と「もとに戻す」で取り消せること。初期フォーカスの「やめる」で何も変わらない",
+   "ok": true,
+   "detail": {
+    "title": "プロンプトを既定に戻しますか",
+    "body": "AIへのお願い 6 つと、読み解きの角度の一覧が、はじめの内容に戻ります。\n書き換えた文は消え、角度の一覧も置き換わります（自分で足した角度 2 件も、一覧から無くなります）。",
+    "note": "戻したあと、お知らせの「もとに戻す」で取り消せます。",
+    "btns": [
+     "既定に戻す",
+     "やめる"
+    ],
+    "focus": "やめる"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "既定に戻す → お願い 6 つと角度の一覧が既定に（自作の角度も消える＝現行どおり）。欄も既定の文に。「もとに戻す」で IndexedDB は戻す前と完全に一致し、欄も戻る",
+   "ok": true,
+   "detail": {
+    "t8": "プロンプトを既定に戻しました",
+    "fields": {
+     "week": "あなたは、わたしの日記を読み解く、静かで思いやりのある観察者です。評価や説教はせず、気づきをそっと差し出します。誇張や決めつけはしません。以下の記録をもとに、今週の全体の流れ・前の週と比べた変化・気づいたことを、やさしい日本語で短くまとめてください。記録に無いことは書かないでください。",
+     "n": 9
+    },
+    "fields2": {
+     "week": "書いている途中",
+     "n": 5
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "バックアップを保存（Enter）：{app,schemaVersion,exportedAt,data} のファイル。「最後に保存した日」が出る（fumi:lastBackupAt。端末の中だけ）。記録は変わらない",
+   "ok": true,
+   "detail": {
+    "last0": {
+     "text": "この端末では、まだ保存していません",
+     "ls": null
+    },
+    "last1": {
+     "text": "この端末で最後に保存した日：12月12日 (土)",
+     "ls": "1797077400000"
+    },
+    "name": "fumi_backup_2026-12-12.json"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "読みものとして書き出す（Enter）：はじめは「きょうまでの 30 日」、上限はきょう。Markdown のファイルが出て、記録は変わらない",
+   "ok": true,
+   "detail": {
+    "from": "2026-11-13",
+    "to": "2026-12-12",
+    "max": "2026-12-12",
+    "maxF": "2026-12-12"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "バックアップから復元（Enter → ファイル）：確認に日数と「マージ／上書き」。Esc でやめると何も変わらず、設定はひらいたまま",
+   "ok": true,
+   "detail": {
+    "body": "10 日分の記録（12月12日 (土) 書き出し）を取り込みます。",
+    "btns": [
+     "マージして取り込む（おすすめ）",
+     "全部を上書きする",
+     "やめる"
+    ]
+   }
+  },
+  {
+   "group": "settings",
+   "name": "日々の記録をすべて消す：確認に「10 日分」・残るもの・最後にバックアップを保存した日・「先にバックアップを保存する」。初期フォーカスは「やめる」",
+   "ok": true,
+   "detail": {
+    "body": "10 日分の呟きと振り返りが消えます。もとに戻せません。\n届いた文・文箱・読み解き・絵日記・設定は残ります。",
+    "note": "この端末で最後にバックアップを保存したのは 12月12日 (土) です。",
+    "btns": [
+     "先にバックアップを保存する",
+     "10 日分をすべて消す",
+     "やめる"
+    ],
+    "focus": "やめる"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "消す：journal:day:* が全部（10 件）消え、ほかのキー（届いた文・文箱・読み解き・絵日記・設定）は 1 文字も変わらない。設定は閉じ、呟きの一覧は空になる",
+   "ok": true,
+   "detail": {
+    "sheet": false,
+    "toast": "日々の記録を消しました",
+    "rows": 0,
+    "lost": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "古い書きかけ＋同期で届いた新しい値：設定をひらいても、届いた値を上書きしない（書きかけは欄に戻すだけ。控えは残る）",
+   "ok": true,
+   "detail": {
+    "a1": "別の端末で変えた今週",
+    "a2": "別の端末で変えた今週",
+    "ui": {
+     "v": "（編集済み）今週を読み解いて。 書きかけの追記",
+     "state": "書きかけを戻しました。欄を離れると保存します",
+     "open": true,
+     "drafts": [
+      "fumi:draft:prompt:promptWeek"
+     ]
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "戻した書きかけを映している欄は、次の受信でも上書きしない",
+   "ok": true,
+   "detail": "済み）今週を読み解いて。 書きかけの追記"
+  },
+  {
+   "group": "settings",
+   "name": "打っていない欄にフォーカスがある間の受信：離れても古い文で保存せず、欄は届いた値になる",
+   "ok": true,
+   "detail": {
+    "m": "別の端末で変えた今月",
+    "mv": "別の端末で変えた今月"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "同じ id の角度が 2 つあっても、書いた行（2 つ目）に保存される（先頭の同 id は変わらない）",
+   "ok": true,
+   "detail": [
+    "一つ目の文",
+    "二つ目の d1 だけ変える",
+    "x",
+    "あなたはデール・カーネギー（『人を動かす"
+   ]
+  },
+  {
+   "group": "settings",
+   "name": "「角度を足す」を同じ瞬間に 3 回：足されるのは 1 件（id が重ならない）",
+   "ok": true,
+   "detail": [
+    "d1",
+    "d1",
+    "d2",
+    "d9",
+    "u1797077400000"
+   ]
+  },
+  {
+   "group": "settings",
+   "name": "角度を書いている間の受信：入力は保たれ（フォーカスも）、離れると自分の文も相手の改名も保存に残り、一覧の題も最新になる",
+   "ok": true,
+   "detail": {
+    "f1": "text",
+    "t1": [
+     "感情の波",
+     "相手が改名"
+    ]
+   }
+  },
+  {
+   "group": "settings",
+   "name": "相手が消した角度に書いて離れる：角度は復活せず、「ほかの端末で消されています」と知らせ、一覧は設定と同じ件数になり、控えは残らない",
+   "ok": true,
+   "detail": {
+    "rows": 3,
+    "toast": "この角度は、ほかの端末で消されています",
+    "drafts": [],
+    "count": "3 件"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "確認の窓は 1 枚だけ：「すべて消す」「既定に戻す」を同じ瞬間に 2 回押しても重ならない。やめれば記録は変わらず、閉じたあとはまた開ける",
+   "ok": true,
+   "detail": {
+    "n1": 1,
+    "n2": 0,
+    "n3": 1,
+    "n4": 1
+   }
+  },
+  {
+   "group": "settings",
+   "name": "195×422（狭くて低い）：「リマインド時刻」の題は 1 字ずつ縦に折れず（時刻欄は次の行へ）、確認の窓のボタンは縦に 1 つずつ・幅いっぱい",
+   "ok": true,
+   "detail": {
+    "row": {
+     "labelW": 129,
+     "labelH": 24,
+     "lh": 24,
+     "below": true,
+     "over": false
+    },
+    "dl": {
+     "bs": [
+      {
+       "w": 113,
+       "h": 83,
+       "t": 198
+      },
+      {
+       "w": 113,
+       "h": 44,
+       "t": 289
+      },
+      {
+       "w": 113,
+       "h": 44,
+       "t": 341
+      }
+     ],
+     "dw": 113
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "書きかけ（お願いの文）：欄を離れる前に読み直しても控え（prompt:promptMonth）に残り、起動でも、設定をひらいただけでも書き込まない。欄に戻して行をひらき「書きかけを戻しました。…」（控えは残る）",
+   "ok": true,
+   "detail": {
+    "dr": [
+     "fumi:draft:prompt:promptMonth"
+    ],
+    "ui": {
+     "month": "書きかけの今月のお願い（保存の前に読み直す）",
+     "open": true,
+     "state": "書きかけを戻しました。欄を離れると保存します",
+     "drafts": [
+      "fumi:draft:prompt:promptMonth"
+     ]
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "戻した書きかけ：合図は出たまま（4 秒で消えない）→ 欄に入って離れると保存され「保存しました」、控えは消える",
+   "ok": true,
+   "detail": {
+    "stay": "書きかけを戻しました。欄を離れると保存します",
+    "ui2": {
+     "state": "保存しました",
+     "drafts": []
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "書きかけ（角度）：同じく控え（angle:d1:text）に残り、設定をひらいただけでは書き込まない（欄に戻す）→ 欄に入って離れると保存",
+   "ok": true,
+   "detail": {
+    "drA": [
+     "fumi:draft:angle:d1:text"
+    ],
+    "uiA": {
+     "angle": "書きかけの角度の文",
+     "aopen": true,
+     "state": "書きかけを戻しました。欄を離れると保存します",
+     "drafts": [
+      "fumi:draft:angle:d1:text"
+     ]
+    },
+    "uiB": {
+     "state": "保存しました",
+     "drafts": []
+    }
+   }
+  },
+  {
+   "group": "settings",
+   "name": "Esc で閉じる：入力したままでも保存され、フォーカスは「設定」のボタンへ戻る",
+   "ok": true,
+   "detail": {
+    "open": false,
+    "id": "openSettingsRail"
+   }
+  },
+  {
+   "group": "settings",
+   "name": "雲のボタンからひらくと「記録を守る」の見出しへ送り、フォーカスを置く（同期の欄が見えている）",
+   "ok": true,
+   "detail": {
+    "focus": "stKeep",
+    "top": 36,
+    "seen": true,
+    "sync": true
+   }
+  },
+  {
+   "group": "settings",
+   "name": "phone：全画面（390×844）で、右上に「とじる」",
+   "ok": true,
+   "detail": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "vw": 390,
+    "vh": 844,
+    "close": true,
+    "grip": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "phone：行を全部ひらいても、44px 未満の操作対象 0・12px 未満の文字 0・16px 未満の入力欄 0・横へのはみ出し 0",
+   "ok": true,
+   "detail": {
+    "small": [],
+    "mf": {
+     "min": 12,
+     "who": "st-row-sub"
+    },
+    "inf": [],
+    "of": []
+   }
+  },
+  {
+   "group": "settings",
+   "name": "small：全画面（320×568）で、右上に「とじる」",
+   "ok": true,
+   "detail": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 568,
+    "vw": 320,
+    "vh": 568,
+    "close": true,
+    "grip": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "small：行を全部ひらいても、44px 未満の操作対象 0・12px 未満の文字 0・16px 未満の入力欄 0・横へのはみ出し 0",
+   "ok": true,
+   "detail": {
+    "small": [],
+    "mf": {
+     "min": 12,
+     "who": "st-row-sub"
+    },
+    "inf": [],
+    "of": []
+   }
+  },
+  {
+   "group": "settings",
+   "name": "land：中央の窓（画面に収まる）で、右上に「とじる」",
+   "ok": true,
+   "detail": {
+    "x": 122,
+    "y": 8,
+    "w": 600,
+    "h": 374,
+    "vw": 844,
+    "vh": 390,
+    "close": true,
+    "grip": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "land：行を全部ひらいても、44px 未満の操作対象 0・12px 未満の文字 0・16px 未満の入力欄 0・横へのはみ出し 0",
+   "ok": true,
+   "detail": {
+    "small": [],
+    "mf": {
+     "min": 12,
+     "who": "st-row-sub"
+    },
+    "inf": [],
+    "of": []
+   }
+  },
+  {
+   "group": "settings",
+   "name": "tablet：中央の窓（画面に収まる）で、右上に「とじる」",
+   "ok": true,
+   "detail": {
+    "x": 84,
+    "y": 122,
+    "w": 600,
+    "h": 780,
+    "vw": 768,
+    "vh": 1024,
+    "close": true,
+    "grip": false
+   }
+  },
+  {
+   "group": "settings",
+   "name": "tablet：行を全部ひらいても、44px 未満の操作対象 0・12px 未満の文字 0・16px 未満の入力欄 0・横へのはみ出し 0",
+   "ok": true,
+   "detail": {
+    "small": [],
+    "mf": {
+     "min": 12,
+     "who": "st-row-sub"
+    },
+    "inf": [],
+    "of": []
+   }
+  },
+  {
+   "group": "settings",
+   "name": "明：文字のコントラストは 4.5:1 以上（31 か所。最小 5.06）",
+   "ok": true
+  },
+  {
+   "group": "settings",
+   "name": "暗：文字のコントラストは 4.5:1 以上（31 か所。最小 5.26）",
+   "ok": true
+  },
+  {
+   "group": "polish",
+   "name": "既定に戻したあと、お願いの文を書き換えるとお知らせ（もとに戻す）が閉じ、書き換えは残る。戻す処理も、戻した直後から変わっていれば戻さない",
+   "ok": true,
+   "detail": {
+    "t0": "プロンプトを既定に戻しました",
+    "t1": "",
+    "s1": "既定に戻したあとの編集",
+    "guard": false
+   }
+  },
+  {
+   "group": "polish",
+   "name": "既定に戻したあと「角度を足す」でも、そのお知らせは閉じる",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "group": "polish",
+   "name": "振り返りの控えより新しい出した文が届いたら、欄には届いた文を出し、控えは「書きかけに戻す／捨てる」で選べる（戻すと控えの文が欄に戻る）",
+   "ok": true,
+   "detail": {
+    "a": {
+     "val": "ほかの端末で出した振り返り",
+     "stale": true,
+     "text": "前の書きかけがあります（21:10 に書いたもの）。欄には、あとから出された文を出しています。 書きかけを捨てる 書きかけに戻す",
+     "draft": null,
+     "old": true,
+     "status": "21:11 に出しました"
+    },
+    "b": {
+     "val": "手元の古い書きかけ",
+     "stale": false,
+     "old": false,
+     "status": "書きかけ"
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "日めくりの払い：80・92px では変わらない／ゆっくり（600ms）でも変わらない／130px を素早く＝前の日。書きかけの呟き・呟きを選んでいる間・届いた文のカードの上からは変わらない",
+   "ok": true,
+   "detail": {
+    "d80": "2026-12-12",
+    "d92": "2026-12-12",
+    "slow": "2026-12-12",
+    "d130": "2026-12-11",
+    "typed": "2026-12-12",
+    "selected": "2026-12-12",
+    "letter": "2026-12-12",
+    "letterState": "closed",
+    "free": "2026-12-11"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "伝言を書かずに出すと「振り返りをのこしました」・状態「21:10 にのこしました」（畳んだ伝言の見出しに「書くと、あしたの朝に届きます」）。伝言を結ぶと「出しました」",
+   "ok": true,
+   "detail": {
+    "a": {
+     "toast": "振り返りをのこしました",
+     "status": "21:10 にのこしました",
+     "meta0": "書くと、あしたの朝に届きます"
+    },
+    "b": {
+     "toast": "あしたへ文を出しました",
+     "status": "21:10 に出しました"
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "履歴の「この日をひらく」→ 呟きの見出し（#feedLabel）、「ひらく」→ 振り返りの見出し（#gHead）にフォーカス（body に落ちない）",
+   "ok": true,
+   "detail": {
+    "a1": {
+     "screen": "murmur",
+     "focus": "feedLabel"
+    },
+    "a2": {
+     "screen": "reflect",
+     "focus": "gHead"
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "PC：右の欄が絵日記のあいだは ← → で日の詳細に置き換わらず、レールの手引きからも ← → が消える",
+   "ok": true,
+   "detail": {
+    "st": {
+     "pane": "enikki",
+     "title": "十二月"
+    },
+    "hint0": [
+     "N呟く",
+     "/探す"
+    ]
+   }
+  },
+  {
+   "group": "polish",
+   "name": "文言：結びは「ほどく」・画面の「きょう」・なおす欄の確定は「なおす」・「時刻を変えました」・「とじる」・「日々の記録を消しました」に揃っている",
+   "ok": true
+  },
+  {
+   "group": "polish",
+   "name": "設定の先頭に、まとまりへ送るチップ 5 つ（並びは下と同じ）。「記録を守る」を押すとその見出しが見えてフォーカスが入る",
+   "ok": true,
+   "detail": {
+    "chips": [
+     "daily",
+     "look",
+     "ai",
+     "keep",
+     "danger"
+    ],
+    "g": {
+     "focus": true,
+     "inView": true
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "最後の角度を消すと、フォーカスは一つ前の角度へ移り、シートの見える範囲に入る",
+   "ok": true,
+   "detail": {
+    "tag": "SUMMARY",
+    "top": 363,
+    "bottom": 364,
+    "inView": true
+   }
+  },
+  {
+   "group": "polish",
+   "name": "設定で一文字のキー操作を切ると、N・/ は効かない（端末の中だけの控え fumi:singleKeys）。入れ直すと N で呟きへ",
+   "ok": true,
+   "detail": {
+    "off": {
+     "ls": "0",
+     "checked": "false"
+    },
+    "sN": "history",
+    "sS": false,
+    "sN2": "murmur"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "一文字のキーを切ると、レールの手引きから N・/ が消える（← → は残る）",
+   "ok": true,
+   "detail": [
+    "←→日をめくる"
+   ]
+  },
+  {
+   "group": "polish",
+   "name": "キーボードで「のこす」→ 欄へ戻る／› できょうに着く・「きょうへ」→ 日付のボタンへ（body に落ちない）",
+   "ok": true,
+   "detail": {
+    "f1": "murmurInput",
+    "f2": "dayLabel",
+    "f3": "dayLabel"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "消したあとのお知らせは 7 秒を過ぎても Tab・Shift+Tab では消えず、文字の欄の外の Ctrl+Z で「もとに戻す」が押せる（記録は消す前と同じ）",
+   "ok": true,
+   "detail": {
+    "still": "呟きを消しました",
+    "same": true
+   }
+  },
+  {
+   "group": "polish",
+   "name": "キーボードで入った入力欄（呟き・文箱の検索）は、器に 2px の輪が付く（強制カラーでも）",
+   "ok": true,
+   "detail": {
+    "r1": {
+     "active": "murmurInput",
+     "style": "solid",
+     "width": "2px"
+    },
+    "r2": {
+     "style": "solid",
+     "width": "2px"
+    },
+    "r3": {
+     "style": "solid",
+     "width": "2px"
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "選択中のレール項目にポインタが載っても、背景は選択の面のまま",
+   "ok": true,
+   "detail": {
+    "bg0": "rgb(255, 254, 251)",
+    "bg1": "rgb(255, 254, 251)"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "600px 以上の窓（シート）の開く動きは --dur-2（確認ダイアログと同じ）",
+   "ok": true,
+   "detail": "0.2s"
+  },
+  {
+   "group": "polish",
+   "name": "読み解きの本文の見出しは、いちばん浅いものが 3 段目（## → 3、### → 4）",
+   "ok": true,
+   "detail": [
+    "3",
+    "4",
+    "3"
+   ]
+  },
+  {
+   "group": "polish",
+   "name": "呟きの時刻の入力は、行ごとに違う読み上げ名（「15時48分の呟きの時刻を変える」の形）",
+   "ok": true,
+   "detail": [
+    "15時48分の呟きの時刻を変える",
+    "12時5分の呟きの時刻を変える",
+    "9時15分の呟きの時刻を変える",
+    "7時42分の呟きの時刻を変える"
+   ]
+  },
+  {
+   "group": "polish",
+   "name": "manifest に orientation の固定が無い（インストール版も横向きにできる）",
+   "ok": true
+  },
+  {
+   "group": "polish",
+   "name": "スマホのヘッダー：日付ナビ・画面名の中心がどのタブでも画面の中央（±4px）",
+   "ok": true,
+   "detail": {
+    "murmur": 195,
+    "reflect": 195,
+    "history": 195,
+    "utsuroi": 195,
+    "fubako": 195
+   }
+  },
+  {
+   "group": "polish",
+   "name": "アイコンレール（768px）のロゴは水引の結び目：34px 角、icons/mark.svg を型にして栞紅で塗る",
+   "ok": true,
+   "detail": {
+    "w": "34px",
+    "h": "34px",
+    "mask": "url(\"http://127.0.0.1:34827/icons/mark.svg\")",
+    "bg": "rgb(156, 74, 80)",
+    "accent": "rgb(156, 74, 80)"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "保存庫を開けないときは空の日記を出さず「記録を開けませんでした … 記録は消えていません」と知らせ、画面（入力欄）は出さない",
+   "ok": true,
+   "detail": {
+    "failed": "store",
+    "shown": true,
+    "text": "記録を開けませんでした ほかのタブやウィンドウで文を開いていたら、それを閉じてから開き直してください。記録は消えていません。 開き直す",
+    "app": "none"
+   }
+  },
+  {
+   "group": "polish",
+   "name": "書き込みに失敗すると「保存できませんでした。書いた文は欄に残っています」と出て、欄の文は残る（呟き・振り返り。ページのエラーにならない）",
+   "ok": true,
+   "detail": {
+    "a": {
+     "toast": "保存できませんでした。書いた文は欄に残っています",
+     "input": "こわれた保存のテスト"
+    },
+    "b": {
+     "toast": "保存できませんでした。書いた文は欄に残っています",
+     "input": "保存できない振り返り",
+     "status": "書きかけ"
+    },
+    "errs": []
+   }
+  },
+  {
+   "group": "polish",
+   "name": "共有もコピーもできない環境：ボタンに「（共有）」が付かず、押すと「コピーできませんでした」と、文を選んでコピーできる窓（欄にフォーカス）",
+   "ok": true,
+   "detail": {
+    "label": "この月をAIへ",
+    "r": {
+     "dialog": true,
+     "title": "コピーできませんでした",
+     "copy": 2819,
+     "focus": true
+    }
+   }
+  },
+  {
+   "group": "polish",
+   "name": "core（model・dates・merge・backup・ai・markdown）は DOM を使わない（画像の縮小は js/ui/enikki.js）",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "polish",
+   "name": "cssEsc は kit に 1 つ（画面ごとに書かない）・時刻の表記は dates.hhmm・escapeHtml は kit.esc と同じ規則",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "group": "polish",
+   "name": "規約のコメント：dates.js の「きょう」は数え直す、と書いてある／kit.js の知らせの一覧は shell.js を見るよう 1 行",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

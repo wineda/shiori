@@ -2801,10 +2801,12 @@ async function runPolish(browser, base){
     await ctx.close();
   }
   {
-    // ロゴの傍線（visual:V2）：600〜899px でも 22px の字に合わせた寸法
+    // ロゴ（visual:V2）：600〜899px のレールでも同じ大きさの結び目
     const {ctx,page}=await open(browser, base, {label:G+'-logo', view:'tablet'});
-    const lg=await page.evaluate(()=>{ const e=document.querySelector('.nav-logo'); return {fs:getComputedStyle(e).fontSize, after:getComputedStyle(e,'::after').width, before:getComputedStyle(e,'::before').width}; });
-    check(G,'アイコンレール（768px）のロゴは、22px の字に合わせた傍線（17px）と封蝋の点（5px）', lg.fs==='22px'&&lg.after==='17px'&&lg.before==='5px', lg);
+    const lg=await page.evaluate(()=>{ const e=document.querySelector('.nav-logo'), cs=getComputedStyle(e);
+      const probe=document.createElement('span'); probe.style.color='var(--accent)'; document.body.append(probe); const accent=getComputedStyle(probe).color; probe.remove();
+      return {w:cs.width, h:cs.height, mask:cs.maskImage||cs.webkitMaskImage, bg:cs.backgroundColor, accent}; });
+    check(G,'アイコンレール（768px）のロゴは水引の結び目：34px 角、icons/mark.svg を型にして栞紅で塗る', lg.w==='34px'&&lg.h==='34px'&&/icons\/mark\.svg/.test(lg.mask)&&lg.bg===lg.accent, lg);
     await ctx.close();
   }
   // ---- 保存庫を開けない（code:F1）

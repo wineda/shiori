@@ -11,7 +11,7 @@ export async function buildExportMd(fromDs,toDs){
   const [fy,fm,fd]=fromDs.split('-').map(Number);
   const [ty,tm,td]=toDs.split('-').map(Number);
   let d=new Date(fy,fm-1,fd); const end=new Date(ty,tm-1,td);
-  let out=`# 文（ふみ）エクスポート\n\n期間: ${fromDs} 〜 ${toDs}\n`;
+  let out=`# YourFumi エクスポート\n\n期間: ${fromDs} 〜 ${toDs}\n`;
   let has=false;
   while(d<=end){
     const ds=fmtKey(d);

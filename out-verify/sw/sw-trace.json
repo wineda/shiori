@@ -1,0 +1,29 @@
+{
+ "app": "/tmp/shiori",
+ "from": null,
+ "case": null,
+ "steps": [
+  {
+   "name": "はじめて開いた（SW が入った）",
+   "cache": [
+    "fumi-shell-v74"
+   ],
+   "version": "new"
+  },
+  {
+   "name": "キャッシュの中身",
+   "cache": "fumi-shell-v74",
+   "entries": 43,
+   "shell": 43,
+   "missing": []
+  },
+  {
+   "name": "通信を切って開き直した",
+   "booted": true,
+   "controller": "http://127.0.0.1:35165/service-worker.js",
+   "failedRequests": [],
+   "dataDiff": []
+  }
+ ],
+ "seedKeys": 18
+}

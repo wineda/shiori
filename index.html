@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<title>文 -ふみ- あしたのわたしへ</title>
+<title>YourFumi — あしたのわたしへ</title>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1F1E1C" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="文">
+<meta name="apple-mobile-web-app-title" content="YourFumi">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- 見た目（明るい／暗い）の指定は、描く前に当てる（保存は localStorage の fumi:theme。無ければ端末の設定に合わせる）。
      表示言語（fumi:lang が en のときだけ英語。文言の差し替えは js/ui/shell.js の applyStaticLang と js/core/i18n.js） -->
 <script>try{var t=localStorage.getItem('fumi:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(localStorage.getItem('fumi:lang')==='en')document.documentElement.lang='en';}catch(e){}</script>
@@ -51,7 +52,7 @@
 
   <!-- ヘッダー（1 行）。呟き・振り返りでは日付ナビ、ほかの画面では画面名 -->
   <header class="topbar" id="topbar">
-    <span class="logo-mark" aria-hidden="true">文</span>
+    <span class="logo-mark" aria-hidden="true"></span>
     <div class="topbar-main">
       <h1 class="topbar-title" id="screenTitle">呟き</h1>
       <div class="daynav" id="dayNav" role="group" aria-label="日付">
@@ -81,7 +82,7 @@
 
   <!-- ナビ：〜599px は下タブ、600px〜 はアイコンレール、900px〜 はレール -->
   <nav class="nav" id="nav" aria-label="メイン">
-    <span class="logo-mark nav-logo" aria-hidden="true">文</span>
+    <span class="logo-mark nav-logo" aria-hidden="true"></span>
     <button class="nav-item" type="button" data-screen="murmur" data-action="nav" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-murmur"/></svg><span class="nav-label">呟き</span></button>
     <button class="nav-item" type="button" data-screen="reflect" data-action="nav"><svg class="ico" aria-hidden="true"><use href="#i-reflect"/></svg><span class="nav-label">振り返り</span></button>
     <button class="nav-item" type="button" data-screen="history" data-action="nav"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span class="nav-label">履歴</span></button>
@@ -557,7 +558,7 @@
       </div>
     </section>
 
-    <p class="st-about">「文（ふみ）」は、きのうのわたしから届いた便りを今日のわたしが読み、あしたのわたしへ短い文を出す日記です。その場の呟きと一日の振り返りをゆるやかに束ね、出した文は履歴やうつろいでいつでも読み返せます。書かなかった日も、物語が途切れたのではなく、しばらく便りが無かっただけ。差し色の朱は、手紙に封をする封蝋の色です。</p>
+    <p class="st-about">「YourFumi（あなたの文）」は、きのうのわたしから届いた便りを今日のわたしが読み、あしたのわたしへ短い文を出す日記です。その場の呟きと一日の振り返りをゆるやかに束ね、出した文は履歴やうつろいでいつでも読み返せます。書かなかった日も、物語が途切れたのではなく、しばらく便りが無かっただけ。差し色の朱は、手紙に封をする封蝋の色。しるしは、贈りものを結ぶ水引の結び目です。</p>
   </div>
 </dialog>
 
