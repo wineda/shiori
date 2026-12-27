@@ -24,6 +24,18 @@ It is a temporary free subdomain (`https://yourfumi.pages.dev`) until the custom
 
 Set `FUMI_BASE=/sub/path/` when hosting under a sub-path.
 
+## Deploy (GitHub Pages, temporary)
+
+The app at the repository root is already served from `https://wineda.github.io/shiori/`.
+The landing page sits next to it at `https://wineda.github.io/shiori/lp/` as committed build output:
+
+```bash
+npm run build:pages   # builds with the sub-path and URL above, and replaces ../lp
+```
+
+Run it and commit `lp/` whenever `web/` changes. The app's service worker ignores `lp/`.
+When moving to Cloudflare Pages or a custom domain, delete `lp/`; the settings below still work as they are.
+
 ## Deploy (Cloudflare Pages)
 
 | Setting | Value |

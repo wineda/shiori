@@ -4,7 +4,7 @@
    重要：ユーザーデータ（IndexedDB）は SW の管轄外。ここでは一切触れない。
         キャッシュの更新・削除をしても IndexedDB は消えない（別枠）。 */
 
-const CACHE = 'fumi-shell-v74';
+const CACHE = 'fumi-shell-v75';
 
 // プリキャッシュするアプリ本体。バージョンを上げたら CACHE 名も上げる。
 const SHELL = [
@@ -109,6 +109,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // 紹介ページ（lp/）はアプリの外。素通しして、アプリの画面を返したりキャッシュに入れたりしない。
+  const lp = new URL('./lp', self.location.href).pathname;
+  if (url.pathname === lp || url.pathname.startsWith(lp + '/')) return;
 
   // ページ遷移（アプリ起動）はキャッシュのシェルを最優先で返し、裏で更新する。
   // 裏の更新でキャッシュを書き換えるのは、この版の index.html のときだけ（版を混ぜない）。
